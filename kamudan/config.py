@@ -1,0 +1,92 @@
+"""Application configuration and environment variable management."""
+
+from __future__ import annotations
+
+import datetime
+import os
+from pathlib import Path
+import sys
+import warnings
+
+from dotenv import load_dotenv
+
+# Load .env file if available
+load_dotenv()
+
+# Verify Python version requirement (>= 3.12)
+REQUIRED_PYTHON_VERSION = (3, 12)
+if sys.version_info < REQUIRED_PYTHON_VERSION:
+    warnings.warn(
+        f"KAMUDAN requires Python >= 3.12, but running on {sys.version}. "
+        "Some features may behave unexpectedly.",
+        RuntimeWarning,
+        stacklevel=2,
+    )
+
+# Base project directory
+PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
+
+# Data directory
+DATA_DIR: Path = PROJECT_ROOT / "data"
+
+# Database Configuration
+def resolve_db_path(raw_path: str | None = None) -> Path:
+    """Resolve and validate the SQLite database path to an absolute path."""
+    env_path = raw_path or os.getenv("KAMUDAN_DB") or "data/kamudan.sqlite3"
+    candidate = Path(env_path)
+    if not candidate.is_absolute():
+        candidate = (PROJECT_ROOT / candidate).resolve()
+    else:
+        candidate = candidate.resolve()
+
+    # Validate parent directory can be created/accessed
+    try:
+        candidate.parent.mkdir(parents=True, exist_ok=True)
+    except Exception as exc:
+        raise ValueError(
+            f"Invalid database directory in path '{candidate}': {exc}"
+        ) from exc
+
+    # Ensure it's not pointing directly to a directory
+    if candidate.is_dir():
+        raise ValueError(
+            f"Database path '{candidate}' points to a directory, not a database file."
+        )
+
+    return candidate
+
+
+KAMUDAN_DB: Path = resolve_db_path()
+
+# Telegram Configuration
+TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+
+# KPSS Year Configuration
+MIN_KPSS_YEAR: int = int(os.getenv("MIN_KPSS_YEAR", "2000"))
+
+
+def get_max_kpss_year() -> int:
+    """Get dynamic runtime upper bound for KPSS year (current year)."""
+    return datetime.date.today().year
+
+
+def validate_kpss_year(year: int) -> bool:
+    """Validate whether the KPSS year is within acceptable bounds."""
+    return MIN_KPSS_YEAR <= year <= get_max_kpss_year()
+
+
+# Logging Configuration
+LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO").upper()
+
+# Domain constants
+QUALIFICATION_SOURCE_VERSION: str = "t1d03072026"
+PROVINCES_FILE: Path = DATA_DIR / "provinces.json"
+
+# Education levels allowed
+EDUCATION_LEVELS: dict[str, str] = {
+    "ortaogretim": "Ortaöğretim",
+    "onlisans": "Ön lisans",
+    "lisans": "Lisans",
+    "yuksek_lisans": "Yüksek lisans",
+    "doktora": "Doktora",
+}

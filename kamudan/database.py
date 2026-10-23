@@ -1,0 +1,190 @@
+"""SQLite database connection management and idempotent migrations."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+import logging
+from pathlib import Path
+import sqlite3
+from typing import Generator
+
+from kamudan.config import KAMUDAN_DB, resolve_db_path
+
+logger = logging.getLogger(__name__)
+
+MIGRATION_V1_SQL = """
+-- Users table
+CREATE TABLE IF NOT EXISTS users (
+    telegram_id INTEGER PRIMARY KEY,
+    username TEXT,
+    first_name TEXT,
+    last_name TEXT,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+-- User Profiles table
+CREATE TABLE IF NOT EXISTS user_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(telegram_id) ON DELETE CASCADE,
+    education_level TEXT NOT NULL,
+    high_school_type TEXT,
+    kpss_year INTEGER,
+    kpss_score REAL,
+    allow_general INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+-- User degree programs (many-to-one)
+CREATE TABLE IF NOT EXISTS user_programs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
+    program_name TEXT NOT NULL,
+    qualification_code TEXT,
+    status TEXT NOT NULL DEFAULT 'confirmed'
+);
+
+-- User city preferences (many-to-one)
+CREATE TABLE IF NOT EXISTS user_cities (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
+    city_name TEXT NOT NULL,
+    is_all INTEGER NOT NULL DEFAULT 0
+);
+
+-- User qualification codes (many-to-one)
+CREATE TABLE IF NOT EXISTS user_qualification_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
+    code TEXT NOT NULL,
+    source_type TEXT NOT NULL
+);
+
+-- Qualification import sources metadata
+CREATE TABLE IF NOT EXISTS qualification_sources (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_version TEXT UNIQUE NOT NULL,
+    imported_at TEXT NOT NULL
+);
+
+-- Official Qualification codes dictionary
+CREATE TABLE IF NOT EXISTS qualifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    level TEXT NOT NULL,
+    code TEXT NOT NULL,
+    education_condition_raw TEXT NOT NULL,
+    field_code TEXT,
+    branch_no TEXT,
+    field_branch_name TEXT,
+    program_names_derived TEXT,
+    graduate_field_codes TEXT,
+    source_version TEXT NOT NULL
+);
+
+-- Job Advertisements
+CREATE TABLE IF NOT EXISTS jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_job_id TEXT UNIQUE NOT NULL,
+    title TEXT NOT NULL,
+    institution TEXT NOT NULL,
+    application_start TEXT,
+    application_end TEXT,
+    link TEXT,
+    source_hash TEXT NOT NULL,
+    raw_data TEXT NOT NULL,
+    is_quarantined INTEGER NOT NULL DEFAULT 0,
+    quarantine_reason TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+-- Job Sub-Positions / Quotas
+CREATE TABLE IF NOT EXISTS job_positions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    source_position_id TEXT,
+    title TEXT NOT NULL,
+    education_level TEXT,
+    education_condition_tree TEXT,
+    kpss_type TEXT,
+    kpss_min_score REAL,
+    kpss_year INTEGER,
+    quota INTEGER,
+    city TEXT,
+    general_conditions TEXT,
+    field_statuses TEXT NOT NULL,
+    source_evidences TEXT NOT NULL
+);
+
+-- Job Position Qualification Codes
+CREATE TABLE IF NOT EXISTS job_position_qualifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    position_id INTEGER NOT NULL REFERENCES job_positions(id) ON DELETE CASCADE,
+    code TEXT NOT NULL
+);
+
+-- Indexes for performance
+CREATE INDEX IF NOT EXISTS idx_users_active ON users(is_active);
+CREATE INDEX IF NOT EXISTS idx_user_programs_user ON user_programs(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_cities_user ON user_cities(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_qual_user ON user_qualification_codes(user_id);
+CREATE INDEX IF NOT EXISTS idx_qualifications_code ON qualifications(code);
+CREATE INDEX IF NOT EXISTS idx_qualifications_level ON qualifications(level);
+CREATE INDEX IF NOT EXISTS idx_qualifications_field_branch ON qualifications(field_branch_name);
+CREATE INDEX IF NOT EXISTS idx_jobs_source_id ON jobs(source_job_id);
+CREATE INDEX IF NOT EXISTS idx_jobs_app_end ON jobs(application_end);
+CREATE INDEX IF NOT EXISTS idx_job_positions_job_id ON job_positions(job_id);
+CREATE INDEX IF NOT EXISTS idx_job_pos_qual_code ON job_position_qualifications(code);
+"""
+
+
+@contextmanager
+def get_db_connection(db_path: Path | str | None = None) -> Generator[sqlite3.Connection, None, None]:
+    """Provide a transactional SQLite database connection with row factory and foreign keys."""
+    resolved = resolve_db_path(str(db_path)) if db_path else KAMUDAN_DB
+    conn = sqlite3.connect(
+        str(resolved),
+        timeout=30.0,
+        detect_types=sqlite3.PARSE_DECLTYPES | sqlite3.PARSE_COLNAMES,
+    )
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def init_db(db_path: Path | str | None = None) -> None:
+    """Apply idempotent database schema migrations."""
+    with get_db_connection(db_path) as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied_at TEXT NOT NULL,
+                name TEXT NOT NULL
+            );
+            """
+        )
+        cur = conn.cursor()
+        cur.execute("SELECT version FROM schema_migrations WHERE version = 1")
+        if not cur.fetchone():
+            logger.info("Applying migration v1 (initial idempotent schema)...")
+            conn.executescript(MIGRATION_V1_SQL)
+            conn.execute(
+                """
+                INSERT INTO schema_migrations (version, applied_at, name)
+                VALUES (1, datetime('now'), 'v1_initial_schema');
+                """
+            )
+            logger.info("Migration v1 applied successfully.")
+        else:
+            # Re-run executescript to ensure any IF NOT EXISTS items remain idempotent
+            conn.executescript(MIGRATION_V1_SQL)
+            logger.debug("Database schema is already at v1.")
