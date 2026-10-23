@@ -1,0 +1,25 @@
+{
+  "_not": "Bu veri sentetiktir, üst düzey şema VARSAYIMDIR. Gerçekte olmayan alan adı uydurulmamıştır.",
+  "source_job_id": "SENTETIK-2026-005",
+  "title": "Bozuk Metinli Alım",
+  "institution": "TÜBİTAK",
+  "application_start": "2026-11-01T09:00:00Z",
+  "application_end": "2026-11-20T17:00:00Z",
+  "link": "https://isealimkariyerkapisi.cbiko.gov.tr/sentetik-005",
+  "positions": [
+    {
+      "ilanBaslik": "UZMAN YARDIMCISI",
+      "ilanMetni": "[justify][size=14pt[color=red]Bilgisayar Mühendisliği lisans programından mezun olmak\n[b]Bozuk etiketler burada...\u00A0\u00A0\n2026 yılı KPSS P3 puan türünden en az 75 puan\n",
+      "unvan": "UZMAN YARDIMCISI",
+      "hizmetSinifi": null,
+      "kadroDerecesi": null,
+      "kontenjanList": [
+        {
+          "il": "GEBZE",
+          "kontenjan": 1
+        }
+      ],
+      "degerlemeAsamaList": []
+    }
+  ]
+}

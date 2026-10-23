@@ -1,0 +1,34 @@
+{
+  "_not": "Bu veri sentetiktir, üst düzey şema VARSAYIMDIR. Gerçekte olmayan alan adı uydurulmamıştır.",
+  "source_job_id": "SENTETIK-2026-004",
+  "title": "Sağlık Personeli Alımı",
+  "institution": "Bolu Abant İzzet Baysal Üniversitesi",
+  "application_start": "2026-11-01T08:00:00Z",
+  "application_end": "2026-11-12T17:00:00Z",
+  "link": "https://isealimkariyerkapisi.cbiko.gov.tr/sentetik-004",
+  "positions": [
+    {
+      "ilanBaslik": "20260404 - ECZACI",
+      "ilanMetni": "[justify][size=14pt]Eczacılık lisans programından mezun olmak.\u00A0\nKPSS şartı aranmamaktadır.\u00A0\nVardiyalı sistemde çalışmasına engel bir durumu bulunmamak,\nGörevini devamlı yapmasına engel teşkil edecek sağlık problemi bulunmamak,\nYükseköğretim kurumlarında örgün öğretim öğrencisi olarak kaydı bulunmamak. (Açık öğretim hariç)\n[/size][/justify]",
+      "unvan": "ECZACI",
+      "hizmetSinifi": null,
+      "kadroDerecesi": null,
+      "kontenjanList": [
+        {
+          "il": "BOLU / MERKEZ",
+          "kontenjan": 1
+        }
+      ],
+      "degerlemeAsamaList": [
+        {
+          "asamaAdi": "DİPLOMA NOTU",
+          "sinavsizAsama": 1,
+          "degerlemeAsamalariGuid": "d4444444-0004-4000-8000-000000000004",
+          "puansizAsama": 0,
+          "turu": "Genel",
+          "agirlik": 100.00
+        }
+      ]
+    }
+  ]
+}

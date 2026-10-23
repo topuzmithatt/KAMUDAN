@@ -115,6 +115,19 @@ class JobRepository:
                     job.id = existing_id
                     return job, True
 
+                # Preserve existing verified fields if incoming ones are blank/None
+                if not job.application_start and existing["application_start"]:
+                    job.application_start = existing["application_start"]
+                if not job.application_end and existing["application_end"]:
+                    job.application_end = existing["application_end"]
+                if not job.link and existing["link"]:
+                    job.link = existing["link"]
+
+                # Recompute semantic hash after preserving existing verified values
+                new_semantic_hash = compute_semantic_hash(
+                    job.title, job.institution, job.application_end, positions
+                )
+
                 # If semantically identical, skip unnecessary write
                 if existing_hash == new_semantic_hash and not existing["is_quarantined"]:
                     logger.debug("Job %s unchanged semantically; skipping write.", job.source_job_id)
@@ -124,10 +137,9 @@ class JobRepository:
                     job.positions = list(positions)
                     return job, False
 
-                # Preserve existing verified fields if new ones are blank/None
-                eff_app_start = job.application_start or existing["application_start"]
-                eff_app_end = job.application_end or existing["application_end"]
-                eff_link = job.link or existing["link"]
+                eff_app_start = job.application_start
+                eff_app_end = job.application_end
+                eff_link = job.link
 
                 cursor.execute(
                     """

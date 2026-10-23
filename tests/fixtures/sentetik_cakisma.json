@@ -1,0 +1,39 @@
+{
+  "_not": "Bu veri sentetiktir, üst düzey şema VARSAYIMDIR. Gerçekte olmayan alan adı uydurulmamıştır.",
+  "original": {
+    "source_job_id": "SENTETIK-COLLISION-99",
+    "title": "Mühendis Alımı",
+    "institution": "Çevre, Şehircilik ve İklim Değişikliği Bakanlığı",
+    "application_start": "2026-11-01T09:00:00Z",
+    "application_end": "2026-11-20T17:00:00Z",
+    "positions": [
+      {
+        "ilanBaslik": "MÜHENDİS (İNŞAAT)",
+        "ilanMetni": "[justify][size=14pt]İnşaat Mühendisliği lisans programından mezun olmak,\n2026 yılı KPSS P3 puan türünden sınava girmiş olmak,\u00A0[/size][/justify]",
+        "unvan": "MÜHENDİS",
+        "hizmetSinifi": null,
+        "kadroDerecesi": null,
+        "kontenjanList": [{"il": "ANKARA / MERKEZ", "kontenjan": 1}],
+        "degerlemeAsamaList": [{"asamaAdi": "KPSS", "sinavsizAsama": 0, "degerlemeAsamalariGuid": "e5555555-0005-4000-8000-000000000005"}]
+      }
+    ]
+  },
+  "conflicting": {
+    "source_job_id": "SENTETIK-COLLISION-99",
+    "title": "Konsolosluk Memuru Alımı",
+    "institution": "Dışişleri Bakanlığı",
+    "application_start": "2026-11-01T09:00:00Z",
+    "application_end": "2026-11-20T17:00:00Z",
+    "positions": [
+      {
+        "ilanBaslik": "MEMUR",
+        "ilanMetni": "[justify][size=14pt]Uluslararası İlişkiler lisans programından mezun olmak,\n2026 yılı KPSS P3 puan türünden sınava girmiş olmak,\u00A0[/size][/justify]",
+        "unvan": "MEMUR",
+        "hizmetSinifi": null,
+        "kadroDerecesi": null,
+        "kontenjanList": [{"il": "ANKARA / MERKEZ", "kontenjan": 1}],
+        "degerlemeAsamaList": [{"asamaAdi": "KPSS", "sinavsizAsama": 0, "degerlemeAsamalariGuid": "f6666666-0006-4000-8000-000000000006"}]
+      }
+    ]
+  }
+}

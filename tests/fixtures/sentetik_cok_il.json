@@ -1,0 +1,42 @@
+{
+  "_not": "Bu veri sentetiktir, üst düzey şema VARSAYIMDIR. Gerçekte olmayan alan adı uydurulmamıştır.",
+  "source_job_id": "SENTETIK-2026-002",
+  "title": "Büro ve Destek Personeli Alım İlanı",
+  "institution": "Ulaştırma ve Altyapı Bakanlığı",
+  "application_start": "2026-11-05T09:00:00Z",
+  "application_end": "2026-11-20T17:00:00Z",
+  "link": "https://isealimkariyerkapisi.cbiko.gov.tr/sentetik-002",
+  "positions": [
+    {
+      "ilanBaslik": "20260402 - BÜRO PERSONELİ (ÖNLİSANS)",
+      "ilanMetni": "[justify][size=14pt]Yükseköğretim kurumlarının herhangi bir önlisans programından mezun olmak,\n2024 yılı KPSS P93 puan türünden sınava girmiş olmak,\u00A0\nVardiyalı sistemde çalışmasına engel bir durumu bulunmamak,\nGörevini devamlı yapmasına engel teşkil edecek sağlık problemi bulunmamak,\nYükseköğretim kurumlarında örgün öğretim öğrencisi olarak kaydı bulunmamak. (Açık öğretim hariç)\n[/size][/justify]",
+      "unvan": "BÜRO PERSONELİ",
+      "hizmetSinifi": null,
+      "kadroDerecesi": null,
+      "kontenjanList": [
+        {
+          "il": "ANKARA / ÇANKAYA",
+          "kontenjan": 5
+        },
+        {
+          "il": "İSTANBUL / KADIKÖY",
+          "kontenjan": 10
+        },
+        {
+          "il": "İZMİR / KONAK",
+          "kontenjan": 4
+        }
+      ],
+      "degerlemeAsamaList": [
+        {
+          "asamaAdi": "KPSS",
+          "sinavsizAsama": 0,
+          "degerlemeAsamalariGuid": "b2222222-0002-4000-8000-000000000002",
+          "puansizAsama": 0,
+          "turu": "KPSS",
+          "agirlik": 100.00
+        }
+      ]
+    }
+  ]
+}

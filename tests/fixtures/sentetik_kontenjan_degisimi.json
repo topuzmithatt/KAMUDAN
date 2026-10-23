@@ -1,0 +1,34 @@
+{
+  "_not": "Bu veri sentetiktir, üst düzey şema VARSAYIMDIR. Gerçekte olmayan alan adı uydurulmamıştır.",
+  "source_job_id": "SENTETIK-2026-001",
+  "title": "Sözleşmeli Personel Alım İlanı",
+  "institution": "Ankara Üniversitesi",
+  "application_start": "2026-11-01T09:00:00Z",
+  "application_end": "2026-11-15T17:00:00Z",
+  "link": "https://isealimkariyerkapisi.cbiko.gov.tr/sentetik-001",
+  "positions": [
+    {
+      "ilanBaslik": "20260401 - BİLGİSAYAR MÜHENDİSİ",
+      "ilanMetni": "[justify][size=14pt]Yükseköğretim kurumlarının Bilgisayar Mühendisliği lisans programından mezun olmak,\n2026 yılı KPSS P3 puan türünden en az 70 puan almış olmak,\u00A0\nGörevini devamlı yapmasına engel teşkil edecek sağlık problemi bulunmamak,\nYükseköğretim kurumlarında örgün öğretim öğrencisi olarak kaydı bulunmamak. (Açık öğretim hariç)\nYerleşen adaylar Ankara ili merkez kampüsünde görev yapacaktır.\n[/size][/justify]",
+      "unvan": "MÜHENDİS",
+      "hizmetSinifi": null,
+      "kadroDerecesi": null,
+      "kontenjanList": [
+        {
+          "il": "ANKARA / MERKEZ",
+          "kontenjan": 7
+        }
+      ],
+      "degerlemeAsamaList": [
+        {
+          "asamaAdi": "KPSS",
+          "sinavsizAsama": 0,
+          "degerlemeAsamalariGuid": "a1111111-0001-4000-8000-000000000001",
+          "puansizAsama": 0,
+          "turu": "KPSS",
+          "agirlik": 100.00
+        }
+      ]
+    }
+  ]
+}
