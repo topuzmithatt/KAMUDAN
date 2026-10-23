@@ -6,7 +6,7 @@ import argparse
 import sys
 from typing import Sequence
 
-from kamudan.config import KAMUDAN_DB
+from kamudan.config import KAMUDAN_DB, QUALIFICATION_SOURCE_VERSION
 from kamudan.database import init_db
 from kamudan.logging_config import setup_logging
 from kamudan.repositories.job_repository import JobRepository
@@ -54,7 +54,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         show_db_status()
         return 0
     elif args.command == "import-qualifications":
-        print("Nitelik kodları içe aktarma Aşama 2'de uygulanacaktır.")
+        init_db(args.db if hasattr(args, "db") else None)
+        from kamudan.services.qualification_service import QualificationService
+        service = QualificationService(QualificationRepository(getattr(args, "db", None)))
+        print("Nitelik kodları içe aktarılıyor...")
+        results = service.import_all()
+        print(f"İçe aktarma tamamlandı (Sürüm: {QUALIFICATION_SOURCE_VERSION}):")
+        print(f"  - Ortaöğretim: {results['ortaogretim']} satır")
+        print(f"  - Ön lisans:   {results['onlisans']} satır")
+        print(f"  - Lisans:      {results['lisans']} satır")
+        print(f"  - Toplam:      {results['total']} nitelik kaydı kaydedildi.")
         return 0
     elif args.command == "import-jobs":
         print(f"İlan dosyası içe aktarma Aşama 3'te uygulanacaktır: {args.file}")

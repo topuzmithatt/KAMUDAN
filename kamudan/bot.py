@@ -5,26 +5,58 @@ from __future__ import annotations
 import logging
 import sys
 
+from telegram import Update
+from telegram.ext import (
+    Application,
+    ApplicationBuilder,
+    CallbackQueryHandler,
+    CommandHandler,
+    ContextTypes,
+)
+
 from kamudan.config import KAMUDAN_DB, TELEGRAM_BOT_TOKEN
 from kamudan.database import init_db
+from kamudan.handlers.help_handler import cancel_command, help_command
+from kamudan.handlers.profile_handler import get_profile_conversation_handler
+from kamudan.handlers.start_handler import start_command
 from kamudan.logging_config import setup_logging
 
 logger = logging.getLogger("kamudan.bot")
 
 
-def build_application():
-    """Build and configure the Telegram application."""
-    if not TELEGRAM_BOT_TOKEN:
+async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Log the error and inform user politely without exposing tracebacks."""
+    logger.error("Telegram güncellemesi işlenirken hata oluştu:", exc_info=context.error)
+    if isinstance(update, Update) and update.effective_message:
+        try:
+            await update.effective_message.reply_text(
+                "⚠️ Bir hata oluştu. Lütfen tekrar deneyin veya /iptal yazarak işlemi sıfırlayın."
+            )
+        except Exception:
+            logger.error("Hata bildirimi kullanıcıya iletilemedi.")
+
+
+def build_application(token: str | None = None) -> Application:
+    """Build and configure the Telegram application with all command and conversation handlers."""
+    effective_token = token or TELEGRAM_BOT_TOKEN
+    if not effective_token:
         raise ValueError(
             "TELEGRAM_BOT_TOKEN ortam değişkeni ayarlanmamış! "
             ".env dosyasını veya ortam değişkenlerini kontrol edin."
         )
 
-    # Deferred import to ensure environment and logging are configured first
-    from telegram.ext import ApplicationBuilder
+    app = ApplicationBuilder().token(effective_token).build()
 
-    app = ApplicationBuilder().token(TELEGRAM_BOT_TOKEN).build()
-    # Handlers will be registered here in Stages 2 and 5
+    # Register handlers
+    app.add_handler(CommandHandler("start", start_command))
+    app.add_handler(get_profile_conversation_handler())
+    app.add_handler(CommandHandler("yardim", help_command))
+    app.add_handler(CallbackQueryHandler(help_command, pattern=r"^menu:help$"))
+    app.add_handler(CommandHandler("iptal", cancel_command))
+
+    # Global error handler
+    app.add_error_handler(error_handler)
+
     return app
 
 

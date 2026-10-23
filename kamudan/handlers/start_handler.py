@@ -1,0 +1,107 @@
+"""Handler for the /start command."""
+
+from __future__ import annotations
+
+import logging
+from telegram import Update
+from telegram.ext import ContextTypes
+
+from kamudan.config import EDUCATION_LEVELS
+from kamudan.keyboards.profile_keyboards import get_main_menu_keyboard
+from kamudan.repositories.user_repository import UserRepository
+
+logger = logging.getLogger(__name__)
+
+
+def format_profile_summary(profile) -> str:
+    """Format full user profile as a readable markdown text."""
+    edu_name = EDUCATION_LEVELS.get(profile.education_level, profile.education_level)
+    lines = [
+        "📋 *Mevcut Profiliniz:*",
+        f"• *Eğitim Düzeyi:* {edu_name}",
+    ]
+    if profile.high_school_type:
+        hs_name = "Düz Lise" if profile.high_school_type == "duz" else "Meslek Lisesi"
+        lines.append(f"• *Lise Türü:* {hs_name}")
+
+    if profile.programs:
+        progs_str = ", ".join(p.program_name for p in profile.programs)
+        lines.append(f"• *Bölüm / Alan:* {progs_str}")
+
+    if profile.qualification_codes:
+        codes_str = ", ".join(sorted(profile.all_codes))
+        lines.append(f"• *Nitelik Kodları:* {codes_str}")
+    else:
+        lines.append("• *Nitelik Kodları:* Tanımlı kod yok (Belirsiz eşleşir)")
+
+    kpss_year_str = str(profile.kpss_year) if profile.kpss_year else "Belirtilmedi"
+    lines.append(f"• *KPSS Yılı:* {kpss_year_str}")
+
+    kpss_score_str = f"{profile.kpss_score:.2f}" if profile.kpss_score is not None else "Belirtilmedi"
+    lines.append(f"• *KPSS Puanı:* {kpss_score_str}")
+
+    gen_str = "Evet (Tüm genel ilanlar)" if profile.allow_general else "Hayır (Yalnızca alana özel)"
+    lines.append(f"• *Genel İlanlara İzin:* {gen_str}")
+
+    if profile.has_all_cities:
+        lines.append("• *Şehir Tercihi:* Tümü (81 İl)")
+    elif profile.cities:
+        c_names = ", ".join(sorted(profile.city_names))
+        lines.append(f"• *Şehir Tercihi:* {c_names}")
+    else:
+        lines.append("• *Şehir Tercihi:* Belirtilmedi")
+
+    return "\n".join(lines)
+
+
+async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handle /start command safely and idempotently."""
+    user = update.effective_user
+    if not user:
+        return
+
+    user_repo = UserRepository()
+    # Idempotently register/update user; NEVER deletes profile data on re-run
+    db_user, is_new = user_repo.get_or_create_user(
+        telegram_id=user.id,
+        username=user.username,
+        first_name=user.first_name,
+        last_name=user.last_name,
+    )
+    logger.info("User accessed /start: %s (new: %s)", user.id, is_new)
+
+    has_profile = user_repo.has_profile(user.id)
+
+    if has_profile:
+        profile = user_repo.get_profile(user.id)
+        summary = format_profile_summary(profile)
+        msg = (
+            f"👋 Merhaba, {user.first_name}!\n\n"
+            "KAMUDAN botuna tekrar hoş geldiniz. Kamu personeli alım ilanlarını profilinize göre takip edebilirsiniz.\n\n"
+            f"{summary}\n\n"
+            "Aşağıdaki menüden dilediğiniz işlemi seçebilirsiniz:"
+        )
+        keyboard = get_main_menu_keyboard(has_profile=True)
+    else:
+        msg = (
+            f"👋 Merhaba, {user.first_name}!\n\n"
+            "🏛️ *KAMUDAN Botuna Hoş Geldiniz!*\n"
+            "Bu bot, Türkiye'deki kamu personeli alım ilanlarını takip eder, profilinizle (eğitim düzeyi, bölüm, nitelik kodları, KPSS puanı ve şehir) eşleştirerek size en uygun ilanları listeler.\n\n"
+            "İlanları görüntüleyebilmek ve eşleştirme yapabilmek için öncelikle profilinizi oluşturmanız gerekmektedir.\n\n"
+            "Başlamak için */profil* komutunu gönderebilir veya aşağıdaki düğmeye tıklayabilirsiniz:"
+        )
+        keyboard = get_main_menu_keyboard(has_profile=False)
+
+    if update.callback_query:
+        await update.callback_query.answer()
+        await update.callback_query.edit_message_text(
+            text=msg,
+            reply_markup=keyboard,
+            parse_mode="Markdown",
+        )
+    elif update.message:
+        await update.message.reply_text(
+            text=msg,
+            reply_markup=keyboard,
+            parse_mode="Markdown",
+        )

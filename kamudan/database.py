@@ -129,7 +129,6 @@ CREATE INDEX IF NOT EXISTS idx_users_active ON users(is_active);
 CREATE INDEX IF NOT EXISTS idx_user_programs_user ON user_programs(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_cities_user ON user_cities(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_qual_user ON user_qualification_codes(user_id);
-CREATE INDEX IF NOT EXISTS idx_user_qual_program ON user_qualification_codes(program_id);
 CREATE INDEX IF NOT EXISTS idx_qualifications_code ON qualifications(code);
 CREATE INDEX IF NOT EXISTS idx_qualifications_level ON qualifications(level);
 CREATE INDEX IF NOT EXISTS idx_qualifications_field_branch ON qualifications(field_branch_name);
@@ -185,8 +184,6 @@ def init_db(db_path: Path | str | None = None) -> None:
                 """
             )
             logger.info("Migration v1 applied successfully.")
-        else:
-            conn.executescript(MIGRATION_V1_SQL)
 
         # Migration v2: Link qualification codes to user_programs via program_id and drop qualification_code from user_programs
         cur.execute("SELECT version FROM schema_migrations WHERE version = 2")
