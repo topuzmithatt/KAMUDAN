@@ -13,7 +13,8 @@ HELP_TEXT = """
 
 *Kullanılabilir Komutlar:*
 • */start* - Botu başlatır ve ana menüyü görüntüler. Profilinizi asla silmez.
-• */profil* - Eğitim, KPSS ve şehir tercihlerinizi oluşturur veya günceller.
+• */durum* - Mevcut profilinizi görüntüler ve her alanı ayrı ayrı düzenlemenizi sağlar.
+• */profil* - Eğitim, KPSS ve şehir tercihlerinizi sıfırdan oluşturur veya baştan düzenler.
 • */ilanlar* - Profilinize uygun kamu personeli ilanlarını listeler.
 • */yardim* - Bu bilgilendirme mesajını gösterir.
 • */iptal* - Devam eden herhangi bir profil akışını iptal eder.

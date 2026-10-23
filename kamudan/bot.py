@@ -16,6 +16,7 @@ from telegram.ext import (
 
 from kamudan.config import KAMUDAN_DB, TELEGRAM_BOT_TOKEN
 from kamudan.database import init_db
+from kamudan.handlers.durum_handler import get_durum_conversation_handler
 from kamudan.handlers.help_handler import cancel_command, help_command
 from kamudan.handlers.profile_handler import get_profile_conversation_handler
 from kamudan.handlers.start_handler import start_command
@@ -50,6 +51,7 @@ def build_application(token: str | None = None) -> Application:
     # Register handlers
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(get_profile_conversation_handler())
+    app.add_handler(get_durum_conversation_handler())
     app.add_handler(CommandHandler("yardim", help_command))
     app.add_handler(CallbackQueryHandler(help_command, pattern=r"^menu:help$"))
     app.add_handler(CommandHandler("iptal", cancel_command))

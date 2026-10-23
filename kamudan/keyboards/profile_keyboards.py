@@ -66,7 +66,7 @@ def get_main_menu_keyboard(has_profile: bool = True) -> InlineKeyboardMarkup:
     """Return main menu buttons."""
     if has_profile:
         buttons = [
-            [InlineKeyboardButton(text="👤 Profilimi Görüntüle / Düzenle", callback_data="menu:profile")],
+            [InlineKeyboardButton(text="👤 Profilimi Görüntüle / Düzenle", callback_data="menu:durum")],
             [InlineKeyboardButton(text="📢 İlanları Listele", callback_data="menu:jobs")],
             [InlineKeyboardButton(text="ℹ️ Yardım", callback_data="menu:help")],
         ]
@@ -91,3 +91,37 @@ def get_selection_keyboard(
         for label, cb in extra_buttons:
             buttons.append([InlineKeyboardButton(text=label, callback_data=cb)])
     return InlineKeyboardMarkup(buttons)
+
+
+def get_durum_keyboard() -> InlineKeyboardMarkup:
+    """Return inline keyboard with a 'Değiştir' button for every profile field."""
+    return InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton(text="🎓 Eğitim Düzeyini Değiştir", callback_data="edit:edu")],
+            [InlineKeyboardButton(text="📚 Bölüm / Alanı Değiştir", callback_data="edit:program")],
+            [InlineKeyboardButton(text="📅 KPSS Yılını Değiştir", callback_data="edit:kpss_year")],
+            [InlineKeyboardButton(text="📊 KPSS Puanını Değiştir", callback_data="edit:kpss_score")],
+            [InlineKeyboardButton(text="🌐 Genel İlan İznini Değiştir", callback_data="edit:allow_gen")],
+            [InlineKeyboardButton(text="🗺️ Şehir Tercihlerini Değiştir", callback_data="edit:cities")],
+        ]
+    )
+
+
+def get_clear_or_cancel_keyboard(
+    clear_data: str,
+    cancel_data: str = "cancel:edit",
+) -> InlineKeyboardMarkup:
+    """Return keyboard with a clear/remove button and cancel button."""
+    return InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton(text="🗑️ Kaldır (Boş Bırak)", callback_data=clear_data)],
+            [InlineKeyboardButton(text="❌ Vazgeç", callback_data=cancel_data)],
+        ]
+    )
+
+
+def get_cancel_keyboard(cancel_data: str = "cancel:edit") -> InlineKeyboardMarkup:
+    """Return single cancel button."""
+    return InlineKeyboardMarkup(
+        [[InlineKeyboardButton(text="❌ Vazgeç", callback_data=cancel_data)]]
+    )
