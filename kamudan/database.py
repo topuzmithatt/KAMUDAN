@@ -41,7 +41,6 @@ CREATE TABLE IF NOT EXISTS user_programs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
     program_name TEXT NOT NULL,
-    qualification_code TEXT,
     status TEXT NOT NULL DEFAULT 'confirmed'
 );
 
@@ -53,12 +52,13 @@ CREATE TABLE IF NOT EXISTS user_cities (
     is_all INTEGER NOT NULL DEFAULT 0
 );
 
--- User qualification codes (many-to-one)
+-- User qualification codes (many-to-one, optionally tied to a specific program_id)
 CREATE TABLE IF NOT EXISTS user_qualification_codes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
     code TEXT NOT NULL,
-    source_type TEXT NOT NULL
+    source_type TEXT NOT NULL,
+    program_id INTEGER REFERENCES user_programs(id) ON DELETE CASCADE
 );
 
 -- Qualification import sources metadata
@@ -129,6 +129,7 @@ CREATE INDEX IF NOT EXISTS idx_users_active ON users(is_active);
 CREATE INDEX IF NOT EXISTS idx_user_programs_user ON user_programs(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_cities_user ON user_cities(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_qual_user ON user_qualification_codes(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_qual_program ON user_qualification_codes(program_id);
 CREATE INDEX IF NOT EXISTS idx_qualifications_code ON qualifications(code);
 CREATE INDEX IF NOT EXISTS idx_qualifications_level ON qualifications(level);
 CREATE INDEX IF NOT EXISTS idx_qualifications_field_branch ON qualifications(field_branch_name);
@@ -185,6 +186,33 @@ def init_db(db_path: Path | str | None = None) -> None:
             )
             logger.info("Migration v1 applied successfully.")
         else:
-            # Re-run executescript to ensure any IF NOT EXISTS items remain idempotent
             conn.executescript(MIGRATION_V1_SQL)
-            logger.debug("Database schema is already at v1.")
+
+        # Migration v2: Link qualification codes to user_programs via program_id and drop qualification_code from user_programs
+        cur.execute("SELECT version FROM schema_migrations WHERE version = 2")
+        if not cur.fetchone():
+            logger.info("Applying migration v2 (program_id on user_qualification_codes)...")
+            # Check user_programs columns
+            cur.execute("PRAGMA table_info(user_programs)")
+            user_prog_cols = {col["name"] for col in cur.fetchall()}
+            if "qualification_code" in user_prog_cols:
+                conn.execute("ALTER TABLE user_programs DROP COLUMN qualification_code;")
+
+            # Check user_qualification_codes columns
+            cur.execute("PRAGMA table_info(user_qualification_codes)")
+            qual_code_cols = {col["name"] for col in cur.fetchall()}
+            if "program_id" not in qual_code_cols:
+                conn.execute(
+                    "ALTER TABLE user_qualification_codes ADD COLUMN program_id INTEGER REFERENCES user_programs(id) ON DELETE CASCADE;"
+                )
+
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_user_qual_program ON user_qualification_codes(program_id);"
+            )
+            conn.execute(
+                """
+                INSERT INTO schema_migrations (version, applied_at, name)
+                VALUES (2, datetime('now'), 'v2_program_id_link');
+                """
+            )
+            logger.info("Migration v2 applied successfully.")

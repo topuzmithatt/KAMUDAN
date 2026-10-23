@@ -125,7 +125,7 @@ class UserRepository:
 
             # Fetch programs
             cursor.execute(
-                "SELECT id, user_id, program_name, qualification_code, status FROM user_programs WHERE user_id = ?",
+                "SELECT id, user_id, program_name, status FROM user_programs WHERE user_id = ?",
                 (telegram_id,),
             )
             programs = [
@@ -133,7 +133,6 @@ class UserRepository:
                     id=p["id"],
                     user_id=p["user_id"],
                     program_name=p["program_name"],
-                    qualification_code=p["qualification_code"],
                     status=p["status"],
                 )
                 for p in cursor.fetchall()
@@ -156,7 +155,7 @@ class UserRepository:
 
             # Fetch qualification codes
             cursor.execute(
-                "SELECT id, user_id, code, source_type FROM user_qualification_codes WHERE user_id = ?",
+                "SELECT id, user_id, code, source_type, program_id FROM user_qualification_codes WHERE user_id = ?",
                 (telegram_id,),
             )
             codes = [
@@ -165,6 +164,7 @@ class UserRepository:
                     user_id=q["user_id"],
                     code=q["code"],
                     source_type=q["source_type"],
+                    program_id=q["program_id"],
                 )
                 for q in cursor.fetchall()
             ]
@@ -223,16 +223,19 @@ class UserRepository:
                 ),
             )
 
-            # Atomically replace programs
+            # Atomically replace programs and map names to assigned IDs
             cursor.execute("DELETE FROM user_programs WHERE user_id = ?", (profile.user_id,))
+            prog_name_to_id: dict[str, int] = {}
             for prog in profile.programs:
                 cursor.execute(
                     """
-                    INSERT INTO user_programs (user_id, program_name, qualification_code, status)
-                    VALUES (?, ?, ?, ?)
+                    INSERT INTO user_programs (user_id, program_name, status)
+                    VALUES (?, ?, ?)
                     """,
-                    (profile.user_id, prog.program_name, prog.qualification_code, prog.status),
+                    (profile.user_id, prog.program_name, prog.status),
                 )
+                prog.id = cursor.lastrowid
+                prog_name_to_id[prog.program_name] = prog.id
 
             # Atomically replace cities
             cursor.execute("DELETE FROM user_cities WHERE user_id = ?", (profile.user_id,))
@@ -250,10 +253,10 @@ class UserRepository:
             for code in profile.qualification_codes:
                 cursor.execute(
                     """
-                    INSERT INTO user_qualification_codes (user_id, code, source_type)
-                    VALUES (?, ?, ?)
+                    INSERT INTO user_qualification_codes (user_id, code, source_type, program_id)
+                    VALUES (?, ?, ?, ?)
                     """,
-                    (profile.user_id, code.code, code.source_type),
+                    (profile.user_id, code.code, code.source_type, code.program_id),
                 )
 
     def delete_profile(self, telegram_id: int) -> bool:

@@ -72,7 +72,6 @@ class UserProgram:
 
     user_id: int
     program_name: str
-    qualification_code: str | None = None
     status: str = "confirmed"  # 'confirmed', 'custom', 'unresolved'
     id: int | None = None
 
@@ -89,11 +88,12 @@ class UserCity:
 
 @dataclass(slots=True)
 class UserQualificationCode:
-    """A qualification code associated with a user profile."""
+    """A qualification code associated with a user profile or degree program."""
 
     user_id: int
     code: str
     source_type: str  # 'program', 'high_school', 'general_2001_3001_4001', 'imam_hatip_2049'
+    program_id: int | None = None
     id: int | None = None
 
 

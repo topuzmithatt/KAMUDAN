@@ -42,7 +42,7 @@ def test_user_creation_and_reexecution_safety(user_repo: UserRepository):
         kpss_year=2024,
         kpss_score=85.5,
         allow_general=True,
-        programs=[UserProgram(user_id=telegram_id, program_name="Bilgisayar Mühendisliği", qualification_code="4531")],
+        programs=[UserProgram(user_id=telegram_id, program_name="Bilgisayar Mühendisliği")],
         cities=[UserCity(user_id=telegram_id, city_name="ANKARA")],
         qualification_codes=[UserQualificationCode(user_id=telegram_id, code="4531", source_type="program")],
     )
@@ -74,15 +74,14 @@ def test_user_creation_and_reexecution_safety(user_repo: UserRepository):
 def test_profile_atomic_update_and_relational_storage(user_repo: UserRepository):
     """Profile updates must replace relational child records atomically."""
     user_id = 987654321
+    prog_adalet = UserProgram(user_id=user_id, program_name="Adalet")
+    prog_bilisim = UserProgram(user_id=user_id, program_name="Bilişim")
     profile = Profile(
         user_id=user_id,
         education_level="onlisans",
         kpss_year=2024,
         allow_general=False,
-        programs=[
-            UserProgram(user_id=user_id, program_name="Adalet", qualification_code="3003"),
-            UserProgram(user_id=user_id, program_name="Bilişim", qualification_code="3248"),
-        ],
+        programs=[prog_adalet, prog_bilisim],
         cities=[
             UserCity(user_id=user_id, city_name="İZMİR"),
             UserCity(user_id=user_id, city_name="İSTANBUL"),

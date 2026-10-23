@@ -54,3 +54,18 @@ def test_foreign_keys_enforced(test_db: Path):
                 ) VALUES (999999999, 'lisans', '2026-01-01', '2026-01-01')
                 """
             )
+
+
+def test_schema_has_program_id_and_no_qualification_code_in_programs(test_db: Path):
+    """Verify that user_programs has no qualification_code and user_qualification_codes has program_id."""
+    with get_db_connection(test_db) as conn:
+        cursor = conn.cursor()
+        cursor.execute("PRAGMA table_info(user_programs)")
+        prog_cols = {col["name"] for col in cursor.fetchall()}
+        assert "qualification_code" not in prog_cols
+        assert "program_name" in prog_cols
+
+        cursor.execute("PRAGMA table_info(user_qualification_codes)")
+        qual_cols = {col["name"] for col in cursor.fetchall()}
+        assert "program_id" in qual_cols
+        assert "code" in qual_cols
