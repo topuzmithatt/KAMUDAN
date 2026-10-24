@@ -52,11 +52,10 @@ def test_profile_a_onlisans_bilgisayar_18_positions(positions: list, engine: Mat
     """
     Profile (a): ön lisans / Bilgisayar Programcılığı / 3249 / 2024 P93
     - Positions 8, 9 (Koruma ve Güvenlik, 3001, 2024 P93): EŞLEŞİYOR
+    - Position 10 (Eczacı, lisans, no KPSS): BELİRSİZ (Düzey farkı)
     - Positions 1, 2, 11 (2026 P3): UYUMSUZ (KPSS mismatch)
     - Positions 3-7 (ortaöğretim with 'no_higher_education'): UYUMSUZ
-    - Positions 12, 14, 16, 17 (Sağlık Teknikeri with 3007/3041/3023/3057): UYUMSUZ
-    - Positions 13, 15, 18 (Sağlık Teknikeri UNRESOLVED): BELİRSİZ
-    - Position 10 (Eczacı, lisans, no KPSS): BELİRSİZ (Düzey farkı)
+    - Positions 12-18 (Sağlık Teknikerleri 3007, 3008, 3041, 3037, 3023, 3057, 3005): UYUMSUZ (Eğitim kodu uyuşmuyor)
     """
     prof = Profile(
         user_id=101,
@@ -74,39 +73,39 @@ def test_profile_a_onlisans_bilgisayar_18_positions(positions: list, engine: Mat
     results = [engine.match(prof, pos) for pos in positions]
     statuses = [r.status for r in results]
 
-    # Verify positions 8 and 9 match
-    assert statuses[7] == MatchingStatus.ESLESIYOR  # Pos 8 (Koruma Güvenlik)
-    assert statuses[8] == MatchingStatus.ESLESIYOR  # Pos 9 (Koruma Güvenlik)
+    # Verify positions 8 and 9 match (Koruma ve Güvenlik Görevlisi 3001, 2024 P93)
+    assert statuses[7] == MatchingStatus.ESLESIYOR  # Pos 8
+    assert statuses[8] == MatchingStatus.ESLESIYOR  # Pos 9
     assert "education" in results[7].matched_fields
     assert "kpss" in results[7].matched_fields
 
-    # Verify UNRESOLVED onlisans positions evaluate to BELİRSİZ
-    assert statuses[12] == MatchingStatus.BELIRSIZ  # Pos 13 (Diyaliz)
-    assert statuses[14] == MatchingStatus.BELIRSIZ  # Pos 15 (Fizyoterapi)
-    assert statuses[17] == MatchingStatus.BELIRSIZ  # Pos 18 (Optisyenlik)
+    # Position 10 (Eczacı, lisans, KPSS required=False) -> Level mismatch without prohibit_higher_education -> BELİRSİZ
+    assert statuses[9] == MatchingStatus.BELIRSIZ
 
-    # Verify incompatible positions
-    assert statuses[0] == MatchingStatus.UYUMSUZ  # Pos 1 (KPSS 2026 P3)
-    assert statuses[1] == MatchingStatus.UYUMSUZ  # Pos 2 (KPSS 2026 P3)
+    # Incompatible positions:
+    assert statuses[0] == MatchingStatus.UYUMSUZ  # Pos 1 (Büro Personeli: KPSS 2026 P3)
+    assert statuses[1] == MatchingStatus.UYUMSUZ  # Pos 2 (Mühendis: KPSS 2026 P3)
     assert statuses[2] == MatchingStatus.UYUMSUZ  # Pos 3 (Teknisyen: no_higher_education + KPSS)
-    assert statuses[3] == MatchingStatus.UYUMSUZ  # Pos 4 (Teknisyen)
+    assert statuses[3] == MatchingStatus.UYUMSUZ  # Pos 4 (Teknisyen: no_higher_education + KPSS)
     assert statuses[4] == MatchingStatus.UYUMSUZ  # Pos 5 (Destek Personeli: no_higher_education)
     assert statuses[5] == MatchingStatus.UYUMSUZ  # Pos 6 (Destek Personeli: no_higher_education)
     assert statuses[6] == MatchingStatus.UYUMSUZ  # Pos 7 (Destek Personeli: no_higher_education)
+    assert statuses[10] == MatchingStatus.UYUMSUZ  # Pos 11 (Hemşire: KPSS 2026 P3)
     assert statuses[11] == MatchingStatus.UYUMSUZ  # Pos 12 (Anestezi 3007)
-    assert statuses[13] == MatchingStatus.UYUMSUZ  # Pos 14 (İlk ve Acil Yardım 3041)
-    assert statuses[15] == MatchingStatus.UYUMSUZ  # Pos 16 (Tıbbi Doküman 3023)
-    assert statuses[16] == MatchingStatus.UYUMSUZ  # Pos 17 (Radyoloji 3057)
-
-    # Position 10 (Eczacı, lisans, KPSS required=False) -> Level mismatch BELİRSİZ
-    assert statuses[9] == MatchingStatus.BELIRSIZ
+    assert statuses[12] == MatchingStatus.UYUMSUZ  # Pos 13 (Eczane 3008)
+    assert statuses[13] == MatchingStatus.UYUMSUZ  # Pos 14 (Elektronörofizyoloji 3041)
+    assert statuses[14] == MatchingStatus.UYUMSUZ  # Pos 15 (Tıbbi Görüntüleme 3037)
+    assert statuses[15] == MatchingStatus.UYUMSUZ  # Pos 16 (Tıbbi Laboratuvar 3023)
+    assert statuses[16] == MatchingStatus.UYUMSUZ  # Pos 17 (Diyaliz 3057)
+    assert statuses[17] == MatchingStatus.UYUMSUZ  # Pos 18 (İlk ve Acil Yardım 3005)
 
 
 def test_profile_b_lisans_hemsirelik_18_positions(positions: list, engine: MatchingEngine):
     """
     Profile (b): lisans / Hemşirelik / 4605 / 2026 P3
     - Position 11 (Hemşire, 4605, 2026 P3): EŞLEŞİYOR
-    - Positions 1, 2 (Büro Personeli & Mühendis, 2026 P3, UNRESOLVED programs): BELİRSİZ
+    - Position 1 (Büro Personeli, 2026 P3, UNRESOLVED programs): BELİRSİZ
+    - Position 2 (Mühendis, Makine Mühendisliği 4639): UYUMSUZ (Eğitim şartı)
     - Position 10 (Eczacı, 4591): UYUMSUZ (Eczacılık şartı)
     - Positions 3-9, 12-18: UYUMSUZ (KPSS mismatch 2024 P94/P93 vs 2026 P3)
     """
@@ -131,9 +130,11 @@ def test_profile_b_lisans_hemsirelik_18_positions(positions: list, engine: Match
     assert "education" in results[10].matched_fields
     assert "kpss" in results[10].matched_fields
 
-    # Verify Positions 1 & 2 are BELİRSİZ (KPSS matches, but education is UNRESOLVED)
+    # Verify Position 1 is BELİRSİZ (KPSS matches 2026 P3, but education is UNRESOLVED disparate programs)
     assert statuses[0] == MatchingStatus.BELIRSIZ
-    assert statuses[1] == MatchingStatus.BELIRSIZ
+
+    # Position 2 is UYUMSUZ (requires 4639 Makine Mühendisliği, user has 4605 Hemşirelik)
+    assert statuses[1] == MatchingStatus.UYUMSUZ
 
     # Position 10 (Eczacı) is UYUMSUZ (requires 4591, user has 4605)
     assert statuses[9] == MatchingStatus.UYUMSUZ
@@ -179,7 +180,7 @@ def test_profile_d_duz_lise_18_positions(positions: list, engine: MatchingEngine
     Profile (d): düz lise / 2001 / 2024 P94
     - Positions 5, 6 (Destek Personeli, 2001, 2024 P94): EŞLEŞİYOR
     - Position 7 (Destek Personeli, 2049 İmam Hatip): UYUMSUZ
-    - Positions 3, 4 (Teknisyen, UNRESOLVED): BELİRSİZ
+    - Positions 3, 4 (Teknisyen, 2051 İnşaat / 2111 Tesisat): UYUMSUZ
     - Other levels: UYUMSUZ due to KPSS mismatch
     """
     prof = Profile(
@@ -206,9 +207,9 @@ def test_profile_d_duz_lise_18_positions(positions: list, engine: MatchingEngine
     assert statuses[6] == MatchingStatus.UYUMSUZ
     assert "education" in results[6].conflicted_fields
 
-    # Positions 3 and 4 are UNRESOLVED Teknisyen -> BELİRSİZ
-    assert statuses[2] == MatchingStatus.BELIRSIZ
-    assert statuses[3] == MatchingStatus.BELIRSIZ
+    # Positions 3 and 4 are Teknisyen (2051, 2111 vocational field required) -> UYUMSUZ
+    assert statuses[2] == MatchingStatus.UYUMSUZ
+    assert statuses[3] == MatchingStatus.UYUMSUZ
 
 
 def test_profile_e_imam_hatip_18_positions(positions: list, engine: MatchingEngine):
@@ -216,7 +217,7 @@ def test_profile_e_imam_hatip_18_positions(positions: list, engine: MatchingEngi
     Profile (e): ortaöğretim / İmam Hatip / 2049 / 2024 P94
     - Position 7 (Destek Personeli İmam Hatip, 2049): EŞLEŞİYOR
     - Positions 5, 6 (Destek Personeli, 2001 general): EŞLEŞİYOR (via 2001)
-    - Positions 3, 4 (Teknisyen UNRESOLVED): BELİRSİZ
+    - Positions 3, 4 (Teknisyen 2051, 2111): UYUMSUZ
     """
     prof = Profile(
         user_id=105,
@@ -239,6 +240,10 @@ def test_profile_e_imam_hatip_18_positions(positions: list, engine: MatchingEngi
     assert statuses[4] == MatchingStatus.ESLESIYOR  # Pos 5 (Destek Personeli 2001)
     assert statuses[5] == MatchingStatus.ESLESIYOR  # Pos 6 (Destek Personeli 2001)
     assert statuses[6] == MatchingStatus.ESLESIYOR  # Pos 7 (Destek Personeli 2049)
+
+    # Positions 3, 4 require İnşaat / Tesisat -> UYUMSUZ
+    assert statuses[2] == MatchingStatus.UYUMSUZ
+    assert statuses[3] == MatchingStatus.UYUMSUZ
 
 
 def test_profile_f_yuksek_lisans_kodsuz_18_positions(positions: list, engine: MatchingEngine):

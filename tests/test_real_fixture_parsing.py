@@ -126,3 +126,120 @@ def test_no_higher_education_condition(real_positions_data: list[dict], adapter:
         pos = positions[idx]
         gen = json.loads(pos.general_conditions or "{}")
         assert gen["no_higher_education"] is True
+
+
+def test_all_18_positions_titles_and_quotas_explicit_values(
+    real_positions_data: list[dict],
+    adapter: KariyerKapisiAdapter,
+):
+    """
+    Explicitly test each position's title and quota against the hardcoded expected values
+    specified directly by the user (NOT loaded from the JSON).
+    Titles in order:
+      BÜRO PERSONELİ, MÜHENDİS, TEKNİSYEN, TEKNİSYEN, DESTEK PERSONELİ, DESTEK PERSONELİ,
+      DESTEK PERSONELİ, KORUMA VE GÜVENLİK GÖREVLİSİ, KORUMA VE GÜVENLİK GÖREVLİSİ, ECZACI,
+      HEMŞİRE, SAĞLIK TEKNİKERİ (7 adet).
+    Quotas in order:
+      [2, 1, 1, 1, 17, 22, 1, 2, 3, 1, 86, 5, 3, 2, 2, 2, 1, 1]
+    """
+    expected_titles = [
+        "BÜRO PERSONELİ",
+        "MÜHENDİS",
+        "TEKNİSYEN",
+        "TEKNİSYEN",
+        "DESTEK PERSONELİ",
+        "DESTEK PERSONELİ",
+        "DESTEK PERSONELİ",
+        "KORUMA VE GÜVENLİK GÖREVLİSİ",
+        "KORUMA VE GÜVENLİK GÖREVLİSİ",
+        "ECZACI",
+        "HEMŞİRE",
+        "SAĞLIK TEKNİKERİ",
+        "SAĞLIK TEKNİKERİ",
+        "SAĞLIK TEKNİKERİ",
+        "SAĞLIK TEKNİKERİ",
+        "SAĞLIK TEKNİKERİ",
+        "SAĞLIK TEKNİKERİ",
+        "SAĞLIK TEKNİKERİ",
+    ]
+    expected_quotas = [2, 1, 1, 1, 17, 22, 1, 2, 3, 1, 86, 5, 3, 2, 2, 2, 1, 1]
+
+    _, positions = adapter.adapt_job(real_positions_data)
+
+    assert len(positions) == 18
+    actual_titles = [p.title for p in positions]
+    actual_quotas = [p.quota for p in positions]
+
+    assert actual_titles == expected_titles
+    assert actual_quotas == expected_quotas
+
+
+def test_hemsire_three_programs_resolution(
+    real_positions_data: list[dict],
+    adapter: KariyerKapisiAdapter,
+):
+    """
+    Position 11 (Hemşire) has three program names in its condition:
+      1. Hemşirelik
+      2. Hemşirelik ve Sağlık Hizmetleri
+      3. Sağlık Memurluğu
+    Each candidate must be searched individually in qualifications table.
+    Since all three map to 4605, it cleanly resolves to code 4605.
+    """
+    _, positions = adapter.adapt_job(real_positions_data)
+    pos11 = positions[10]
+
+    assert pos11.title == "HEMŞİRE"
+    assert pos11.quota == 86
+    assert pos11.education_level == "lisans"
+    assert pos11.kpss_type == "P3"
+    assert pos11.kpss_year == 2026
+    assert pos11.qualification_codes == ["4605"]
+    assert pos11.field_statuses.get("education_code") == "verified"
+
+
+def test_all_18_positions_qualification_codes(
+    real_positions_data: list[dict],
+    adapter: KariyerKapisiAdapter,
+):
+    """Verify that all parsed codes match actual ÖSYM codes without dropping or hallucinating."""
+    _, positions = adapter.adapt_job(real_positions_data)
+
+    # Pos 1: UNRESOLVED disparate programs
+    assert positions[0].qualification_codes == []
+    assert positions[0].education_condition_tree["node_type"] == "UNRESOLVED"
+
+    # Pos 2: Makine Mühendisliği -> 4639
+    assert positions[1].qualification_codes == ["4639"]
+
+    # Pos 3: İnşaat Teknolojisi -> 2051
+    assert positions[2].qualification_codes == ["2051"]
+
+    # Pos 4: Tesisat Teknolojisi -> 2111
+    assert positions[3].qualification_codes == ["2111"]
+
+    # Pos 5, 6: Herhangi bir ortaöğretim -> 2001
+    assert positions[4].qualification_codes == ["2001"]
+    assert positions[5].qualification_codes == ["2001"]
+
+    # Pos 7: İmam Hatip -> 2049
+    assert positions[6].qualification_codes == ["2049"]
+
+    # Pos 8, 9: Herhangi bir önlisans -> 3001
+    assert positions[7].qualification_codes == ["3001"]
+    assert positions[8].qualification_codes == ["3001"]
+
+    # Pos 10: Eczacılık -> 4591
+    assert positions[9].qualification_codes == ["4591"]
+
+    # Pos 11: Hemşirelik -> 4605
+    assert positions[10].qualification_codes == ["4605"]
+
+    # Pos 12-18: Sağlık Teknikerleri
+    assert positions[11].qualification_codes == ["3007"]  # Anestezi
+    assert positions[12].qualification_codes == ["3008"]  # Eczane
+    assert positions[13].qualification_codes == ["3041"]  # Elektronörofizyoloji
+    assert positions[14].qualification_codes == ["3037"]  # Tıbbi Görüntüleme / Radyoloji
+    assert positions[15].qualification_codes == ["3023"]  # Tıbbi Laboratuvar
+    assert positions[16].qualification_codes == ["3057"]  # Diyaliz
+    assert positions[17].qualification_codes == ["3005"]  # İlk ve Acil Yardım

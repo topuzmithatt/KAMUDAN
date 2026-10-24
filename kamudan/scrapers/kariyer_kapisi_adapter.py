@@ -108,6 +108,9 @@ class KariyerKapisiAdapter:
                 field_statuses=parsed.field_statuses,
                 source_evidences=parsed.source_evidences,
                 qualification_codes=parsed.qualification_codes,
+                prohibit_higher_education=parsed.no_higher_education,
+                is_education_unresolved=(parsed.field_statuses.get("education_code") == FieldStatus.IN_SOURCE_UNPARSED.value),
+                kpss_required=parsed.kpss_required,
             )
             positions.append(job_pos)
 

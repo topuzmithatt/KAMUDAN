@@ -185,8 +185,19 @@ class MatchingEngine:
                     uncertain_fields.append("education")
                     evidence_notes.append("Eğitim koşul ağacında UNRESOLVED veya belirsiz dallar var.")
                 else:
-                    conflicted_fields.append("education")
-                    evidence_notes.append("Eğitim koşul ağacı sağlanmadı.")
+                    # eval_res == ConditionEvaluation.NOT_SATISFIED
+                    # If position has partially resolved codes, unverified codes, or tree has UNRESOLVED
+                    if (
+                        tree_node.has_unresolved_nodes()
+                        or getattr(position, "is_education_unresolved", False)
+                        or position.field_statuses.get("education_code")
+                        in (FieldStatus.IN_SOURCE_UNPARSED.value, FieldStatus.UNCERTAIN.value)
+                    ):
+                        uncertain_fields.append("education")
+                        evidence_notes.append("Pozisyon kodları tam çözülmediği için kod uyuşmazlığı belirsiz kabul edildi.")
+                    else:
+                        conflicted_fields.append("education")
+                        evidence_notes.append("Eğitim koşul ağacı sağlanmadı.")
                 return
             except Exception as exc:
                 logger.error("Condition tree evaluation error: %s", exc)
@@ -195,7 +206,7 @@ class MatchingEngine:
 
         # Fallback to position.qualification_codes
         pos_codes = position.qualification_codes
-        if not pos_codes:
+        if not pos_codes or getattr(position, "is_education_unresolved", False):
             uncertain_fields.append("education")
             evidence_notes.append("Pozisyon için nitelik kodu ayrıştırılamadı (UNRESOLVED).")
             return
@@ -219,10 +230,18 @@ class MatchingEngine:
 
         if matches:
             matched_fields.append("education")
-            evidence_notes.append(f"Nitelik kodu eşleşti.")
+            evidence_notes.append("Nitelik kodu eşleşti.")
         else:
-            conflicted_fields.append("education")
-            evidence_notes.append(f"Nitelik kodları uyuşmuyor (İlan: {pos_codes}, Profil: {list(user_codes)}).")
+            if (
+                getattr(position, "is_education_unresolved", False)
+                or position.field_statuses.get("education_code")
+                in (FieldStatus.IN_SOURCE_UNPARSED.value, FieldStatus.UNCERTAIN.value)
+            ):
+                uncertain_fields.append("education")
+                evidence_notes.append("Pozisyon kodları tam çözülmediği için uyuşmazlık belirsiz sayıldı.")
+            else:
+                conflicted_fields.append("education")
+                evidence_notes.append(f"Nitelik kodları uyuşmuyor (İlan: {pos_codes}, Profil: {list(user_codes)}).")
 
     def _evaluate_kpss(
         self,

@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import hashlib
+import json
 import logging
 import re
 from typing import Any
 
+from kamudan.database import get_db_connection
 from kamudan.education_conditions import ConditionNode, ConditionNodeType
 from kamudan.models import FieldStatus, SourceEvidence
-from kamudan.repositories.qualification_repository import normalize_tr
+from kamudan.repositories.qualification_repository import QualificationRepository, normalize_tr
 
 logger = logging.getLogger(__name__)
 
@@ -348,18 +350,14 @@ class PositionTextParser:
         position_index: int,
     ) -> tuple[list[str], dict[str, Any] | None, bool]:
         """
-        Check exact match against qualification tables.
+        Check match against qualification tables.
         Returns:
             (codes: list[str], condition_tree: dict, is_unresolved: bool)
         """
-        norm_line = normalize_tr(raw_text)
-
-        # Detect multiple quoted programs in single condition (e.g. Position 0 / İlan 1)
+        # 1. Detect multiple quoted programs in single condition (e.g. Position 0 / İlan 1)
         quoted_programs = re.findall(r'"([^"]+)"', raw_text)
         if len(quoted_programs) > 1:
-            # Deduplicate preserving order
             unique_progs = list(dict.fromkeys(quoted_programs))
-            # Multiple distinct programs combined in one text -> specification mandates UNRESOLVED!
             tree = ConditionNode(
                 node_id=f"pos_{position_index}_unres",
                 node_type=ConditionNodeType.UNRESOLVED,
@@ -368,83 +366,169 @@ class PositionTextParser:
             ).to_dict()
             return [], tree, True
 
-        # Search exact match in qualifications database
-        level_filter = level or "lisans"
-        norm_clean = norm_line.replace("ön lisans", "önlisans")
-        for prefix in ("yükseköğretim kurumlarının ", "ortaöğretim kurumlarının "):
-            if norm_clean.startswith(prefix):
-                norm_clean = norm_clean[len(prefix):]
-        norm_clean = norm_clean.replace(" mezunu olmak", " mezun olmak")
-        norm_clean = norm_clean.replace(" ya da ", " veya ")
-        norm_clean = norm_clean.strip(" ,.")
-        suffix_clean = re.sub(
-            r"\b(lisans|önlisans|ortaöğretim)\s+programlar(?:ın)?ın\s+birinden\s+mezun\s+olmak",
-            r"\1 programından mezun olmak",
-            norm_clean,
+        # 2. Normalize and strip prefixes/suffixes to extract candidate programs
+        norm = normalize_tr(raw_text)
+        norm_clean = re.sub(r"^(?:yükseköğretim|ortaöğretim)\s+kurumlar[iı]n[iı]n\s+", "", norm)
+        norm_clean = (
+            norm_clean.replace("ön lisans", "önlisans")
+            .replace(" ya da ", " veya ")
+            .replace(" mezunu olmak", " mezun olmak")
         )
 
-        # Try exact matching with education_condition_raw in DB
-        matching_codes: list[str] = []
-        try:
-            with self.q_repo.get_connection() if hasattr(self.q_repo, "get_connection") else self._get_db_ctx():
-                from kamudan.database import get_db_connection
-                with get_db_connection(self.q_repo.db_path) as conn:
-                    cursor = conn.cursor()
-                    cursor.execute(
-                        "SELECT code, education_condition_raw, field_branch_name FROM qualifications WHERE level = ?",
-                        (level_filter,),
-                    )
-                    rows = cursor.fetchall()
-                    for r in rows:
-                        db_cond = normalize_tr(r["education_condition_raw"])
-                        db_clean = db_cond.replace("ön lisans", "önlisans")
-                        for prefix in ("yükseköğretim kurumlarının ", "ortaöğretim kurumlarının "):
-                            if db_clean.startswith(prefix):
-                                db_clean = db_clean[len(prefix):]
-                        db_clean = db_clean.replace(" mezunu olmak", " mezun olmak")
-                        db_clean = db_clean.replace(" ya da ", " veya ").strip(" ,.")
-                        db_suffix = re.sub(
-                            r"\b(lisans|önlisans|ortaöğretim)\s+programlar(?:ın)?ın\s+birinden\s+mezun\s+olmak",
-                            r"\1 programından mezun olmak",
-                            db_clean,
-                        )
+        core = re.sub(
+            r"\s+(?:lisans|önlisans|ortaöğretim)\s+programlar(?:[iı]n)?[iı]n\s+birinden\s+mezun\s+olmak.*",
+            "",
+            norm_clean,
+        )
+        core = re.sub(
+            r"\s+(?:lisans|önlisans|ortaöğretim)\s+program(?:[iı]n)?dan\s+mezun\s+olmak.*",
+            "",
+            core,
+        )
+        core = re.sub(
+            r"\s+(?:lisans|önlisans|ortaöğretim)\s+mezun\s+olmak.*",
+            "",
+            core,
+        )
+        core = re.sub(
+            r"\s+(?:alan[iı]ndan|alan[iı]\s+ve\s+dallar[iı]ndan|bölümünden)\s+mezun\s+olmak.*",
+            "",
+            core,
+        )
+        core = re.sub(r"\s+mezun\s+olmak.*", "", core).strip(" \t\r\n,;.")
 
-                        if norm_clean == db_clean or suffix_clean == db_suffix:
-                            matching_codes.append(r["code"])
-                        elif level_filter == "ortaogretim" and r["field_branch_name"]:
-                            fb = normalize_tr(r["field_branch_name"])
-                            if fb in norm_line:
-                                matching_codes.append(r["code"])
+        candidates = [c.strip() for c in re.split(r",|\s+veya\s+", core) if c.strip()]
+        if not candidates and core:
+            candidates = [core]
+
+        if not candidates:
+            tree = ConditionNode(
+                node_id=f"pos_{position_index}_unres",
+                node_type=ConditionNodeType.UNRESOLVED,
+                value=raw_text,
+                description=raw_text[:100],
+            ).to_dict()
+            return [], tree, True
+
+        # 3. Query DB and search each candidate program separately
+        level_filter = level or "lisans"
+        cand_matches: dict[str, set[str]] = {cand: set() for cand in candidates}
+
+        try:
+            with get_db_connection(self.q_repo.db_path) as conn:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "SELECT code, level, field_branch_name, education_condition_raw, program_names_derived FROM qualifications WHERE level = ?",
+                    (level_filter,),
+                )
+                rows = cursor.fetchall()
+                for cand in candidates:
+                    cand_norm = normalize_tr(cand)
+                    for r in rows:
+                        code = r["code"]
+                        # Check derived program names
+                        progs = json.loads(r["program_names_derived"] or "[]")
+                        if any(normalize_tr(p) == cand_norm for p in progs):
+                            cand_matches[cand].add(code)
+                            continue
+
+                        # Check field/branch name (for vocational/technical)
+                        fb = r["field_branch_name"]
+                        if fb:
+                            fb_norm = normalize_tr(fb)
+                            fb_core = re.sub(r"\s+alan[iı]\s+(?:ve\s+dallar[iı]|dallar[iı])?", "", fb_norm).strip()
+                            if cand_norm == fb_norm or cand_norm == fb_core:
+                                cand_matches[cand].add(code)
+                                continue
+
+                        # Check raw condition core
+                        db_cond = (
+                            normalize_tr(r["education_condition_raw"])
+                            .replace("ön lisans", "önlisans")
+                            .replace(" ya da ", " veya ")
+                        )
+                        db_core = re.sub(
+                            r"\s+(?:lisans|önlisans|ortaöğretim)\s+programlar(?:[iı]n)?[iı]n\s+birinden\s+mezun\s+olmak.*",
+                            "",
+                            db_cond,
+                        )
+                        db_core = re.sub(
+                            r"\s+(?:lisans|önlisans|ortaöğretim)\s+program(?:[iı]n)?dan\s+mezun\s+olmak.*",
+                            "",
+                            db_core,
+                        )
+                        db_core = re.sub(
+                            r"\s+(?:lisans|önlisans|ortaöğretim)\s+mezun\s+olmak.*",
+                            "",
+                            db_core,
+                        )
+                        db_core = re.sub(
+                            r"\s+(?:alan[iı]ndan|alan[iı]\s+ve\s+dallar[iı]ndan|bölümünden)\s+mezun\s+olmak.*",
+                            "",
+                            db_core,
+                        )
+                        db_core = re.sub(r"\s+mezun\s+olmak.*", "", db_core).strip(" \t\r\n,;.")
+                        if cand_norm == db_core:
+                            cand_matches[cand].add(code)
         except Exception as exc:
             logger.error("DB match error: %s", exc)
 
-        unique_codes = sorted(set(matching_codes))
-        if len(unique_codes) == 1:
-            code = unique_codes[0]
+        # 4. Analyze candidate match results:
+        # If any candidate name was NOT found in the table, do NOT reduce to a single code.
+        unfound = [c for c in candidates if not cand_matches[c]]
+        if unfound:
+            found_codes = set().union(*(cand_matches[c] for c in candidates if cand_matches[c]))
+            children = [
+                ConditionNode(
+                    node_id=f"pos_{position_index}_c_{c}",
+                    node_type=ConditionNodeType.QUALIFICATION_CODE,
+                    value=c,
+                )
+                for c in sorted(found_codes)
+            ]
+            children.append(
+                ConditionNode(
+                    node_id=f"pos_{position_index}_unres",
+                    node_type=ConditionNodeType.UNRESOLVED,
+                    value=unfound,
+                    description=f"Tabloda bulunamayan programlar: {', '.join(unfound)}",
+                )
+            )
+            tree = ConditionNode(
+                node_id=f"pos_{position_index}_any",
+                node_type=ConditionNodeType.ANY_OF,
+                children=children,
+            ).to_dict()
+            return sorted(found_codes), tree, True
+
+        # All candidates matched
+        all_codes = set().union(*(cand_matches[c] for c in candidates))
+        if len(all_codes) == 1:
+            code = list(all_codes)[0]
             tree = ConditionNode(
                 node_id=f"pos_{position_index}_c_{code}",
                 node_type=ConditionNodeType.QUALIFICATION_CODE,
                 value=code,
                 description=f"Nitelik Kodu: {code}",
             ).to_dict()
-            return unique_codes, tree, False
-        elif len(unique_codes) > 1:
-            # If multiple codes match (e.g. meslek lisesi alan has multiple dal codes)
+            return [code], tree, False
+        elif len(all_codes) > 1:
+            children = [
+                ConditionNode(
+                    node_id=f"pos_{position_index}_c_{c}",
+                    node_type=ConditionNodeType.QUALIFICATION_CODE,
+                    value=c,
+                )
+                for c in sorted(all_codes)
+            ]
             tree = ConditionNode(
                 node_id=f"pos_{position_index}_any",
                 node_type=ConditionNodeType.ANY_OF,
-                children=[
-                    ConditionNode(
-                        node_id=f"pos_{position_index}_c_{c}",
-                        node_type=ConditionNodeType.QUALIFICATION_CODE,
-                        value=c,
-                    )
-                    for c in unique_codes
-                ],
+                children=children,
             ).to_dict()
-            return unique_codes, tree, False
+            return sorted(all_codes), tree, False
 
-        # No single exact match -> mark UNRESOLVED without guessing
+        # No codes found
         tree = ConditionNode(
             node_id=f"pos_{position_index}_unres",
             node_type=ConditionNodeType.UNRESOLVED,
@@ -452,9 +536,3 @@ class PositionTextParser:
             description=raw_text[:100],
         ).to_dict()
         return [], tree, True
-
-    def _get_db_ctx(self):
-        class _Ctx:
-            def __enter__(self): return self
-            def __exit__(self, *args): pass
-        return _Ctx()
