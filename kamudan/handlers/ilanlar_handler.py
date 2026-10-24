@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import html
 import json
 import logging
 import math
@@ -119,7 +120,7 @@ def _format_uncontrolled_conditions(pos: JobPosition) -> str:
             pass
 
     if not raw_list:
-        return "Yok"
+        return "ilan metninde tespit edilmedi"
 
     items: list[str] = []
     for cond in raw_list:
@@ -130,11 +131,11 @@ def _format_uncontrolled_conditions(pos: JobPosition) -> str:
         elif hasattr(cond, "type"):
             items.append(cond.type)
 
-    return ", ".join(items) if items else "Yok"
+    return ", ".join(items) if items else "ilan metninde tespit edilmedi"
 
 
 def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_page: int) -> str:
-    """Format an individual position into a clean, informative Telegram card."""
+    """Format an individual position into a clean, informative Telegram card using HTML."""
     matched_str = _format_matched_fields(res)
     unv_conf_str = _format_unverified_conflicted_fields(res)
     uncontrolled_str = _format_uncontrolled_conditions(pos)
@@ -143,34 +144,46 @@ def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_
     end_str = job.application_end if (job.application_end and job.application_end.strip()) else "belirtilmemiş"
     city_str = pos.city if (pos.city and pos.city.strip()) else "belirtilmemiş"
     quota_str = str(pos.quota) if pos.quota is not None else "belirtilmemiş"
-    link_str = f"[İlana Git]({job.link})" if job.link else "belirtilmemiş"
 
-    # Status icon
-    if res.status == MatchingStatus.ESLESIYOR:
-        status_badge = "🟢 EŞLEŞİYOR"
-    elif res.status in (MatchingStatus.BELIRSIZ, MatchingStatus.INCELEME_GEREKLI):
-        status_badge = "🟡 DOĞRULANAMAYAN (İnceleme Gerekli)"
+    # Link formatting
+    if job.link and job.link.strip():
+        link_str = f'<a href="{html.escape(job.link, quote=True)}">İlana Git</a>'
     else:
-        status_badge = "🔴 UYUMSUZ"
+        link_str = "belirtilmemiş"
+
+    # KPSS line when not required
+    if not getattr(pos, "kpss_required", True) or (pos.kpss_type is None and pos.kpss_year is None):
+        kpss_line = "📊 <b>KPSS:</b> aranmıyor\n"
+    else:
+        kpss_line = ""
+
+    # Status icon (simplified without nested parentheses)
+    if res.status == MatchingStatus.ESLESIYOR:
+        status_badge = "🟢 Eşleşen"
+    elif res.status in (MatchingStatus.BELIRSIZ, MatchingStatus.INCELEME_GEREKLI):
+        status_badge = "🟡 Doğrulanamayan"
+    else:
+        status_badge = "🔴 Uyumsuz"
 
     card = (
-        f"━━━━━━━━━━━━━━━━━━━━━\n"
-        f"*{index_on_page}. {pos.title}* ({status_badge})\n"
-        f"🏢 *Kurum:* {inst_str}\n"
-        f"📅 *Son Başvuru:* {end_str}\n"
-        f"📍 *İl:* {city_str}\n"
-        f"👥 *Kontenjan:* {quota_str}\n"
-        f"🔗 *Kaynak Linki:* {link_str}\n"
-        f"✅ *Eşleşen Alanlar:* {matched_str}\n"
-        f"⚠️ *Belirsiz/Çelişen Alanlar:* {unv_conf_str}\n"
-        f"📋 *Kontrol Edilmeyen Şartlar:* {uncontrolled_str}\n"
-        f"💬 *Açıklama:* {res.explanation}\n"
+        "━━━━━━━━━━━━━━━━━━━━━\n"
+        f"<b>{index_on_page}. {html.escape(pos.title)}</b> ({status_badge})\n"
+        f"🏢 <b>Kurum:</b> {html.escape(inst_str)}\n"
+        f"📅 <b>Son Başvuru:</b> {html.escape(end_str)}\n"
+        f"📍 <b>İl:</b> {html.escape(city_str)}\n"
+        f"👥 <b>Kontenjan:</b> {html.escape(quota_str)}\n"
+        f"{kpss_line}"
+        f"🔗 <b>Kaynak Linki:</b> {link_str}\n"
+        f"✅ <b>Eşleşen Alanlar:</b> {html.escape(matched_str)}\n"
+        f"⚠️ <b>Belirsiz/Çelişen Alanlar:</b> {html.escape(unv_conf_str)}\n"
+        f"📋 <b>Kontrol Edilmeyen Şartlar:</b> {html.escape(uncontrolled_str)}\n"
+        f"💬 <b>Açıklama:</b> {html.escape(res.explanation)}\n"
     )
     return card
 
 
 def format_position_detail(job: Job, pos: JobPosition) -> str:
-    """Format detailed view showing raw condition lines and full uncontrolled condition list."""
+    """Format detailed view showing raw condition lines and full uncontrolled condition list in HTML."""
     inst_str = job.institution if (job.institution and job.institution.strip()) else "belirtilmemiş"
     end_str = job.application_end if (job.application_end and job.application_end.strip()) else "belirtilmemiş"
     city_str = pos.city if (pos.city and pos.city.strip()) else "belirtilmemiş"
@@ -197,25 +210,34 @@ def format_position_detail(job: Job, pos: JobPosition) -> str:
 
     # Full uncontrolled conditions list
     uncontrolled_display: list[str] = []
-    if pos.uncontrolled_conditions:
-        for c in pos.uncontrolled_conditions:
+    raw_uncontrolled = pos.uncontrolled_conditions
+    if not raw_uncontrolled and pos.general_conditions:
+        try:
+            gc = json.loads(pos.general_conditions)
+            if isinstance(gc, dict) and gc.get("uncontrolled_conditions"):
+                raw_uncontrolled = gc["uncontrolled_conditions"]
+        except Exception:
+            pass
+
+    if raw_uncontrolled:
+        for c in raw_uncontrolled:
             if isinstance(c, str):
                 uncontrolled_display.append(f"• {c}")
             elif hasattr(c, "raw_text") and c.raw_text:
                 uncontrolled_display.append(f"• {c.raw_text}")
-    uncontrolled_str = "\n".join(uncontrolled_display) if uncontrolled_display else "Belirtilmemiş."
+    uncontrolled_str = "\n".join(uncontrolled_display) if uncontrolled_display else "ilan metninde tespit edilmedi."
 
     detail_msg = (
-        f"🔍 *POZİSYON DETAYI*\n\n"
-        f"📌 *Unvan:* {pos.title}\n"
-        f"🏢 *Kurum:* {inst_str}\n"
-        f"📅 *Son Başvuru:* {end_str}\n"
-        f"📍 *İl:* {city_str} | 👥 *Kontenjan:* {quota_str}\n\n"
-        f"📄 *İlanın Ham Koşul Satırları:*\n"
-        f"{raw_text_display}\n\n"
-        f"📋 *Kontrol Edilmeyen Şartların Tam Listesi:*\n"
-        f"{uncontrolled_str}\n\n"
-        f"⚠️ *Önemli Hatırlatma:* Bu şartlar bot tarafından otomatik denetlenememektedir; başvuru yapmadan önce resmî ilan metnini mutlaka kendiniz inceleyiniz."
+        "🔍 <b>POZİSYON DETAYI</b>\n\n"
+        f"📌 <b>Unvan:</b> {html.escape(pos.title)}\n"
+        f"🏢 <b>Kurum:</b> {html.escape(inst_str)}\n"
+        f"📅 <b>Son Başvuru:</b> {html.escape(end_str)}\n"
+        f"📍 <b>İl:</b> {html.escape(city_str)} | 👥 <b>Kontenjan:</b> {html.escape(quota_str)}\n\n"
+        "📄 <b>İlanın Ham Koşul Satırları:</b>\n"
+        f"{html.escape(raw_text_display)}\n\n"
+        "📋 <b>Kontrol Edilmeyen Şartların Tam Listesi:</b>\n"
+        f"{html.escape(uncontrolled_str)}\n\n"
+        "⚠️ <b>Önemli Hatırlatma:</b> Bu şartlar bot tarafından otomatik denetlenememektedir; başvuru yapmadan önce resmî ilan metnini mutlaka kendiniz inceleyiniz."
     )
     return detail_msg
 
@@ -313,7 +335,7 @@ async def ilanlar_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
     if profile is None:
         msg = (
-            "⚠️ *Profil Bulunamadı*\n\n"
+            "⚠️ <b>Profil Bulunamadı</b>\n\n"
             "İlanları eşleştirebilmek için lütfen önce profilinizi oluşturun. "
             "Profilinizi oluşturmak için /profil komutunu kullanabilirsiniz."
         )
@@ -321,9 +343,9 @@ async def ilanlar_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             [[InlineKeyboardButton("📝 Profil Oluştur", callback_data="start_profil")]]
         )
         if update.message:
-            await update.message.reply_text(msg, reply_markup=keyboard, parse_mode="Markdown")
+            await update.message.reply_text(msg, reply_markup=keyboard, parse_mode="HTML")
         elif update.callback_query:
-            await update.callback_query.message.reply_text(msg, reply_markup=keyboard, parse_mode="Markdown")
+            await update.callback_query.message.reply_text(msg, reply_markup=keyboard, parse_mode="HTML")
         return
 
     await render_ilanlar_page(
@@ -344,7 +366,7 @@ async def render_ilanlar_page(
     show_incompatible: bool,
     is_edit: bool = False,
 ) -> None:
-    """Render a paginated page of job listings."""
+    """Render a paginated page of job listings in HTML."""
     service = IlanlarService()
     profile = service.get_user_profile(user_id)
     if profile is None:
@@ -368,21 +390,21 @@ async def render_ilanlar_page(
     page = max(1, min(page, total_pages))
 
     # Build header text
-    header_parts = ["📋 *KAMU PERSONELİ ALIM İLANLARI*\n"]
+    header_parts = ["📋 <b>KAMU PERSONELİ ALIM İLANLARI</b>\n"]
     if hidden_general > 0:
-        header_parts.append(f"ℹ️ _{hidden_general} genel kodlu (2001/3001/4001) ilan tercihiniz doğrultusunda gizlendi._")
+        header_parts.append(f"ℹ️ <i>{hidden_general} genel kodlu (2001/3001/4001) ilan tercihiniz doğrultusunda gizlendi.</i>")
     if expired_count > 0:
-        header_parts.append(f"ℹ️ _{expired_count} süresi dolmuş ilan gizlendi._")
+        header_parts.append(f"ℹ️ <i>{expired_count} süresi dolmuş ilan gizlendi.</i>")
 
     header_parts.append(
-        f"\nÖzet: *{len(matched)} Eşleşen*, *{len(unverified)} Doğrulanamayan*"
-        + (f", *{len(incompatible)} Uyumsuz*" if show_incompatible else f" (ve {len(incompatible)} gizli uyumsuz)")
-        + f" | *Sayfa {page}/{total_pages}*\n"
+        f"\nÖzet: <b>{len(matched)} Eşleşen</b>, <b>{len(unverified)} Doğrulanamayan</b>"
+        + (f", <b>{len(incompatible)} Uyumsuz</b>" if show_incompatible else f" (ve {len(incompatible)} gizli uyumsuz)")
+        + f" | <b>Sayfa {page}/{total_pages}</b>\n"
     )
     header_text = "\n".join(header_parts)
 
     if total_items == 0:
-        body_text = "\n_Profilinize uygun ilan bulunamadı._\n"
+        body_text = "\n<i>Profilinize uygun ilan bulunamadı.</i>\n"
         page_items = []
     else:
         start_idx = (page - 1) * PAGE_SIZE
@@ -395,11 +417,11 @@ async def render_ilanlar_page(
             if sec_name != current_section:
                 current_section = sec_name
                 if sec_name == "Eşleşenler":
-                    body_cards.append(f"\n### 🟢 Eşleşenler ({len(matched)})\n")
+                    body_cards.append(f"\n<b>🟢 Eşleşenler ({len(matched)})</b>\n")
                 elif sec_name == "Doğrulanamayanlar":
-                    body_cards.append(f"\n### 🟡 Doğrulanamayanlar ({len(unverified)})\n")
+                    body_cards.append(f"\n<b>🟡 Doğrulanamayanlar ({len(unverified)})</b>\n")
                 elif sec_name == "Uyumsuzlar":
-                    body_cards.append(f"\n### 🔴 Uyumsuz İlanlar ({len(incompatible)})\n")
+                    body_cards.append(f"\n<b>🔴 Uyumsuz İlanlar ({len(incompatible)})</b>\n")
 
             card = format_position_card(job, pos, res, index_on_page=i)
             body_cards.append(card)
@@ -462,24 +484,24 @@ async def render_ilanlar_page(
                 await update.callback_query.edit_message_text(
                     chunks[0],
                     reply_markup=reply_markup,
-                    parse_mode="Markdown",
+                    parse_mode="HTML",
                     disable_web_page_preview=True,
                 )
             else:
                 # If message split required, edit first chunk and send remaining as new messages
                 await update.callback_query.edit_message_text(
                     chunks[0],
-                    parse_mode="Markdown",
+                    parse_mode="HTML",
                     disable_web_page_preview=True,
                 )
                 for chunk in chunks[1:-1]:
                     await update.callback_query.message.reply_text(
-                        chunk, parse_mode="Markdown", disable_web_page_preview=True
+                        chunk, parse_mode="HTML", disable_web_page_preview=True
                     )
                 await update.callback_query.message.reply_text(
                     chunks[-1],
                     reply_markup=reply_markup,
-                    parse_mode="Markdown",
+                    parse_mode="HTML",
                     disable_web_page_preview=True,
                 )
         except Exception as exc:
@@ -487,12 +509,12 @@ async def render_ilanlar_page(
             # Fallback to new message
             for chunk in chunks[:-1]:
                 await update.callback_query.message.reply_text(
-                    chunk, parse_mode="Markdown", disable_web_page_preview=True
+                    chunk, parse_mode="HTML", disable_web_page_preview=True
                 )
             await update.callback_query.message.reply_text(
                 chunks[-1],
                 reply_markup=reply_markup,
-                parse_mode="Markdown",
+                parse_mode="HTML",
                 disable_web_page_preview=True,
             )
     else:
@@ -500,15 +522,14 @@ async def render_ilanlar_page(
         if target_msg:
             for chunk in chunks[:-1]:
                 await target_msg.reply_text(
-                    chunk, parse_mode="Markdown", disable_web_page_preview=True
+                    chunk, parse_mode="HTML", disable_web_page_preview=True
                 )
             await target_msg.reply_text(
                 chunks[-1],
                 reply_markup=reply_markup,
-                parse_mode="Markdown",
+                parse_mode="HTML",
                 disable_web_page_preview=True,
             )
-
 
 async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """
@@ -602,21 +623,21 @@ async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT
                 await query.edit_message_text(
                     chunks[0],
                     reply_markup=reply_markup,
-                    parse_mode="Markdown",
+                    parse_mode="HTML",
                     disable_web_page_preview=True,
                 )
             else:
                 await query.edit_message_text(
-                    chunks[0], parse_mode="Markdown", disable_web_page_preview=True
+                    chunks[0], parse_mode="HTML", disable_web_page_preview=True
                 )
                 for chunk in chunks[1:-1]:
                     await query.message.reply_text(
-                        chunk, parse_mode="Markdown", disable_web_page_preview=True
+                        chunk, parse_mode="HTML", disable_web_page_preview=True
                     )
                 await query.message.reply_text(
                     chunks[-1],
                     reply_markup=reply_markup,
-                    parse_mode="Markdown",
+                    parse_mode="HTML",
                     disable_web_page_preview=True,
                 )
         except Exception as exc:
@@ -630,8 +651,8 @@ async def start_profil_callback_handler(update: Update, context: ContextTypes.DE
         return
     await query.answer()
     msg = (
-        "Profilinizi oluşturmak için lütfen */profil* komutunu yazıp gönderin.\n\n"
-        "Profil oluşturulduktan sonra */ilanlar* komutu ile ilanları listeleyebilirsiniz."
+        "Profilinizi oluşturmak için lütfen <b>/profil</b> komutunu yazıp gönderin.\n\n"
+        "Profil oluşturulduktan sonra <b>/ilanlar</b> komutu ile ilanları listeleyebilirsiniz."
     )
     if query.message:
-        await query.message.reply_text(msg, parse_mode="Markdown")
+        await query.message.reply_text(msg, parse_mode="HTML")

@@ -79,8 +79,9 @@ def test_profile_a_onlisans_bilgisayar_18_positions(positions: list, engine: Mat
     assert "education" in results[7].matched_fields
     assert "kpss" in results[7].matched_fields
 
-    # Position 10 (Eczacı, lisans, KPSS required=False) -> Level mismatch without prohibit_higher_education -> BELİRSİZ
-    assert statuses[9] == MatchingStatus.BELIRSIZ
+    # Position 10 (Eczacı, lisans, KPSS required=False) -> User is önlisans, below lisans -> UYUMSUZ
+    assert statuses[9] == MatchingStatus.UYUMSUZ
+    assert "education_level" in results[9].conflicted_fields
 
     # Incompatible positions:
     assert statuses[0] == MatchingStatus.UYUMSUZ  # Pos 1 (Büro Personeli: KPSS 2026 P3)
@@ -329,4 +330,60 @@ def test_ek_4b_program_name_matching_position_1(positions: list, engine: Matchin
     res3 = engine.match(prof_bilgisayar_p93, pos1)
     assert res3.status == MatchingStatus.UYUMSUZ
     assert "kpss" in res3.conflicted_fields
+
+
+def test_education_level_hierarchy_rules(positions: list, engine: MatchingEngine):
+    """
+    User mandatory hierarchy tests:
+    - önlisans kullanıcı + Eczacı (lisans) → UYUMSUZ (Eğitim düzeyiniz ilanın istediği düzeyin altında)
+    - lisans kullanıcı + önlisans pozisyon → BELİRSİZ
+    - ortaöğretim kullanıcı + önlisans pozisyon → UYUMSUZ
+    """
+    pos_eczaci = positions[9]  # Eczacı (lisans)
+    pos_onlisans = positions[11]  # Sağlık Teknikeri - Anestezi (önlisans)
+
+    # 1. Önlisans kullanıcı + Eczacı (lisans) -> UYUMSUZ
+    prof_onlisans = Profile(
+        user_id=301,
+        education_level="onlisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=301, program_name="Eczane Hizmetleri")],
+        qualification_codes=[],
+        kpss_records=[],
+        cities=[UserCity(user_id=301, city_name="DÜZCE")],
+    )
+    res1 = engine.match(prof_onlisans, pos_eczaci)
+    assert res1.status == MatchingStatus.UYUMSUZ
+    assert "education_level" in res1.conflicted_fields
+    assert "Eğitim düzeyiniz ilanın istediği düzeyin altında" in res1.explanation
+
+    # 2. Lisans kullanıcı + önlisans pozisyon -> BELİRSİZ
+    prof_lisans = Profile(
+        user_id=302,
+        education_level="lisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=302, program_name="Biyoloji")],
+        qualification_codes=[],
+        kpss_records=[UserKPSS(user_id=302, kpss_year=2024, kpss_type="P93", kpss_score=85.0)],
+        cities=[UserCity(user_id=302, city_name="DÜZCE")],
+    )
+    res2 = engine.match(prof_lisans, pos_onlisans)
+    assert res2.status == MatchingStatus.BELIRSIZ
+    assert "education_level" in res2.unverified_fields
+
+    # 3. Ortaöğretim kullanıcı + önlisans pozisyon -> UYUMSUZ
+    prof_ortaogretim = Profile(
+        user_id=303,
+        education_level="ortaogretim",
+        allow_general=True,
+        programs=[],
+        qualification_codes=[UserQualificationCode(user_id=303, code="2001", source_type="general_2001_3001_4001")],
+        kpss_records=[UserKPSS(user_id=303, kpss_year=2024, kpss_type="P94", kpss_score=85.0)],
+        cities=[UserCity(user_id=303, city_name="DÜZCE")],
+    )
+    res3 = engine.match(prof_ortaogretim, pos_onlisans)
+    assert res3.status == MatchingStatus.UYUMSUZ
+    assert "education_level" in res3.conflicted_fields
+    assert "Eğitim düzeyiniz ilanın istediği düzeyin altında" in res3.explanation
+
 

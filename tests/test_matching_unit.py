@@ -81,9 +81,9 @@ def test_matching_prohibit_higher_education_yields_uyumsuz_for_higher_degrees():
 
 
 def test_education_level_difference_without_prohibition_clause_is_belirsiz():
-    """Education level difference without explicit prohibition clause must yield BELİRSİZ."""
+    """Education level hierarchy: user level below position is UYUMSUZ; user level above is BELİRSİZ."""
     engine = MatchingEngine()
-    pos = JobPosition(
+    pos_lisans = JobPosition(
         title="Mühendis",
         education_level="lisans",
         qualification_codes=["4531"],
@@ -91,17 +91,38 @@ def test_education_level_difference_without_prohibition_clause_is_belirsiz():
         kpss_year=2024,
         city="ANKARA",
     )
-    # User is önlisans
-    prof = Profile(
+    # 1. User is önlisans (below lisans) -> UYUMSUZ
+    prof_onlisans = Profile(
         user_id=4,
         education_level="onlisans",
         qualification_codes=[UserQualificationCode(user_id=4, code="3249", source_type="program")],
         kpss_records=[UserKPSS(user_id=4, kpss_year=2024, kpss_type="P3", kpss_score=85.0)],
         cities=[UserCity(user_id=4, city_name="ANKARA")],
     )
-    res = engine.match(prof, pos)
-    assert res.status == MatchingStatus.BELIRSIZ
-    assert "education_level" in res.unverified_fields
+    res_below = engine.match(prof_onlisans, pos_lisans)
+    assert res_below.status == MatchingStatus.UYUMSUZ
+    assert "education_level" in res_below.conflicted_fields
+    assert "Eğitim düzeyiniz ilanın istediği düzeyin altında" in res_below.explanation
+
+    # 2. User is lisans, position is önlisans (higher) -> BELİRSİZ
+    pos_onlisans = JobPosition(
+        title="Tekniker",
+        education_level="onlisans",
+        qualification_codes=["3249"],
+        kpss_type="P93",
+        kpss_year=2024,
+        city="ANKARA",
+    )
+    prof_lisans = Profile(
+        user_id=5,
+        education_level="lisans",
+        qualification_codes=[UserQualificationCode(user_id=5, code="4531", source_type="program")],
+        kpss_records=[UserKPSS(user_id=5, kpss_year=2024, kpss_type="P93", kpss_score=85.0)],
+        cities=[UserCity(user_id=5, city_name="ANKARA")],
+    )
+    res_above = engine.match(prof_lisans, pos_onlisans)
+    assert res_above.status == MatchingStatus.BELIRSIZ
+    assert "education_level" in res_above.unverified_fields
 
 
 def test_unresolved_position_programs_can_never_be_eslesiyor(base_profile: Profile):
@@ -217,7 +238,7 @@ def test_kpss_not_required_is_neutral(base_profile: Profile):
     )
     res = engine.match(prof_empty_kpss, pos_no_kpss)
     assert res.status == MatchingStatus.ESLESIYOR
-    assert "kpss" in res.matched_fields
+    assert "kpss" not in res.matched_fields
 
 
 def test_city_matching_rules(base_profile: Profile):

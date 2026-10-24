@@ -172,11 +172,13 @@ async def test_ilanlar_sections_matching_and_unverified(test_db: Path, seed_real
     await ilanlar_command(update, context)
 
     update.message.reply_text.assert_called_once()
-    text = update.message.reply_text.call_args[0][0]
+    args, kwargs = update.message.reply_text.call_args
+    text = args[0]
+    assert kwargs.get("parse_mode") == "HTML"
 
-    # Verify section titles
-    assert "Eşleşenler" in text
-    assert "Doğrulanamayanlar" in text
+    # Verify section titles formatted in HTML bold
+    assert "<b>🟢 Eşleşenler" in text
+    assert "<b>🟡 Doğrulanamayanlar" in text
     assert "Uyumsuz İlanlar" not in text  # Incompatible hidden by default!
 
     # Verify mandatory card fields
@@ -408,3 +410,117 @@ async def test_ilanlar_detail_view(test_db: Path, seed_real_positions: list[JobP
     back_btn = detay_markup.inline_keyboard[0][0]
     assert "İlan Listesine Dön" in back_btn.text
     assert back_btn.callback_data == f"ilan_pg:{user_id}:1:0"
+
+
+def test_ilanlar_html_escaping_special_chars():
+    """Special characters _, *, <, >, & in title and institution must be escaped safely without parsing errors."""
+    import xml.etree.ElementTree as ET
+    from kamudan.handlers.ilanlar_handler import format_position_card
+    from kamudan.models import MatchResult, MatchingStatus
+
+    job = Job(
+        source_job_id="TEST-HTML-1",
+        source_hash="dummy_hash_1",
+        raw_data="{}",
+        title="<Mühendis & Uzman * Bilgi_İşlem>",
+        institution="<Sağlık & Sosyal> Hizmetler * Müsteşarlığı_",
+        application_end="2026-12-31",
+        link="https://kariyerkapisi.cbiko.gov.tr/ilan?id=1&ref=test",
+    )
+    pos = JobPosition(
+        job_id=1,
+        title="<Kıdemli_Yazılımcı * Uzman & Analist>",
+        education_level="lisans",
+        quota=2,
+        city="ANKARA & İSTANBUL",
+        kpss_required=True,
+        kpss_year=2024,
+        kpss_type="P3",
+    )
+    res = MatchResult(
+        position_title="<Kıdemli_Yazılımcı * Uzman & Analist>",
+        status=MatchingStatus.ESLESIYOR,
+        matched_fields=["education", "city", "kpss"],
+        unverified_fields=[],
+        conflicted_fields=[],
+        explanation="Test açıklama: <uygun & geçerli>",
+        evidence_notes=[],
+    )
+
+    card = format_position_card(job, pos, res, index_on_page=1)
+
+    # 1. Verify escaping of <, >, & in user/source strings
+    assert "&lt;Kıdemli_Yazılımcı * Uzman &amp; Analist&gt;" in card
+    assert "&lt;Sağlık &amp; Sosyal&gt; Hizmetler * Müsteşarlığı_" in card
+    assert "&lt;uygun &amp; geçerli&gt;" in card
+    assert "<Mühendis" not in card
+    assert "<Sağlık" not in card
+
+    # 2. Verify bold tags for headers and field names
+    assert "<b>1. &lt;Kıdemli_Yazılımcı * Uzman &amp; Analist&gt;</b>" in card
+    assert "🏢 <b>Kurum:</b>" in card
+    assert "📅 <b>Son Başvuru:</b>" in card
+    assert "📍 <b>İl:</b>" in card
+    assert "👥 <b>Kontenjan:</b>" in card
+    assert "🔗 <b>Kaynak Linki:</b>" in card
+    assert "✅ <b>Eşleşen Alanlar:</b>" in card
+    assert "⚠️ <b>Belirsiz/Çelişen Alanlar:</b>" in card
+    assert "📋 <b>Kontrol Edilmeyen Şartlar:</b>" in card
+    assert "💬 <b>Açıklama:</b>" in card
+
+    # 3. Verify XML/HTML validity of formatted card
+    # In XML, <br> or & should not be unclosed; Telegram HTML tags allowed: <b>, <i>, <a>
+    wrapped = f"<div>{card}</div>".replace("\n", "<br/>")
+    # ET parse must succeed without syntax error
+    try:
+        ET.fromstring(wrapped)
+    except ET.ParseError as e:
+        pytest.fail(f"HTML card parsing failed on special characters: {e}\nCard:\n{card}")
+
+
+def test_kpss_not_required_card_formatting_eczaci():
+    """When KPSS is not required (e.g. Eczacı), card shows 'KPSS: aranmıyor' and KPSS is NOT listed in Eşleşen Alanlar."""
+    from kamudan.handlers.ilanlar_handler import format_position_card
+    from kamudan.matching import MatchingEngine
+    from kamudan.models import MatchResult, MatchingStatus
+
+    engine = MatchingEngine()
+    pos = JobPosition(
+        job_id=1,
+        title="Eczacı",
+        education_level="lisans",
+        qualification_codes=["4131"],
+        kpss_required=False,
+        kpss_type=None,
+        kpss_year=None,
+        city="DÜZCE",
+    )
+    job = Job(
+        source_job_id="KK-TEST-02",
+        source_hash="dummy_hash_2",
+        raw_data="{}",
+        title="Düzce Üniversitesi Eczacı Alımı",
+        institution="Düzce Üniversitesi Rektörlüğü",
+    )
+    prof = Profile(
+        user_id=123,
+        education_level="lisans",
+        programs=[UserProgram(user_id=123, program_name="Eczacılık")],
+        qualification_codes=[UserQualificationCode(user_id=123, code="4131", source_type="program")],
+        kpss_records=[UserKPSS(user_id=123, kpss_year=2024, kpss_type="P3", kpss_score=80.0)],
+        cities=[UserCity(user_id=123, city_name="DÜZCE")],
+    )
+
+    res = engine.match(prof, pos)
+    card = format_position_card(job, pos, res, index_on_page=1)
+
+    # 1. KPSS must NOT be in matched_fields
+    assert "kpss" not in res.matched_fields
+
+    # 2. Card must display 'KPSS: aranmıyor'
+    assert "📊 <b>KPSS:</b> aranmıyor" in card
+
+    # 3. 'KPSS' must NOT appear in 'Eşleşen Alanlar' line
+    for line in card.split("\n"):
+        if "Eşleşen Alanlar:" in line:
+            assert "KPSS" not in line

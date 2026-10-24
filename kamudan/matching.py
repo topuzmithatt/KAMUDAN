@@ -24,6 +24,14 @@ from kamudan.repositories.qualification_repository import normalize_tr
 
 logger = logging.getLogger(__name__)
 
+EDUCATION_HIERARCHY: dict[str, int] = {
+    "ortaogretim": 1,
+    "onlisans": 2,
+    "lisans": 3,
+    "yuksek_lisans": 4,
+    "doktora": 5,
+}
+
 
 class MatchingEngine:
     """Evaluates suitability of job positions for a user profile based on strict specification rules."""
@@ -159,9 +167,16 @@ class MatchingEngine:
 
         # Education level mismatch without no_higher_education
         if pos_level and user_level != pos_level:
-            uncertain_fields.append("education_level")
-            evidence_notes.append(f"Düzey farkı: İlan '{pos_level}', kullanıcı '{user_level}'.")
-            return
+            user_rank = EDUCATION_HIERARCHY.get(user_level, 0)
+            pos_rank = EDUCATION_HIERARCHY.get(pos_level, 0)
+            if user_rank < pos_rank:
+                conflicted_fields.append("education_level")
+                evidence_notes.append("Eğitim düzeyiniz ilanın istediği düzeyin altında.")
+                return
+            else:
+                uncertain_fields.append("education_level")
+                evidence_notes.append(f"Düzey farkı: İlan '{pos_level}', kullanıcı '{user_level}' (Üst öğrenim belirsiz).")
+                return
 
         # EK 4b: Program name exact match check for multi-program / UNRESOLVED positions
         pos_programs = self._extract_position_programs(position)
@@ -277,8 +292,7 @@ class MatchingEngine:
     ) -> None:
         # Check if job requires KPSS
         if not getattr(position, "kpss_required", True) or (position.kpss_type is None and position.kpss_year is None):
-            matched_fields.append("kpss")
-            evidence_notes.append("İlanda KPSS şartı aranmamaktadır (Sınavsız / Nötr).")
+            evidence_notes.append("İlanda KPSS şartı aranmamaktadır (KPSS: aranmıyor).")
             return
 
         pos_year = position.kpss_year
@@ -445,6 +459,8 @@ class MatchingEngine:
             reasons = []
             if "no_higher_education" in conflicted_fields:
                 reasons.append("Yükseköğretim mezunu olmama şartı karşılanmıyor")
+            if "education_level" in conflicted_fields:
+                reasons.append("Eğitim düzeyiniz ilanın istediği düzeyin altında")
             if "education" in conflicted_fields:
                 reasons.append("Öğrenim / Nitelik kodu uyuşmuyor")
             if "kpss" in conflicted_fields:
