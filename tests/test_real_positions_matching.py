@@ -273,3 +273,60 @@ def test_profile_f_yuksek_lisans_kodsuz_18_positions(positions: list, engine: Ma
 
     # Position 10 is BELİRSİZ (Level mismatch)
     assert statuses[9] == MatchingStatus.BELIRSIZ
+
+
+def test_ek_4b_program_name_matching_position_1(positions: list, engine: MatchingEngine):
+    """
+    EK 4b Test:
+    Position #1 (Büro Personeli): multi-program / UNRESOLVED.
+    - User with confirmed program 'İşletme' + 2026 P3 -> EŞLEŞİYOR ('program adı eşleşti: İşletme').
+    - User with program 'Bilgisayar Programcılığı' + 2026 P3 -> BELİRSİZ (ad listede yok diye UYUMSUZ değil, UNRESOLVED belirsiz kalır).
+    - User with program 'Bilgisayar Programcılığı' + 2024 P93 -> UYUMSUZ (KPSS year & type mismatch).
+    """
+    pos1 = positions[0]
+
+    # 1. İşletme -> EŞLEŞİYOR
+    prof_isletme = Profile(
+        user_id=201,
+        education_level="lisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=201, program_name="İşletme")],
+        qualification_codes=[],
+        kpss_records=[UserKPSS(user_id=201, kpss_year=2026, kpss_type="P3", kpss_score=82.0)],
+        cities=[UserCity(user_id=201, city_name="DÜZCE")],
+    )
+    res1 = engine.match(prof_isletme, pos1)
+    assert res1.status == MatchingStatus.ESLESIYOR
+    assert "education" in res1.matched_fields
+    assert any("program adı eşleşti: İşletme" in note for note in res1.evidence_notes)
+    assert "program adı eşleşti: İşletme" in res1.explanation
+
+    # 2. Bilgisayar Programcılığı + 2026 P3 -> BELİRSİZ
+    prof_bilgisayar_p3 = Profile(
+        user_id=202,
+        education_level="lisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=202, program_name="Bilgisayar Programcılığı")],
+        qualification_codes=[],
+        kpss_records=[UserKPSS(user_id=202, kpss_year=2026, kpss_type="P3", kpss_score=82.0)],
+        cities=[UserCity(user_id=202, city_name="DÜZCE")],
+    )
+    res2 = engine.match(prof_bilgisayar_p3, pos1)
+    assert res2.status == MatchingStatus.BELIRSIZ
+    assert "education" in res2.unverified_fields
+    assert "kpss" in res2.matched_fields
+
+    # 3. Bilgisayar Programcılığı + 2024 P93 -> UYUMSUZ (due to KPSS)
+    prof_bilgisayar_p93 = Profile(
+        user_id=203,
+        education_level="onlisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=203, program_name="Bilgisayar Programcılığı")],
+        qualification_codes=[UserQualificationCode(user_id=203, code="3249", source_type="program")],
+        kpss_records=[UserKPSS(user_id=203, kpss_year=2024, kpss_type="P93", kpss_score=82.0)],
+        cities=[UserCity(user_id=203, city_name="DÜZCE")],
+    )
+    res3 = engine.match(prof_bilgisayar_p93, pos1)
+    assert res3.status == MatchingStatus.UYUMSUZ
+    assert "kpss" in res3.conflicted_fields
+

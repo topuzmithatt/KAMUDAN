@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any
 
 from kamudan.config import KPSS_YEAR_STRICT_MATCH
@@ -117,6 +118,7 @@ class MatchingEngine:
             uncertain_fields=uncertain_fields,
             uncontrolled_conditions=uncontrolled_conditions,
             is_general_quota_disallowed=is_general_quota_disallowed,
+            evidence_notes=evidence_notes,
         )
 
         return MatchResult(
@@ -161,16 +163,36 @@ class MatchingEngine:
             evidence_notes.append(f"Düzey farkı: İlan '{pos_level}', kullanıcı '{user_level}'.")
             return
 
+        # EK 4b: Program name exact match check for multi-program / UNRESOLVED positions
+        pos_programs = self._extract_position_programs(position)
+        is_multi_named_or_unresolved = getattr(position, "is_education_unresolved", False) or len(pos_programs) > 1
+        if is_multi_named_or_unresolved and pos_programs:
+            user_programs = [p.program_name for p in profile.programs if p.program_name]
+            matched_u_prog = None
+            for u_prog in user_programs:
+                norm_u = normalize_tr(u_prog)
+                for p_prog in pos_programs:
+                    if norm_u == normalize_tr(p_prog):
+                        matched_u_prog = u_prog
+                        break
+                if matched_u_prog:
+                    break
+
+            if matched_u_prog:
+                matched_fields.append("education")
+                evidence_notes.append(f"program adı eşleşti: {matched_u_prog}")
+                return
+
+        if getattr(position, "is_education_unresolved", False):
+            uncertain_fields.append("education")
+            evidence_notes.append("Pozisyon eğitim şartı çözümlenememiştir (UNRESOLVED).")
+            return
+
         # User has no confirmed qualification codes (e.g. skip code, master's/doctorate without codes)
         user_codes = profile.all_codes
         if not user_codes:
             uncertain_fields.append("education_code")
             evidence_notes.append("Kullanıcı profilinde onaylanmış nitelik kodu bulunmuyor.")
-            return
-
-        if getattr(position, "is_education_unresolved", False):
-            uncertain_fields.append("education")
-            evidence_notes.append("Pozisyon eğitim şartı çözümlenememiştir (UNRESOLVED).")
             return
 
         # Evaluate condition tree if present
@@ -369,6 +391,34 @@ class MatchingEngine:
         # Rule: "Tüm kritik alanlar EŞLEŞİR ise EŞLEŞİYOR"
         return MatchingStatus.ESLESIYOR
 
+    def _extract_position_programs(self, position: JobPosition) -> list[str]:
+        """Extract candidate or resolved program names from position education condition tree."""
+        tree = position.education_condition_tree
+        if not tree:
+            return []
+        if isinstance(tree, str):
+            try:
+                tree = json.loads(tree)
+            except Exception:
+                return []
+        if not isinstance(tree, dict):
+            return []
+
+        progs: list[str] = []
+        if "programs" in tree and isinstance(tree["programs"], list):
+            progs.extend(tree["programs"])
+        elif "value" in tree and isinstance(tree["value"], list):
+            progs.extend(tree["value"])
+        elif "children" in tree and isinstance(tree["children"], list):
+            for child in tree["children"]:
+                if isinstance(child, dict):
+                    if "programs" in child and isinstance(child["programs"], list):
+                        progs.extend(child["programs"])
+                    elif "value" in child and isinstance(child["value"], list):
+                        progs.extend(child["value"])
+
+        return [p for p in progs if isinstance(p, str) and p.strip()]
+
     def _build_explanation(
         self,
         status: MatchingStatus,
@@ -377,10 +427,18 @@ class MatchingEngine:
         uncertain_fields: list[str],
         uncontrolled_conditions: list[str],
         is_general_quota_disallowed: bool,
+        evidence_notes: list[str] | None = None,
     ) -> str:
         parts: list[str] = []
+        prog_match_note = None
+        if evidence_notes:
+            prog_match_note = next((n for n in evidence_notes if n.startswith("program adı eşleşti: ")), None)
+
         if status == MatchingStatus.ESLESIYOR:
-            parts.append("Profil bilgilerinize göre eşleşiyor.")
+            base_msg = "Profil bilgilerinize göre eşleşiyor."
+            if prog_match_note:
+                base_msg = f"Profil bilgilerinize göre eşleşiyor ({prog_match_note})."
+            parts.append(base_msg)
             if uncontrolled_conditions:
                 parts.append("Kontrol edilmeyen şartlar var.")
         elif status == MatchingStatus.UYUMSUZ:

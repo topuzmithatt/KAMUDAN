@@ -364,6 +364,7 @@ class PositionTextParser:
                 value=unique_progs,
                 description=f"Birden fazla program kombinasyonu: {', '.join(unique_progs[:5])}",
             ).to_dict()
+            tree["programs"] = unique_progs
             return [], tree, True
 
         # 2. Normalize and strip prefixes/suffixes to extract candidate programs
@@ -499,6 +500,7 @@ class PositionTextParser:
                 node_type=ConditionNodeType.ANY_OF,
                 children=children,
             ).to_dict()
+            tree["programs"] = candidates
             return sorted(found_codes), tree, True
 
         # All candidates matched
@@ -511,6 +513,7 @@ class PositionTextParser:
                 value=code,
                 description=f"Nitelik Kodu: {code}",
             ).to_dict()
+            tree["programs"] = candidates
             return [code], tree, False
         elif len(all_codes) > 1:
             children = [
@@ -526,6 +529,7 @@ class PositionTextParser:
                 node_type=ConditionNodeType.ANY_OF,
                 children=children,
             ).to_dict()
+            tree["programs"] = candidates
             return sorted(all_codes), tree, False
 
         # No codes found
