@@ -94,6 +94,13 @@ class KariyerKapisiAdapter:
                 "raw_cleaned_text": clean_bbcode(pos_dict.get("ilanMetni") or ""),
             }
 
+            advertisement_title = (
+                pos_dict.get("ilanBaslik")
+                or pos_dict.get("title")
+                or parsed.title
+                or ""
+            ).strip()
+
             job_pos = JobPosition(
                 title=parsed.title,
                 source_position_id=pos_id,
@@ -112,6 +119,7 @@ class KariyerKapisiAdapter:
                 is_education_unresolved=(parsed.field_statuses.get("education_code") == FieldStatus.IN_SOURCE_UNPARSED.value),
                 kpss_required=parsed.kpss_required,
                 uncontrolled_conditions=parsed.uncontrolled_conditions,
+                advertisement_title=advertisement_title if advertisement_title else None,
             )
             positions.append(job_pos)
 

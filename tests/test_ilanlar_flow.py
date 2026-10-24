@@ -293,10 +293,13 @@ async def test_ilanlar_pagination(test_db: Path, seed_real_positions: list[JobPo
     cb_page2.callback_query.edit_message_text.assert_called_once()
     page2_text = cb_page2.callback_query.edit_message_text.call_args[0][0]
     page2_markup = cb_page2.callback_query.edit_message_text.call_args[1].get("reply_markup")
+    if page2_markup is None and cb_page2.callback_query.message.reply_text.called:
+        page2_markup = cb_page2.callback_query.message.reply_text.call_args[1].get("reply_markup")
 
     assert "Sayfa 2/4" in page2_text
 
     # Verify navigation buttons: Prev, Current, Next
+    assert page2_markup is not None
     nav_buttons = [btn.text for row in page2_markup.inline_keyboard for btn in row]
     assert any("◀️ Önceki" in b for b in nav_buttons)
     assert any("Sonraki ▶️" in b for b in nav_buttons)
@@ -524,3 +527,62 @@ def test_kpss_not_required_card_formatting_eczaci():
     for line in card.split("\n"):
         if "Eşleşen Alanlar:" in line:
             assert "KPSS" not in line
+
+
+@pytest.mark.asyncio
+async def test_ilanlar_empty_kpss_type_header_warning(test_db: Path, seed_real_positions: list[JobPosition]):
+    """If profile contains a KPSS record without type, /ilanlar header must show a warning notice."""
+    user_id = 999111222
+    user_repo = UserRepository(test_db)
+    user_repo.get_or_create_user(user_id, username="null_type_user", first_name="Ali")
+    profile = Profile(
+        user_id=user_id,
+        education_level="lisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=user_id, program_name="Hemşirelik")],
+        qualification_codes=[UserQualificationCode(user_id=user_id, code="4605", source_type="program")],
+        kpss_records=[UserKPSS(user_id=user_id, kpss_year=2026, kpss_type=None, kpss_score=85.0)],
+        cities=[UserCity(user_id=user_id, city_name="DÜZCE")],
+    )
+    user_repo.save_profile(profile)
+
+    update = make_mock_update_message(user_id, "/ilanlar")
+    context = make_mock_context()
+
+    await ilanlar_command(update, context)
+
+    assert update.message.reply_text.call_count >= 1
+    all_texts = "\n".join(call[0][0] for call in update.message.reply_text.call_args_list)
+
+    # Must contain warning at top of message
+    assert "Profilinizde puan türü belirtilmemiş KPSS kaydı bulunmaktadır" in all_texts
+    assert "/durum" in all_texts
+
+
+def test_ilanlar_card_shows_advertisement_title():
+    """Card header must display advertisement_title (e.g. 20260309 - KORUMA VE GÜVENLİK GÖREVLİSİ (HASTANE))."""
+    from kamudan.handlers.ilanlar_handler import format_position_card
+    from kamudan.models import MatchResult, MatchingStatus
+
+    job = Job(
+        source_job_id="TEST-JOB-01",
+        source_hash="h1",
+        raw_data="{}",
+        title="Düzce Üniversitesi Personel Alımı",
+        institution="Düzce Üniversitesi",
+    )
+    pos = JobPosition(
+        job_id=1,
+        title="KORUMA VE GÜVENLİK GÖREVLİSİ",
+        advertisement_title="20260309 - KORUMA VE GÜVENLİK GÖREVLİSİ (HASTANE)",
+        quota=2,
+        city="DÜZCE",
+    )
+    res = MatchResult(
+        position_title=pos.advertisement_title,
+        status=MatchingStatus.ESLESIYOR,
+        matched_fields=["city"],
+    )
+
+    card = format_position_card(job, pos, res, index_on_page=1)
+    assert "<b>1. 20260309 - KORUMA VE GÜVENLİK GÖREVLİSİ (HASTANE)</b>" in card

@@ -124,7 +124,8 @@ CREATE TABLE IF NOT EXISTS job_positions (
     city TEXT,
     general_conditions TEXT,
     field_statuses TEXT NOT NULL,
-    source_evidences TEXT NOT NULL
+    source_evidences TEXT NOT NULL,
+    advertisement_title TEXT
 );
 
 -- Job Position Qualification Codes
@@ -269,3 +270,19 @@ def init_db(db_path: Path | str | None = None) -> None:
                 """
             )
             logger.info("Migration v3 applied successfully.")
+
+        # Migration v4: Add advertisement_title column to job_positions
+        cur.execute("SELECT version FROM schema_migrations WHERE version = 4")
+        if not cur.fetchone():
+            logger.info("Applying migration v4 (advertisement_title on job_positions)...")
+            cur.execute("PRAGMA table_info(job_positions)")
+            jp_cols = {col["name"] for col in cur.fetchall()}
+            if "advertisement_title" not in jp_cols:
+                conn.execute("ALTER TABLE job_positions ADD COLUMN advertisement_title TEXT;")
+            conn.execute(
+                """
+                INSERT INTO schema_migrations (version, applied_at, name)
+                VALUES (4, datetime('now'), 'v4_advertisement_title');
+                """
+            )
+            logger.info("Migration v4 applied successfully.")

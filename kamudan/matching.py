@@ -302,7 +302,7 @@ class MatchingEngine:
         # Check user's KPSS records
         if not profile.kpss_records:
             uncertain_fields.append("kpss")
-            evidence_notes.append("Kullanıcının kayıtlı KPSS bilgisi bulunmamaktadır.")
+            evidence_notes.append("KPSS kaydınız yok, /profil veya /durum ile ekleyin.")
             return
 
         # Look for matching record
@@ -316,7 +316,7 @@ class MatchingEngine:
                 continue
 
             # Type check
-            if rec.kpss_type is None:
+            if rec.kpss_type is None or not str(rec.kpss_type).strip():
                 has_type_null_record = True
                 continue
 
@@ -324,14 +324,18 @@ class MatchingEngine:
                 matching_records.append(rec)
 
         if not matching_records:
-            if has_type_null_record:
-                # User has the exam year but type is NULL (unknown) -> UNCERTAIN
+            has_any_type_null = any(rec.kpss_type is None or not str(rec.kpss_type).strip() for rec in profile.kpss_records)
+            if has_type_null_record or has_any_type_null:
+                # User has an exam record with empty/null type -> UNCERTAIN
                 uncertain_fields.append("kpss")
-                evidence_notes.append(f"Kullanıcının {pos_year} KPSS kaydı var ancak puan türü belirtilmemiş (Belirsiz).")
+                evidence_notes.append("KPSS puan türünüz kayıtlı değil, /durum ile ekleyin.")
             else:
                 # Has records, but none match (year, type) -> INCOMPATIBLE
+                pos_str = f"{pos_year or ''} {pos_type or ''}".strip()
+                user_records_list = [f"{r.kpss_year} {r.kpss_type}" for r in profile.kpss_records if r.kpss_type]
+                user_str = ", ".join(user_records_list) if user_records_list else ", ".join(str(r.kpss_year) for r in profile.kpss_records)
                 conflicted_fields.append("kpss")
-                evidence_notes.append(f"İlanın istediği {pos_year} {pos_type} şartına uyan KPSS kaydı bulunamadı.")
+                evidence_notes.append(f"İlan {pos_str} istiyor, kaydınız {user_str}.")
             return
 
         # We have matching record(s) for (year, type)
@@ -464,7 +468,11 @@ class MatchingEngine:
             if "education" in conflicted_fields:
                 reasons.append("Öğrenim / Nitelik kodu uyuşmuyor")
             if "kpss" in conflicted_fields:
-                reasons.append("KPSS yıl veya puan türü uyuşmuyor")
+                kpss_note = next((n for n in (evidence_notes or []) if "istiyor, kaydınız" in n), None)
+                if kpss_note:
+                    reasons.append(kpss_note.rstrip("."))
+                else:
+                    reasons.append("KPSS yıl veya puan türü uyuşmuyor")
             if "kpss_score" in conflicted_fields:
                 reasons.append("KPSS asgari puan şartı karşılanmıyor")
             if "city" in conflicted_fields:
@@ -478,7 +486,14 @@ class MatchingEngine:
             if "education_level" in uncertain_fields:
                 reasons.append("Eğitim düzeyi farkı")
             if "kpss" in uncertain_fields:
-                reasons.append("KPSS kaydı eksik veya puan türü belirsiz")
+                kpss_missing = next((n for n in (evidence_notes or []) if "KPSS kaydınız yok" in n), None)
+                kpss_null_type = next((n for n in (evidence_notes or []) if "KPSS puan türünüz kayıtlı değil" in n), None)
+                if kpss_missing:
+                    reasons.append(kpss_missing.rstrip("."))
+                elif kpss_null_type:
+                    reasons.append(kpss_null_type.rstrip("."))
+                else:
+                    reasons.append("KPSS kaydı eksik veya puan türü belirsiz")
             if "kpss_score" in uncertain_fields:
                 reasons.append("KPSS puanı girilmemiş")
             if "city" in uncertain_fields:

@@ -101,9 +101,25 @@ def _format_unverified_conflicted_fields(res: MatchResult) -> str:
         "no_higher_education": "Yükseköğretim Mezunu Olmama Şartı",
     }
     for f in res.unverified_fields:
-        unv_conf.append(f"Belirsiz: {mapping.get(f, f)}")
+        if f == "kpss":
+            if any("KPSS kaydınız yok" in n for n in res.evidence_notes):
+                unv_conf.append("Belirsiz: KPSS kaydınız yok, /profil veya /durum ile ekleyin")
+            elif any("KPSS puan türünüz kayıtlı değil" in n for n in res.evidence_notes):
+                unv_conf.append("Belirsiz: KPSS puan türünüz kayıtlı değil, /durum ile ekleyin")
+            else:
+                unv_conf.append(f"Belirsiz: {mapping.get(f, f)}")
+        else:
+            unv_conf.append(f"Belirsiz: {mapping.get(f, f)}")
+
     for f in res.conflicted_fields:
-        unv_conf.append(f"Uyumsuz: {mapping.get(f, f)}")
+        if f == "kpss":
+            kpss_note = next((n for n in res.evidence_notes if "istiyor, kaydınız" in n), None)
+            if kpss_note:
+                unv_conf.append(f"Uyumsuz: {kpss_note.rstrip('.')}")
+            else:
+                unv_conf.append(f"Uyumsuz: {mapping.get(f, f)}")
+        else:
+            unv_conf.append(f"Uyumsuz: {mapping.get(f, f)}")
 
     return ", ".join(unv_conf) if unv_conf else "Yok"
 
@@ -144,6 +160,7 @@ def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_
     end_str = job.application_end if (job.application_end and job.application_end.strip()) else "belirtilmemiş"
     city_str = pos.city if (pos.city and pos.city.strip()) else "belirtilmemiş"
     quota_str = str(pos.quota) if pos.quota is not None else "belirtilmemiş"
+    card_title = pos.advertisement_title or pos.title
 
     # Link formatting
     if job.link and job.link.strip():
@@ -167,7 +184,7 @@ def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_
 
     card = (
         "━━━━━━━━━━━━━━━━━━━━━\n"
-        f"<b>{index_on_page}. {html.escape(pos.title)}</b> ({status_badge})\n"
+        f"<b>{index_on_page}. {html.escape(card_title)}</b> ({status_badge})\n"
         f"🏢 <b>Kurum:</b> {html.escape(inst_str)}\n"
         f"📅 <b>Son Başvuru:</b> {html.escape(end_str)}\n"
         f"📍 <b>İl:</b> {html.escape(city_str)}\n"
@@ -227,9 +244,12 @@ def format_position_detail(job: Job, pos: JobPosition) -> str:
                 uncontrolled_display.append(f"• {c.raw_text}")
     uncontrolled_str = "\n".join(uncontrolled_display) if uncontrolled_display else "ilan metninde tespit edilmedi."
 
+    card_title = pos.advertisement_title or pos.title
+
     detail_msg = (
         "🔍 <b>POZİSYON DETAYI</b>\n\n"
-        f"📌 <b>Unvan:</b> {html.escape(pos.title)}\n"
+        f"📌 <b>Başlık:</b> {html.escape(card_title)}\n"
+        f"💼 <b>Unvan:</b> {html.escape(pos.title)}\n"
         f"🏢 <b>Kurum:</b> {html.escape(inst_str)}\n"
         f"📅 <b>Son Başvuru:</b> {html.escape(end_str)}\n"
         f"📍 <b>İl:</b> {html.escape(city_str)} | 👥 <b>Kontenjan:</b> {html.escape(quota_str)}\n\n"
@@ -391,6 +411,17 @@ async def render_ilanlar_page(
 
     # Build header text
     header_parts = ["📋 <b>KAMU PERSONELİ ALIM İLANLARI</b>\n"]
+
+    # Warning if user has any KPSS record with empty type
+    has_empty_kpss_type = any(
+        r.kpss_type is None or not str(r.kpss_type).strip()
+        for r in profile.kpss_records
+    )
+    if has_empty_kpss_type:
+        header_parts.append(
+            "⚠️ <i>Profilinizde puan türü belirtilmemiş KPSS kaydı bulunmaktadır. İlanların doğru değerlendirilmesi için lütfen /durum menüsünden puan türünüzü ekleyin.</i>\n"
+        )
+
     if hidden_general > 0:
         header_parts.append(f"ℹ️ <i>{hidden_general} genel kodlu (2001/3001/4001) ilan tercihiniz doğrultusunda gizlendi.</i>")
     if expired_count > 0:

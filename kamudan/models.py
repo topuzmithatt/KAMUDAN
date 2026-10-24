@@ -202,6 +202,7 @@ class JobPosition:
     is_education_unresolved: bool = False
     kpss_required: bool = True
     uncontrolled_conditions: list[UncontrolledCondition] = field(default_factory=list)
+    advertisement_title: str | None = None
 
 
 @dataclass(slots=True)

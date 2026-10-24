@@ -387,3 +387,91 @@ def test_education_level_hierarchy_rules(positions: list, engine: MatchingEngine
     assert "Eğitim düzeyiniz ilanın istediği düzeyin altında" in res3.explanation
 
 
+def test_all_18_positions_advertisement_title_and_uncontrolled_conditions(positions: list):
+    """Verify advertisement_title and uncontrolled conditions across all 18 positions."""
+    from kamudan.handlers.ilanlar_handler import _format_uncontrolled_conditions
+
+    for i, pos in enumerate(positions, 1):
+        # 1. advertisement_title must be present and preserve ilan number
+        assert pos.advertisement_title is not None
+        assert pos.advertisement_title.strip() != ""
+        assert pos.advertisement_title.startswith("202603")
+
+        # 2. Informative lines must NEVER be in uncontrolled conditions
+        formatted = _format_uncontrolled_conditions(pos)
+        assert "görev yapacaktır" not in formatted
+        assert "Hizmetli kadrosuna ait görevleri yürütecektir" not in formatted
+        assert "istihdam edilmek üzere" not in formatted
+
+    # #8 and #9 Koruma ve Güvenlik Görevlisi must have the 5188 Kanun condition
+    pos8 = positions[7]
+    pos9 = positions[8]
+    assert "20260308" in pos8.advertisement_title
+    assert "20260309 - KORUMA VE GÜVENLİK GÖREVLİSİ (HASTANE)" in pos9.advertisement_title
+
+    uncontrolled_8 = _format_uncontrolled_conditions(pos8)
+    uncontrolled_9 = _format_uncontrolled_conditions(pos9)
+
+    assert "Diğer şartlar (ayrıştırılamadı)" in uncontrolled_8
+    assert "5188 sayılı" in uncontrolled_8
+    assert "Diğer şartlar (ayrıştırılamadı)" in uncontrolled_9
+    assert "5188 sayılı" in uncontrolled_9
+
+
+def test_kpss_messages_and_card_formatting(positions: list, engine: MatchingEngine):
+    """Verify distinct KPSS messages for: no record, empty type, and mismatch with required values."""
+    from kamudan.handlers.ilanlar_handler import _format_unverified_conflicted_fields
+
+    pos_buropersoneli = positions[0]  # 2026 P3
+    assert pos_buropersoneli.kpss_year == 2026
+    assert pos_buropersoneli.kpss_type == "P3"
+
+    # Case 1: No KPSS record at all
+    prof_no_kpss = Profile(
+        user_id=401,
+        education_level="lisans",
+        programs=[UserProgram(user_id=401, program_name="İşletme")],
+        qualification_codes=[],
+        kpss_records=[],
+        cities=[UserCity(user_id=401, city_name="DÜZCE")],
+    )
+    res_no_kpss = engine.match(prof_no_kpss, pos_buropersoneli)
+    assert res_no_kpss.status == MatchingStatus.BELIRSIZ
+    assert "kpss" in res_no_kpss.unverified_fields
+    assert "KPSS kaydınız yok, /profil veya /durum ile ekleyin" in res_no_kpss.explanation
+    formatted_no_kpss = _format_unverified_conflicted_fields(res_no_kpss)
+    assert "Belirsiz: KPSS kaydınız yok, /profil veya /durum ile ekleyin" in formatted_no_kpss
+
+    # Case 2: KPSS record exists but type is empty/None
+    prof_empty_type = Profile(
+        user_id=402,
+        education_level="lisans",
+        programs=[UserProgram(user_id=402, program_name="İşletme")],
+        qualification_codes=[],
+        kpss_records=[UserKPSS(user_id=402, kpss_year=2024, kpss_type=None, kpss_score=80.0)],
+        cities=[UserCity(user_id=402, city_name="DÜZCE")],
+    )
+    res_empty_type = engine.match(prof_empty_type, pos_buropersoneli)
+    assert res_empty_type.status == MatchingStatus.BELIRSIZ
+    assert "kpss" in res_empty_type.unverified_fields
+    assert "KPSS puan türünüz kayıtlı değil, /durum ile ekleyin" in res_empty_type.explanation
+    formatted_empty_type = _format_unverified_conflicted_fields(res_empty_type)
+    assert "Belirsiz: KPSS puan türünüz kayıtlı değil, /durum ile ekleyin" in formatted_empty_type
+
+    # Case 3: KPSS record exists with year and type, but mismatch with posting
+    prof_mismatch = Profile(
+        user_id=403,
+        education_level="lisans",
+        programs=[UserProgram(user_id=403, program_name="İşletme")],
+        qualification_codes=[],
+        kpss_records=[UserKPSS(user_id=403, kpss_year=2024, kpss_type="P93", kpss_score=80.0)],
+        cities=[UserCity(user_id=403, city_name="DÜZCE")],
+    )
+    res_mismatch = engine.match(prof_mismatch, pos_buropersoneli)
+    assert res_mismatch.status == MatchingStatus.UYUMSUZ
+    assert "kpss" in res_mismatch.conflicted_fields
+    assert "İlan 2026 P3 istiyor, kaydınız 2024 P93" in res_mismatch.explanation
+    formatted_mismatch = _format_unverified_conflicted_fields(res_mismatch)
+    assert "Uyumsuz: İlan 2026 P3 istiyor, kaydınız 2024 P93" in formatted_mismatch
+
+

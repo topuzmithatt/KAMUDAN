@@ -43,9 +43,27 @@ class ParsedJobPosition:
     certificates: list[str] = field(default_factory=list)
     height_weight: str | None = None
     shift_health: list[str] = field(default_factory=list)
+    other_conditions: list[str] = field(default_factory=list)
     field_statuses: dict[str, str] = field(default_factory=dict)
     source_evidences: list[SourceEvidence] = field(default_factory=list)
     uncontrolled_conditions: list[str] = field(default_factory=list)
+
+
+def is_informative_line(norm_line: str) -> bool:
+    """Detect non-condition informational lines such as work location, job duties, or ranking notes."""
+    informative_keywords = [
+        "görev yapacaktır",
+        "görev alacaktır",
+        "hizmet verecektir",
+        "emrinde görev",
+        "görevlerin tamamını yürütecektir",
+        "görevlerini yürütecektir",
+        "görevleri yürütecektir",
+        "istihdam edilmek üzere",
+        "sıralama yapılacaktır",
+        "dikkate alınacaktır",
+    ]
+    return any(k in norm_line for k in informative_keywords)
 
 
 def clean_bbcode(text: str) -> str:
@@ -102,6 +120,9 @@ class PositionTextParser:
             uncontrolled.append("Boy-Kilo Şartı")
         if parsed.certificates:
             uncontrolled.append(f"Belge/Sertifika: {', '.join(parsed.certificates)}")
+        if parsed.other_conditions:
+            for cond in parsed.other_conditions:
+                uncontrolled.append(f"Diğer şartlar (ayrıştırılamadı): {cond}")
         if parsed.shift_health:
             uncontrolled.append("Vardiya / Sağlık Koşulları")
         if parsed.no_formal_student:
@@ -180,6 +201,7 @@ class PositionTextParser:
 
         for idx, line in enumerate(lines):
             norm_line = normalize_tr(line)
+            line_categorized = False
 
             # KPSS condition check (if not already marked sınavsız)
             if parsed.kpss_required:
@@ -194,6 +216,7 @@ class PositionTextParser:
                             snippet=line,
                         )
                     )
+                    line_categorized = True
                 else:
                     kpss_m = KPSS_YEAR_TYPE_REGEX.search(line)
                     if kpss_m:
@@ -215,6 +238,7 @@ class PositionTextParser:
                             score_val = float(min_m.group(1).replace(",", "."))
                             parsed.kpss_min_score = score_val
                             parsed.field_statuses["kpss_min_score"] = FieldStatus.VERIFIED.value
+                        line_categorized = True
 
             # "Yükseköğretim mezunu olmamak" condition
             if "yükseköğretim kurumlarının herhangi bir programından mezun olmamak" in norm_line or (
@@ -241,25 +265,36 @@ class PositionTextParser:
             if "cinsiyeti erkek olmak" in norm_line or "erkek olmak" in norm_line:
                 parsed.gender = "ERKEK"
                 parsed.field_statuses["gender"] = FieldStatus.VERIFIED.value
+                line_categorized = True
             elif "cinsiyeti kadın olmak" in norm_line or "kadın olmak" in norm_line:
                 parsed.gender = "KADIN"
                 parsed.field_statuses["gender"] = FieldStatus.VERIFIED.value
+                line_categorized = True
 
             # Height & Weight
             if "boyunun 17" in norm_line or "boy uzunluğu" in norm_line or "beden kitle endeksi" in norm_line:
                 parsed.height_weight = line
+                line_categorized = True
 
             # Certificates
             if "belgesi" in norm_line or "kimlik kartı" in norm_line or "sertifika" in norm_line:
                 parsed.certificates.append(line)
+                line_categorized = True
 
             # Shift & Health
-            if any(k in norm_line for k in ("vardiyalı", "tehlikeli ve çok tehlikeli", "sağlık problemi bulunmamak")):
+            if any(k in norm_line for k in ("vardiyalı", "tehlikeli ve çok tehlikeli", "sağlık problemi bulunmamak", "sağlık durumu bulunmamak", "seyahate ve arazide")):
                 parsed.shift_health.append(line)
+                line_categorized = True
 
             # Education requirement candidate lines
             if "mezun" in norm_line:
                 edu_lines.append(line)
+                line_categorized = True
+
+            # If not matching any known category, check whether it is informative or an unclassified condition
+            if not line_categorized:
+                if not is_informative_line(norm_line):
+                    parsed.other_conditions.append(line)
 
         # Resolve educational requirements from collected candidate lines
         self._resolve_education(edu_lines, parsed, position_index)

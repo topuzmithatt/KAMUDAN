@@ -202,8 +202,9 @@ class JobRepository:
                     INSERT INTO job_positions (
                         job_id, source_position_id, title, education_level,
                         education_condition_tree, kpss_type, kpss_min_score,
-                        kpss_year, quota, city, general_conditions, field_statuses, source_evidences
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        kpss_year, quota, city, general_conditions, field_statuses, source_evidences,
+                        advertisement_title
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         job_db_id,
@@ -221,6 +222,7 @@ class JobRepository:
                         pos.general_conditions,
                         json.dumps(pos.field_statuses, ensure_ascii=False),
                         json.dumps([e.to_dict() for e in pos.source_evidences], ensure_ascii=False),
+                        pos.advertisement_title,
                     ),
                 )
                 pos_id = cursor.lastrowid
@@ -328,7 +330,8 @@ class JobRepository:
             """
             SELECT id, job_id, source_position_id, title, education_level,
                    education_condition_tree, kpss_type, kpss_min_score,
-                   kpss_year, quota, city, general_conditions, field_statuses, source_evidences
+                   kpss_year, quota, city, general_conditions, field_statuses, source_evidences,
+                   advertisement_title
             FROM job_positions
             WHERE job_id = ?
             ORDER BY id ASC
@@ -390,6 +393,7 @@ class JobRepository:
                 is_education_unresolved=is_unresolved,
                 kpss_required=kpss_req,
                 uncontrolled_conditions=uncontrolled,
+                advertisement_title=p_row["advertisement_title"] if "advertisement_title" in p_row.keys() else None,
             )
             positions.append(pos)
 
