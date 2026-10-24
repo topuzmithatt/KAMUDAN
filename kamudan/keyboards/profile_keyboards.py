@@ -93,14 +93,40 @@ def get_selection_keyboard(
     return InlineKeyboardMarkup(buttons)
 
 
+def get_kpss_more_keyboard() -> InlineKeyboardMarkup:
+    """Return keyboard to add another KPSS record or continue."""
+    return InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton(text="➕ Başka KPSS Ekle", callback_data="kpss:add_more")],
+            [InlineKeyboardButton(text="➡️ Devam Et", callback_data="kpss:continue")],
+        ]
+    )
+
+
+def get_durum_kpss_menu_keyboard(has_records: bool = True) -> InlineKeyboardMarkup:
+    """Return keyboard for managing KPSS records in /durum."""
+    buttons = [
+        [InlineKeyboardButton(text="➕ Yeni KPSS Kaydı Ekle", callback_data="kpss_action:add")],
+    ]
+    if has_records:
+        buttons.extend(
+            [
+                [InlineKeyboardButton(text="✏️ Kayıt Düzenle", callback_data="kpss_action:edit_list")],
+                [InlineKeyboardButton(text="🗑️ Kayıt Sil", callback_data="kpss_action:delete_list")],
+                [InlineKeyboardButton(text="❌ Tüm KPSS Kayıtlarını Kaldır", callback_data="kpss_action:clear_all")],
+            ]
+        )
+    buttons.append([InlineKeyboardButton(text="⬅️ Geri", callback_data="cancel:edit")])
+    return InlineKeyboardMarkup(buttons)
+
+
 def get_durum_keyboard() -> InlineKeyboardMarkup:
     """Return inline keyboard with a 'Değiştir' button for every profile field."""
     return InlineKeyboardMarkup(
         [
             [InlineKeyboardButton(text="🎓 Eğitim Düzeyini Değiştir", callback_data="edit:edu")],
             [InlineKeyboardButton(text="📚 Bölüm / Alanı Değiştir", callback_data="edit:program")],
-            [InlineKeyboardButton(text="📅 KPSS Yılını Değiştir", callback_data="edit:kpss_year")],
-            [InlineKeyboardButton(text="📊 KPSS Puanını Değiştir", callback_data="edit:kpss_score")],
+            [InlineKeyboardButton(text="📅 KPSS Kayıtlarını Yönet", callback_data="edit:kpss")],
             [InlineKeyboardButton(text="🌐 Genel İlan İznini Değiştir", callback_data="edit:allow_gen")],
             [InlineKeyboardButton(text="🗺️ Şehir Tercihlerini Değiştir", callback_data="edit:cities")],
         ]

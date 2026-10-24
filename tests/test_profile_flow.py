@@ -15,7 +15,9 @@ from kamudan.handlers.profile_handler import (
     STATE_CITIES_INPUT,
     STATE_EDU_LEVEL,
     STATE_HIGH_SCHOOL_TYPE,
+    STATE_KPSS_MORE,
     STATE_KPSS_SCORE,
+    STATE_KPSS_TYPE,
     STATE_KPSS_YEAR,
     STATE_MESLEK_CONFIRM,
     STATE_MESLEK_INPUT,
@@ -26,7 +28,9 @@ from kamudan.handlers.profile_handler import (
     cities_input,
     edu_level_selected,
     high_school_type_selected,
+    kpss_more_choice,
     kpss_score_input,
+    kpss_type_input,
     kpss_year_input,
     meslek_confirm,
     meslek_input,
@@ -35,7 +39,7 @@ from kamudan.handlers.profile_handler import (
     program_input,
 )
 from kamudan.handlers.start_handler import start_command
-from kamudan.models import Profile, UserCity, UserProgram, UserQualificationCode
+from kamudan.models import Profile, UserCity, UserKPSS, UserProgram, UserQualificationCode
 from kamudan.repositories.qualification_repository import QualificationRepository
 from kamudan.repositories.user_repository import UserRepository
 from kamudan.services.qualification_service import QualificationService
@@ -163,14 +167,22 @@ async def test_profil_flow_duz_lise(test_db: Path):
     # 4. Enter KPSS Year (valid)
     up_year = make_mock_update_message(user_id, "2024")
     s4 = await kpss_year_input(up_year, context)
-    assert s4 == STATE_KPSS_SCORE
-    assert draft["kpss_year"] == 2024
+    assert s4 == STATE_KPSS_TYPE
+
+    # 4b. Enter KPSS Type
+    up_type = make_mock_update_message(user_id, "P94")
+    s4b = await kpss_type_input(up_type, context)
+    assert s4b == STATE_KPSS_SCORE
 
     # 5. Skip KPSS Score
     up_score = make_mock_update_callback(user_id, "skip:score")
     s5 = await kpss_score_input(up_score, context)
-    assert s5 == STATE_ALLOW_GENERAL
-    assert draft["kpss_score"] is None
+    assert s5 == STATE_KPSS_MORE
+
+    # 5b. Done with KPSS records
+    up_more = make_mock_update_callback(user_id, "kpss:continue")
+    s5b = await kpss_more_choice(up_more, context)
+    assert s5b == STATE_ALLOW_GENERAL
 
     # 6. Allow general (Yes)
     up_gen = make_mock_update_callback(user_id, "gen:yes")
@@ -275,12 +287,19 @@ async def test_profil_flow_meslek_lisesi(test_db: Path):
     s6_invalid = await kpss_year_input(make_mock_update_message(user_id, "1980"), context)
     assert s6_invalid == STATE_KPSS_YEAR
     s6_valid = await kpss_year_input(make_mock_update_message(user_id, "2024"), context)
-    assert s6_valid == STATE_KPSS_SCORE
+    assert s6_valid == STATE_KPSS_TYPE
+
+    # 6b. Enter KPSS Type: P94
+    s6b = await kpss_type_input(make_mock_update_message(user_id, "P94"), context)
+    assert s6b == STATE_KPSS_SCORE
 
     # 7. Enter KPSS Score (with comma)
     s7 = await kpss_score_input(make_mock_update_message(user_id, "82,75"), context)
-    assert s7 == STATE_ALLOW_GENERAL
-    assert draft["kpss_score"] == 82.75
+    assert s7 == STATE_KPSS_MORE
+
+    # 7b. Done with KPSS records
+    s7b = await kpss_more_choice(make_mock_update_callback(user_id, "kpss:continue"), context)
+    assert s7b == STATE_ALLOW_GENERAL
 
     # 8. Allow general: No
     s8 = await allow_general_selected(make_mock_update_callback(user_id, "gen:no"), context)
@@ -317,3 +336,82 @@ async def test_help_command():
     text = update.message.reply_text.call_args[0][0]
     assert "KAMUDAN Bot Kullanım Kılavuzu" in text
     assert "/profil" in text
+
+
+@pytest.mark.asyncio
+async def test_profil_flow_multiple_kpss_records(test_db: Path):
+    """Test adding multiple KPSS records via 'Başka KPSS ekle' and continuing."""
+    user_id = 99887766
+    context = make_mock_context()
+
+    # 1. Entry /profil -> Lisans -> Bilgisayar Mühendisliği (auto 4531)
+    await profile_entry(make_mock_update_message(user_id, "/profil"), context)
+    await edu_level_selected(make_mock_update_callback(user_id, "edu:lisans"), context)
+    await program_input(make_mock_update_message(user_id, "Bilgisayar Mühendisliği"), context)
+    s_conf = await program_confirm(make_mock_update_callback(user_id, "cf_prog:yes"), context)
+    assert s_conf == STATE_KPSS_YEAR
+
+    # 2. First KPSS: 2024 P3 88.50
+    await kpss_year_input(make_mock_update_message(user_id, "2024"), context)
+    await kpss_type_input(make_mock_update_message(user_id, "P3"), context)
+    s_more = await kpss_score_input(make_mock_update_message(user_id, "88.50"), context)
+    assert s_more == STATE_KPSS_MORE
+
+    # 3. Choose "Başka KPSS Ekle"
+    s_add = await kpss_more_choice(make_mock_update_callback(user_id, "kpss:add_more"), context)
+    assert s_add == STATE_KPSS_YEAR
+
+    # 4. Second KPSS: 2025 P1 (skip score / puansız)
+    await kpss_year_input(make_mock_update_message(user_id, "2025"), context)
+    await kpss_type_input(make_mock_update_message(user_id, "P1"), context)
+    s_more2 = await kpss_score_input(make_mock_update_callback(user_id, "skip:score"), context)
+    assert s_more2 == STATE_KPSS_MORE
+
+    # 5. Choose "Devam Et"
+    s_gen = await kpss_more_choice(make_mock_update_callback(user_id, "kpss:continue"), context)
+    assert s_gen == STATE_ALLOW_GENERAL
+
+    # 6. Complete profile
+    await allow_general_selected(make_mock_update_callback(user_id, "gen:yes"), context)
+    await cities_input(make_mock_update_message(user_id, "Tümü"), context)
+    s_end = await cities_confirm(make_mock_update_callback(user_id, "cf_city:yes"), context)
+    assert s_end == ConversationHandler.END
+
+    user_repo = UserRepository(test_db)
+    saved = user_repo.get_profile(user_id)
+    assert saved is not None
+    assert len(saved.kpss_records) == 2
+    assert saved.kpss_records[0].kpss_year == 2024
+    assert saved.kpss_records[0].kpss_type == "P3"
+    assert saved.kpss_records[0].kpss_score == 88.50
+    assert saved.kpss_records[1].kpss_year == 2025
+    assert saved.kpss_records[1].kpss_type == "P1"
+    assert saved.kpss_records[1].kpss_score is None
+
+
+@pytest.mark.asyncio
+async def test_profil_flow_skip_kpss_completely(test_db: Path):
+    """Test skipping KPSS entirely during profile creation."""
+    user_id = 99887755
+    context = make_mock_context()
+
+    await profile_entry(make_mock_update_message(user_id, "/profil"), context)
+    await edu_level_selected(make_mock_update_callback(user_id, "edu:lisans"), context)
+    await program_input(make_mock_update_message(user_id, "Hukuk"), context)
+    await program_confirm(make_mock_update_callback(user_id, "cf_prog:yes"), context)
+
+    # Click Skip KPSS button at year prompt
+    s_gen = await kpss_year_input(make_mock_update_callback(user_id, "skip:kpss"), context)
+    assert s_gen == STATE_ALLOW_GENERAL
+
+    await allow_general_selected(make_mock_update_callback(user_id, "gen:yes"), context)
+    await cities_input(make_mock_update_message(user_id, "Ankara"), context)
+    await cities_confirm(make_mock_update_callback(user_id, "cf_city:yes"), context)
+
+    user_repo = UserRepository(test_db)
+    saved = user_repo.get_profile(user_id)
+    assert saved is not None
+    assert len(saved.kpss_records) == 0
+    assert saved.kpss_year is None
+    assert saved.kpss_score is None
+

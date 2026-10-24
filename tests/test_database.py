@@ -32,6 +32,7 @@ def test_init_db_is_idempotent(temp_db_path: Path):
             "jobs",
             "job_positions",
             "job_position_qualifications",
+            "user_kpss",
         }
         assert expected_tables.issubset(tables)
 
@@ -69,3 +70,51 @@ def test_schema_has_program_id_and_no_qualification_code_in_programs(test_db: Pa
         qual_cols = {col["name"] for col in cursor.fetchall()}
         assert "program_id" in qual_cols
         assert "code" in qual_cols
+
+
+def test_migration_v3_creates_user_kpss_and_migrates_legacy_data(temp_db_path: Path):
+    """Migration v3 must idempotently create user_kpss and migrate user_profiles kpss_year/kpss_score with kpss_type=NULL."""
+    # 1. Initialize DB fresh
+    init_db(temp_db_path)
+
+    # 2. Insert test user and profile with legacy kpss_year/kpss_score directly
+    with get_db_connection(temp_db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO users (telegram_id, username, created_at, updated_at)
+            VALUES (12345, 'kpss_test', datetime('now'), datetime('now'))
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO user_profiles (user_id, education_level, kpss_year, kpss_score, created_at, updated_at)
+            VALUES (12345, 'lisans', 2024, 86.25, datetime('now'), datetime('now'))
+            """
+        )
+        # Clear user_kpss table to simulate an existing legacy database before migration v3
+        conn.execute("DELETE FROM user_kpss WHERE user_id = 12345")
+        # Clear migration v3 entry if present
+        conn.execute("DELETE FROM schema_migrations WHERE version = 3")
+        conn.commit()
+
+    # 3. Re-run init_db to execute migration v3
+    init_db(temp_db_path)
+
+    # 4. Verify migrated record
+    with get_db_connection(temp_db_path) as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT user_id, kpss_year, kpss_type, kpss_score FROM user_kpss WHERE user_id = 12345")
+        rows = cursor.fetchall()
+        assert len(rows) == 1
+        migrated = rows[0]
+        assert migrated["user_id"] == 12345
+        assert migrated["kpss_year"] == 2024
+        assert migrated["kpss_type"] is None  # kpss_type must be NULL because legacy data didn't have type!
+        assert migrated["kpss_score"] == 86.25
+
+    # 5. Re-run again to test idempotency
+    init_db(temp_db_path)
+    with get_db_connection(temp_db_path) as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) as cnt FROM user_kpss WHERE user_id = 12345")
+        assert cursor.fetchone()["cnt"] == 1

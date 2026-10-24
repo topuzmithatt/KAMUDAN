@@ -36,6 +36,16 @@ CREATE TABLE IF NOT EXISTS user_profiles (
     updated_at TEXT NOT NULL
 );
 
+-- User KPSS exam records (many-to-one)
+CREATE TABLE IF NOT EXISTS user_kpss (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
+    kpss_year INTEGER NOT NULL,
+    kpss_type TEXT,
+    kpss_score REAL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- User degree programs (many-to-one)
 CREATE TABLE IF NOT EXISTS user_programs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -126,6 +136,7 @@ CREATE TABLE IF NOT EXISTS job_position_qualifications (
 
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_users_active ON users(is_active);
+CREATE INDEX IF NOT EXISTS idx_user_kpss_user ON user_kpss(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_programs_user ON user_programs(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_cities_user ON user_cities(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_qual_user ON user_qualification_codes(user_id);
@@ -213,3 +224,48 @@ def init_db(db_path: Path | str | None = None) -> None:
                 """
             )
             logger.info("Migration v2 applied successfully.")
+
+        # Migration v3: Multi-record user_kpss table with year, type, and optional score
+        cur.execute("SELECT version FROM schema_migrations WHERE version = 3")
+        if not cur.fetchone():
+            logger.info("Applying migration v3 (multi-record user_kpss table)...")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS user_kpss (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
+                    kpss_year INTEGER NOT NULL,
+                    kpss_type TEXT,
+                    kpss_score REAL,
+                    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+                """
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_user_kpss_user ON user_kpss(user_id);"
+            )
+
+            # Idempotently migrate any existing records from user_profiles
+            cur.execute("SELECT user_id, kpss_year, kpss_score FROM user_profiles WHERE kpss_year IS NOT NULL")
+            existing_profiles = cur.fetchall()
+            for prof in existing_profiles:
+                cur.execute(
+                    "SELECT id FROM user_kpss WHERE user_id = ? AND kpss_year = ?",
+                    (prof["user_id"], prof["kpss_year"]),
+                )
+                if not cur.fetchone():
+                    cur.execute(
+                        """
+                        INSERT INTO user_kpss (user_id, kpss_year, kpss_type, kpss_score)
+                        VALUES (?, ?, NULL, ?)
+                        """,
+                        (prof["user_id"], prof["kpss_year"], prof["kpss_score"]),
+                    )
+
+            conn.execute(
+                """
+                INSERT INTO schema_migrations (version, applied_at, name)
+                VALUES (3, datetime('now'), 'v3_multi_user_kpss');
+                """
+            )
+            logger.info("Migration v3 applied successfully.")

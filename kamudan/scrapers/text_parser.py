@@ -64,7 +64,7 @@ class PositionTextParser:
     """Extracts typed domain fields and audit evidence from job position postings."""
 
     def __init__(self, qualification_repo: Any | None = None) -> None:
-        self.q_repo = qualification_repo
+        self.q_repo = qualification_repo or QualificationRepository()
 
     def parse(
         self,
@@ -377,6 +377,11 @@ class PositionTextParser:
         norm_clean = norm_clean.replace(" mezunu olmak", " mezun olmak")
         norm_clean = norm_clean.replace(" ya da ", " veya ")
         norm_clean = norm_clean.strip(" ,.")
+        suffix_clean = re.sub(
+            r"\b(lisans|önlisans|ortaöğretim)\s+programlar(?:ın)?ın\s+birinden\s+mezun\s+olmak",
+            r"\1 programından mezun olmak",
+            norm_clean,
+        )
 
         # Try exact matching with education_condition_raw in DB
         matching_codes: list[str] = []
@@ -396,9 +401,15 @@ class PositionTextParser:
                         for prefix in ("yükseköğretim kurumlarının ", "ortaöğretim kurumlarının "):
                             if db_clean.startswith(prefix):
                                 db_clean = db_clean[len(prefix):]
-                        db_clean = db_clean.replace(" mezunu olmak", " mezun olmak").strip(" ,.")
+                        db_clean = db_clean.replace(" mezunu olmak", " mezun olmak")
+                        db_clean = db_clean.replace(" ya da ", " veya ").strip(" ,.")
+                        db_suffix = re.sub(
+                            r"\b(lisans|önlisans|ortaöğretim)\s+programlar(?:ın)?ın\s+birinden\s+mezun\s+olmak",
+                            r"\1 programından mezun olmak",
+                            db_clean,
+                        )
 
-                        if norm_clean == db_clean:
+                        if norm_clean == db_clean or suffix_clean == db_suffix:
                             matching_codes.append(r["code"])
                         elif level_filter == "ortaogretim" and r["field_branch_name"]:
                             fb = normalize_tr(r["field_branch_name"])

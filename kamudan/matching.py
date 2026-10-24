@@ -1,23 +1,401 @@
-"""Matching engine placeholder for comparing user profiles against job positions."""
+"""Matching engine for evaluating suitability of job positions for user profiles."""
 
 from __future__ import annotations
 
+import json
+import logging
+from typing import Any
+
+from kamudan.config import KPSS_YEAR_STRICT_MATCH
+from kamudan.education_conditions import (
+    ConditionEvaluation,
+    ConditionNode,
+    ConditionNodeType,
+)
 from kamudan.models import (
+    FieldStatus,
     JobPosition,
     MatchingStatus,
     MatchResult,
     Profile,
 )
+from kamudan.repositories.qualification_repository import normalize_tr
+
+logger = logging.getLogger(__name__)
 
 
 class MatchingEngine:
-    """Evaluates suitability of job positions for a user profile."""
+    """Evaluates suitability of job positions for a user profile based on strict specification rules."""
+
+    def __init__(self, kpss_strict_year_match: bool | None = None) -> None:
+        self.kpss_strict_year_match = (
+            kpss_strict_year_match if kpss_strict_year_match is not None else KPSS_YEAR_STRICT_MATCH
+        )
+
+    def match(self, profile: Profile, position: JobPosition) -> MatchResult:
+        """Alias for evaluate_position."""
+        return self.evaluate_position(profile, position)
 
     def evaluate_position(self, profile: Profile, position: JobPosition) -> MatchResult:
-        """Evaluate a single job position against a user profile."""
-        # Core full implementation will be completed in Stage 4
-        return MatchResult(
-            status=MatchingStatus.INCELEME_GEREKLI,
-            position_title=position.title,
-            explanation="Eşleştirme motoru hazırlandı.",
+        """
+        Evaluate a single job position against a user profile.
+        Returns typed MatchResult with status, field breakdowns, and user summary.
+        """
+        matched_fields: list[str] = []
+        conflicted_fields: list[str] = []
+        uncertain_fields: list[str] = []
+        evidence_notes: list[str] = []
+        is_general_quota_disallowed: bool = False
+
+        # Parse general conditions from JSON
+        gen_conds: dict[str, Any] = {}
+        if position.general_conditions:
+            try:
+                gen_conds = json.loads(position.general_conditions)
+            except Exception:
+                gen_conds = {}
+
+        uncontrolled_conditions = list(
+            getattr(position, "uncontrolled_conditions", None)
+            or gen_conds.get("uncontrolled_conditions")
+            or []
         )
+
+        # ---------------- 1. Education Level & Program Evaluation ----------------
+        self._evaluate_education(
+            profile=profile,
+            position=position,
+            gen_conds=gen_conds,
+            matched_fields=matched_fields,
+            conflicted_fields=conflicted_fields,
+            uncertain_fields=uncertain_fields,
+            evidence_notes=evidence_notes,
+        )
+
+        # ---------------- 2. allow_general Check ----------------
+        # 2001, 3001, 4001 are general qualification codes ("herhangi bir ... mezunu olmak")
+        general_codes = {"2001", "3001", "4001"}
+        pos_codes_set = set(position.qualification_codes)
+        if not profile.allow_general and (pos_codes_set & general_codes):
+            is_general_quota_disallowed = True
+            evidence_notes.append("Pozisyon genel nitelik kodu içeriyor (allow_general=False).")
+
+        # ---------------- 3. KPSS Evaluation ----------------
+        self._evaluate_kpss(
+            profile=profile,
+            position=position,
+            gen_conds=gen_conds,
+            matched_fields=matched_fields,
+            conflicted_fields=conflicted_fields,
+            uncertain_fields=uncertain_fields,
+            evidence_notes=evidence_notes,
+        )
+
+        # ---------------- 4. City Evaluation ----------------
+        self._evaluate_city(
+            profile=profile,
+            position=position,
+            matched_fields=matched_fields,
+            conflicted_fields=conflicted_fields,
+            uncertain_fields=uncertain_fields,
+            evidence_notes=evidence_notes,
+        )
+
+        # ---------------- 5. Overall Status Decision ----------------
+        status = self._decide_overall_status(
+            position=position,
+            conflicted_fields=conflicted_fields,
+            uncertain_fields=uncertain_fields,
+            matched_fields=matched_fields,
+        )
+
+        # ---------------- 6. User Explanation ("Kesinlikle uygun" ASLA yazılmayacak) ----------------
+        explanation = self._build_explanation(
+            status=status,
+            matched_fields=matched_fields,
+            conflicted_fields=conflicted_fields,
+            uncertain_fields=uncertain_fields,
+            uncontrolled_conditions=uncontrolled_conditions,
+            is_general_quota_disallowed=is_general_quota_disallowed,
+        )
+
+        return MatchResult(
+            status=status,
+            position_title=position.title,
+            matched_fields=matched_fields,
+            conflicted_fields=conflicted_fields,
+            unverified_fields=uncertain_fields,
+            uncontrolled_conditions=uncontrolled_conditions,
+            explanation=explanation,
+            is_general_quota_disallowed=is_general_quota_disallowed,
+            evidence_notes=evidence_notes,
+        )
+
+    def _evaluate_education(
+        self,
+        profile: Profile,
+        position: JobPosition,
+        gen_conds: dict[str, Any],
+        matched_fields: list[str],
+        conflicted_fields: list[str],
+        uncertain_fields: list[str],
+        evidence_notes: list[str],
+    ) -> None:
+        user_level = profile.education_level
+        pos_level = position.education_level
+        no_higher_education = (
+            getattr(position, "prohibit_higher_education", False)
+            or gen_conds.get("no_higher_education", False)
+        )
+
+        # Check "Yükseköğretim mezunu olmamak" condition
+        higher_education_levels = {"onlisans", "lisans", "yuksek_lisans", "doktora"}
+        if no_higher_education and user_level in higher_education_levels:
+            conflicted_fields.append("no_higher_education")
+            evidence_notes.append("İlanda yükseköğretim mezunu olmama şartı var; kullanıcı yükseköğretim mezunu.")
+            return
+
+        # Education level mismatch without no_higher_education
+        if pos_level and user_level != pos_level:
+            uncertain_fields.append("education_level")
+            evidence_notes.append(f"Düzey farkı: İlan '{pos_level}', kullanıcı '{user_level}'.")
+            return
+
+        # User has no confirmed qualification codes (e.g. skip code, master's/doctorate without codes)
+        user_codes = profile.all_codes
+        if not user_codes:
+            uncertain_fields.append("education_code")
+            evidence_notes.append("Kullanıcı profilinde onaylanmış nitelik kodu bulunmuyor.")
+            return
+
+        if getattr(position, "is_education_unresolved", False):
+            uncertain_fields.append("education")
+            evidence_notes.append("Pozisyon eğitim şartı çözümlenememiştir (UNRESOLVED).")
+            return
+
+        # Evaluate condition tree if present
+        if position.education_condition_tree:
+            try:
+                tree_node = ConditionNode.from_dict(position.education_condition_tree)
+                eval_res = tree_node.evaluate(user_codes=user_codes, user_level=user_level)
+                if eval_res == ConditionEvaluation.SATISFIED:
+                    matched_fields.append("education")
+                    evidence_notes.append("Eğitim koşul ağacı sağlandı.")
+                elif eval_res == ConditionEvaluation.UNCERTAIN:
+                    uncertain_fields.append("education")
+                    evidence_notes.append("Eğitim koşul ağacında UNRESOLVED veya belirsiz dallar var.")
+                else:
+                    conflicted_fields.append("education")
+                    evidence_notes.append("Eğitim koşul ağacı sağlanmadı.")
+                return
+            except Exception as exc:
+                logger.error("Condition tree evaluation error: %s", exc)
+                uncertain_fields.append("education")
+                return
+
+        # Fallback to position.qualification_codes
+        pos_codes = position.qualification_codes
+        if not pos_codes:
+            uncertain_fields.append("education")
+            evidence_notes.append("Pozisyon için nitelik kodu ayrıştırılamadı (UNRESOLVED).")
+            return
+
+        # Check ANY_OF match with position codes
+        # 2001 matches ortaogretim, 3001 matches onlisans, 4001 matches lisans
+        matches = False
+        for c in pos_codes:
+            if c in user_codes:
+                matches = True
+                break
+            if c == "2001" and user_level == "ortaogretim":
+                matches = True
+                break
+            if c == "3001" and user_level == "onlisans":
+                matches = True
+                break
+            if c == "4001" and user_level == "lisans":
+                matches = True
+                break
+
+        if matches:
+            matched_fields.append("education")
+            evidence_notes.append(f"Nitelik kodu eşleşti.")
+        else:
+            conflicted_fields.append("education")
+            evidence_notes.append(f"Nitelik kodları uyuşmuyor (İlan: {pos_codes}, Profil: {list(user_codes)}).")
+
+    def _evaluate_kpss(
+        self,
+        profile: Profile,
+        position: JobPosition,
+        gen_conds: dict[str, Any],
+        matched_fields: list[str],
+        conflicted_fields: list[str],
+        uncertain_fields: list[str],
+        evidence_notes: list[str],
+    ) -> None:
+        # Check if job requires KPSS
+        if not getattr(position, "kpss_required", True) or (position.kpss_type is None and position.kpss_year is None):
+            matched_fields.append("kpss")
+            evidence_notes.append("İlanda KPSS şartı aranmamaktadır (Sınavsız / Nötr).")
+            return
+
+        pos_year = position.kpss_year
+        pos_type = position.kpss_type.upper() if position.kpss_type else None
+        pos_min_score = position.kpss_min_score
+
+        # Check user's KPSS records
+        if not profile.kpss_records:
+            uncertain_fields.append("kpss")
+            evidence_notes.append("Kullanıcının kayıtlı KPSS bilgisi bulunmamaktadır.")
+            return
+
+        # Look for matching record
+        matching_records = []
+        has_type_null_record = False
+
+        for rec in profile.kpss_records:
+            # Year check
+            year_ok = (rec.kpss_year == pos_year) if self.kpss_strict_year_match else (rec.kpss_year >= (pos_year or 0))
+            if not year_ok:
+                continue
+
+            # Type check
+            if rec.kpss_type is None:
+                has_type_null_record = True
+                continue
+
+            if rec.kpss_type.upper() == pos_type:
+                matching_records.append(rec)
+
+        if not matching_records:
+            if has_type_null_record:
+                # User has the exam year but type is NULL (unknown) -> UNCERTAIN
+                uncertain_fields.append("kpss")
+                evidence_notes.append(f"Kullanıcının {pos_year} KPSS kaydı var ancak puan türü belirtilmemiş (Belirsiz).")
+            else:
+                # Has records, but none match (year, type) -> INCOMPATIBLE
+                conflicted_fields.append("kpss")
+                evidence_notes.append(f"İlanın istediği {pos_year} {pos_type} şartına uyan KPSS kaydı bulunamadı.")
+            return
+
+        # We have matching record(s) for (year, type)
+        best_rec = max(matching_records, key=lambda r: r.kpss_score if r.kpss_score is not None else -1)
+        if pos_min_score is not None:
+            if best_rec.kpss_score is None:
+                uncertain_fields.append("kpss_score")
+                evidence_notes.append(f"İlan en az {pos_min_score} puan istiyor, ancak KPSS puanı girilmemiş (Belirsiz).")
+            elif best_rec.kpss_score < pos_min_score:
+                conflicted_fields.append("kpss_score")
+                evidence_notes.append(f"KPSS puanı yetersiz (İlan: {pos_min_score}, Profil: {best_rec.kpss_score}).")
+            else:
+                matched_fields.append("kpss")
+                evidence_notes.append(f"KPSS puanı ve türü sağlandı ({best_rec.kpss_year} {pos_type}: {best_rec.kpss_score} >= {pos_min_score}).")
+        else:
+            matched_fields.append("kpss")
+            evidence_notes.append(f"KPSS yıl ve türü sağlandı ({best_rec.kpss_year} {pos_type}).")
+
+    def _evaluate_city(
+        self,
+        profile: Profile,
+        position: JobPosition,
+        matched_fields: list[str],
+        conflicted_fields: list[str],
+        uncertain_fields: list[str],
+        evidence_notes: list[str],
+    ) -> None:
+        if profile.has_all_cities:
+            matched_fields.append("city")
+            evidence_notes.append("Kullanıcı tüm illeri tercih etmiştir.")
+            return
+
+        if not position.city or not position.city.strip():
+            uncertain_fields.append("city")
+            evidence_notes.append("İlanda il bilgisi belirtilmemiştir (Belirsiz).")
+            return
+
+        # Parse position cities (e.g., "ANKARA, İZMİR" or "DÜZCE")
+        pos_cities = [normalize_tr(c.strip()) for c in position.city.split(",") if c.strip()]
+        user_cities = [normalize_tr(c) for c in profile.city_names]
+
+        # Check intersection
+        matched_city_list = [c for c in pos_cities if c in user_cities]
+        if matched_city_list:
+            matched_fields.append("city")
+            evidence_notes.append(f"Şehir tercihi eşleşti ({', '.join(matched_city_list)}).")
+        else:
+            conflicted_fields.append("city")
+            evidence_notes.append(f"Şehir tercihi uyuşmuyor (İlan: {position.city}, Profil: {', '.join(profile.city_names)}).")
+
+    def _decide_overall_status(
+        self,
+        position: JobPosition,
+        conflicted_fields: list[str],
+        uncertain_fields: list[str],
+        matched_fields: list[str],
+    ) -> MatchingStatus:
+        # Rule: "herhangi bir alan UYUMSUZ ise UYUMSUZ"
+        if conflicted_fields:
+            return MatchingStatus.UYUMSUZ
+
+        # Rule: "Kaynak metni kanıtı yetersiz veya çelişkili ise İNCELEME GEREKLİ"
+        if position.field_statuses.get("education") == FieldStatus.IN_SOURCE_UNPARSED.value and not position.qualification_codes:
+            return MatchingStatus.INCELEME_GEREKLI
+
+        # Rule: "Aksi halde herhangi bir kritik alan (eğitim, KPSS) BELİRSİZ ise BELİRSİZ"
+        critical_fields = {"education", "education_level", "education_code", "kpss", "kpss_score"}
+        if any(f in critical_fields for f in uncertain_fields):
+            return MatchingStatus.BELIRSIZ
+
+        # Rule: "Tüm kritik alanlar EŞLEŞİR ise EŞLEŞİYOR"
+        return MatchingStatus.ESLESIYOR
+
+    def _build_explanation(
+        self,
+        status: MatchingStatus,
+        matched_fields: list[str],
+        conflicted_fields: list[str],
+        uncertain_fields: list[str],
+        uncontrolled_conditions: list[str],
+        is_general_quota_disallowed: bool,
+    ) -> str:
+        parts: list[str] = []
+        if status == MatchingStatus.ESLESIYOR:
+            parts.append("Profil bilgilerinize göre eşleşiyor.")
+            if uncontrolled_conditions:
+                parts.append("Kontrol edilmeyen şartlar var.")
+        elif status == MatchingStatus.UYUMSUZ:
+            reasons = []
+            if "no_higher_education" in conflicted_fields:
+                reasons.append("Yükseköğretim mezunu olmama şartı karşılanmıyor")
+            if "education" in conflicted_fields:
+                reasons.append("Öğrenim / Nitelik kodu uyuşmuyor")
+            if "kpss" in conflicted_fields:
+                reasons.append("KPSS yıl veya puan türü uyuşmuyor")
+            if "kpss_score" in conflicted_fields:
+                reasons.append("KPSS asgari puan şartı karşılanmıyor")
+            if "city" in conflicted_fields:
+                reasons.append("Şehir tercihleriniz dışındadır")
+            reason_str = ", ".join(reasons) if reasons else ", ".join(conflicted_fields)
+            parts.append(f"Profiliniz bu pozisyonun şartlarıyla uyuşmamaktadır ({reason_str}).")
+        elif status == MatchingStatus.BELIRSIZ:
+            reasons = []
+            if "education" in uncertain_fields or "education_code" in uncertain_fields:
+                reasons.append("Öğrenim koşulu belirsiz veya program kodunuz eksik")
+            if "education_level" in uncertain_fields:
+                reasons.append("Eğitim düzeyi farkı")
+            if "kpss" in uncertain_fields:
+                reasons.append("KPSS kaydı eksik veya puan türü belirsiz")
+            if "kpss_score" in uncertain_fields:
+                reasons.append("KPSS puanı girilmemiş")
+            if "city" in uncertain_fields:
+                reasons.append("İl bilgisi belirsiz")
+            reason_str = ", ".join(reasons) if reasons else ", ".join(uncertain_fields)
+            parts.append(f"Pozisyon şartları profiliniz için belirsiz durumdadır ({reason_str}).")
+        else:
+            parts.append("İlan koşulları veya kaynak kanıtı inceleme gerektirmektedir.")
+
+        if is_general_quota_disallowed:
+            parts.append("⚠️ Genel kontenjan izniniz kapalıdır.")
+
+        return " ".join(parts)

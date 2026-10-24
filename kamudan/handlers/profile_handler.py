@@ -20,6 +20,7 @@ from kamudan.config import (
     EDUCATION_LEVELS,
     MIN_KPSS_YEAR,
     get_max_kpss_year,
+    validate_kpss_type,
     validate_kpss_year,
 )
 from kamudan.handlers.help_handler import cancel_command
@@ -29,6 +30,7 @@ from kamudan.keyboards.profile_keyboards import (
     get_confirm_keyboard,
     get_education_level_keyboard,
     get_high_school_type_keyboard,
+    get_kpss_more_keyboard,
     get_main_menu_keyboard,
     get_selection_keyboard,
     get_skip_keyboard,
@@ -36,6 +38,7 @@ from kamudan.keyboards.profile_keyboards import (
 from kamudan.models import (
     Profile,
     UserCity,
+    UserKPSS,
     UserProgram,
     UserQualificationCode,
 )
@@ -57,11 +60,13 @@ logger = logging.getLogger(__name__)
     STATE_PROGRAM_SUGGESTION,
     STATE_GRADUATE_INPUT,
     STATE_KPSS_YEAR,
+    STATE_KPSS_TYPE,
     STATE_KPSS_SCORE,
+    STATE_KPSS_MORE,
     STATE_ALLOW_GENERAL,
     STATE_CITIES_INPUT,
     STATE_CITIES_CONFIRM,
-) = range(14)
+) = range(16)
 
 
 async def profile_entry(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -543,7 +548,22 @@ async def graduate_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
 
 async def kpss_year_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Validate and store KPSS exam year."""
+    """Validate and store KPSS exam year or handle skip."""
+    draft = context.user_data.setdefault("profile_draft", {})
+
+    if update.callback_query:
+        query = update.callback_query
+        await query.answer()
+        # Skipped KPSS
+        draft["kpss_records"] = []
+        await query.edit_message_text(
+            "🌐 *Genel İlanlara İzin (Adım 4/5)*\n\n"
+            "Bölüm şartı aramayan genel nitelikli ilanların (2001, 3001, 4001 kodlu kadrolar) eşleştirmede gösterilmesini istiyor musunuz?",
+            reply_markup=get_allow_general_keyboard(),
+            parse_mode="Markdown",
+        )
+        return STATE_ALLOW_GENERAL
+
     raw = (update.message.text or "").strip()
     curr_year = get_max_kpss_year()
 
@@ -551,23 +571,48 @@ async def kpss_year_input(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         year = int(raw)
     except ValueError:
         await update.message.reply_text(
-            f"⚠️ Lütfen yalnızca 4 haneli tam sayı bir yıl yazın (Örn: 2024, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):"
+            f"⚠️ Lütfen yalnızca 4 haneli tam sayı bir yıl yazın (Örn: 2024, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
+            reply_markup=get_skip_keyboard(skip_data="skip:kpss", text="⏭️ KPSS Kaydım Yok / Atla"),
         )
         return STATE_KPSS_YEAR
 
     if not validate_kpss_year(year):
         await update.message.reply_text(
-            f"⚠️ Geçersiz KPSS yılı! Yıl {MIN_KPSS_YEAR} ile {curr_year} arasında olmalıdır. Tekrar deneyin:"
+            f"⚠️ Geçersiz KPSS yılı! Yıl {MIN_KPSS_YEAR} ile {curr_year} arasında olmalıdır. Tekrar deneyin:",
+            reply_markup=get_skip_keyboard(skip_data="skip:kpss", text="⏭️ KPSS Kaydım Yok / Atla"),
         )
         return STATE_KPSS_YEAR
 
-    draft = context.user_data.setdefault("profile_draft", {})
-    draft["kpss_year"] = year
+    draft["pending_kpss_year"] = year
 
     await update.message.reply_text(
         f"✅ KPSS Yılı: *{year}*\n\n"
-        "📊 *KPSS Puanı (Adım 3/5)*\n"
-        "Lütfen KPSS puanınızı yazın (Örn: *82.5* veya *76,40*).\n"
+        "🏷️ *KPSS Puan Türü*\n"
+        "Lütfen puan türünüzü girin (Örn: *P3, P93, P94, P1, P10*):\n"
+        "*(Tür formatı: 'P' ve ardından rakam)*",
+        parse_mode="Markdown",
+    )
+    return STATE_KPSS_TYPE
+
+
+async def kpss_type_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Validate and store KPSS score type."""
+    raw = (update.message.text or "").strip().upper()
+    if not validate_kpss_type(raw):
+        await update.message.reply_text(
+            "⚠️ Geçersiz KPSS puan türü! Lütfen 'P' ve ardından rakam şeklinde girin (Örn: *P3*, *P93*, *P94*):",
+            parse_mode="Markdown",
+        )
+        return STATE_KPSS_TYPE
+
+    draft = context.user_data.setdefault("profile_draft", {})
+    draft["pending_kpss_type"] = raw
+    year = draft.get("pending_kpss_year", 2024)
+
+    await update.message.reply_text(
+        f"✅ Puan Türü: *{raw}*\n\n"
+        f"📊 *KPSS Puanı (Adım 3/5)*\n"
+        f"Lütfen *{year} {raw}* puanınızı yazın (Örn: *82.5* veya *76,40*).\n"
         "Puan belirtmek istemiyorsanız aşağıdaki düğmeyle atlayabilirsiniz:",
         reply_markup=get_skip_keyboard(skip_data="skip:score", text="⏭️ Puan Belirtmek İstemiyorum / Atla"),
         parse_mode="Markdown",
@@ -576,23 +621,24 @@ async def kpss_year_input(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
 
 async def kpss_score_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Store KPSS score or handle skip button."""
+    """Store KPSS score or handle skip button and ask if user wants to add another KPSS record."""
     draft = context.user_data.setdefault("profile_draft", {})
+    user_id = update.effective_user.id
+    score: float | None = None
 
     if update.callback_query:
         query = update.callback_query
         await query.answer()
-        draft["kpss_score"] = None
-        target = query
+        score = None
         send_fn = query.edit_message_text
     else:
         raw = (update.message.text or "").strip().replace(",", ".")
         try:
-            score = float(raw)
-            if not (0.0 <= score <= 100.0):
+            val = float(raw)
+            if not (0.0 <= val <= 100.0):
                 await update.message.reply_text("⚠️ KPSS puanı 0 ile 100 arasında olmalıdır. Lütfen tekrar girin:")
                 return STATE_KPSS_SCORE
-            draft["kpss_score"] = round(score, 2)
+            score = round(val, 2)
         except ValueError:
             await update.message.reply_text(
                 "⚠️ Geçersiz puan formatı! Örnek: *85.5* veya düğmeye tıklayarak atlayabilirsiniz.",
@@ -602,13 +648,47 @@ async def kpss_score_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             return STATE_KPSS_SCORE
         send_fn = update.message.reply_text
 
+    records = draft.setdefault("kpss_records", [])
+    rec = UserKPSS(
+        user_id=user_id,
+        kpss_year=draft.get("pending_kpss_year", 2024),
+        kpss_type=draft.get("pending_kpss_type"),
+        kpss_score=score,
+    )
+    records.append(rec)
+
+    score_str = f"{score:.2f}" if score is not None else "Puansız"
     await send_fn(
-        "🌐 *Genel İlanlara İzin (Adım 4/5)*\n\n"
-        "Bölüm şartı aramayan genel nitelikli ilanların (2001, 3001, 4001 kodlu kadrolar) eşleştirmede gösterilmesini istiyor musunuz?",
-        reply_markup=get_allow_general_keyboard(),
+        f"✅ KPSS Sınav Kaydı Eklendi:\n• *{rec.kpss_year} {rec.kpss_type}* (Puan: {score_str})\n\n"
+        "Farklı bir yıl veya puan türünde başka bir KPSS kaydı eklemek istiyor musunuz?",
+        reply_markup=get_kpss_more_keyboard(),
         parse_mode="Markdown",
     )
-    return STATE_ALLOW_GENERAL
+    return STATE_KPSS_MORE
+
+
+async def kpss_more_choice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle adding another KPSS record or continuing."""
+    query = update.callback_query
+    await query.answer()
+    data = query.data or ""
+    curr_year = get_max_kpss_year()
+
+    if data == "kpss:add_more":
+        await query.edit_message_text(
+            f"📅 *Yeni KPSS Sınav Yılı*\n\n"
+            f"Lütfen diğer KPSS sınav yılınızı 4 haneli olarak yazın (Örn: 2022, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
+            parse_mode="Markdown",
+        )
+        return STATE_KPSS_YEAR
+    else:  # kpss:continue
+        await query.edit_message_text(
+            "🌐 *Genel İlanlara İzin (Adım 4/5)*\n\n"
+            "Bölüm şartı aramayan genel nitelikli ilanların (2001, 3001, 4001 kodlu kadrolar) eşleştirmede gösterilmesini istiyor musunuz?",
+            reply_markup=get_allow_general_keyboard(),
+            parse_mode="Markdown",
+        )
+        return STATE_ALLOW_GENERAL
 
 
 async def allow_general_selected(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -697,12 +777,11 @@ async def cities_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         user_id=user_id,
         education_level=draft["education_level"],
         high_school_type=draft.get("high_school_type"),
-        kpss_year=draft.get("kpss_year"),
-        kpss_score=draft.get("kpss_score"),
         allow_general=draft.get("allow_general", True),
         programs=draft.get("programs", []),
         cities=cities,
         qualification_codes=draft.get("qualification_codes", []),
+        kpss_records=draft.get("kpss_records", []),
     )
 
     # Atomic write to SQLite
@@ -744,11 +823,16 @@ def get_profile_conversation_handler() -> ConversationHandler:
             STATE_PROGRAM_SELECT_CODE: [CallbackQueryHandler(program_select_code, pattern=r"^(code:|prog:)")],
             STATE_PROGRAM_SUGGESTION: [CallbackQueryHandler(program_suggestion, pattern=r"^(sug:|prog:)")],
             STATE_GRADUATE_INPUT: [MessageHandler(filters.TEXT & ~filters.COMMAND, graduate_input)],
-            STATE_KPSS_YEAR: [MessageHandler(filters.TEXT & ~filters.COMMAND, kpss_year_input)],
+            STATE_KPSS_YEAR: [
+                CallbackQueryHandler(kpss_year_input, pattern=r"^skip:kpss$"),
+                MessageHandler(filters.TEXT & ~filters.COMMAND, kpss_year_input),
+            ],
+            STATE_KPSS_TYPE: [MessageHandler(filters.TEXT & ~filters.COMMAND, kpss_type_input)],
             STATE_KPSS_SCORE: [
                 CallbackQueryHandler(kpss_score_input, pattern=r"^skip:score$"),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, kpss_score_input),
             ],
+            STATE_KPSS_MORE: [CallbackQueryHandler(kpss_more_choice, pattern=r"^kpss:")],
             STATE_ALLOW_GENERAL: [CallbackQueryHandler(allow_general_selected, pattern=r"^gen:")],
             STATE_CITIES_INPUT: [MessageHandler(filters.TEXT & ~filters.COMMAND, cities_input)],
             STATE_CITIES_CONFIRM: [CallbackQueryHandler(cities_confirm, pattern=r"^cf_city:")],

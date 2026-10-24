@@ -11,6 +11,7 @@ from kamudan.models import (
     Profile,
     User,
     UserCity,
+    UserKPSS,
     UserProgram,
     UserQualificationCode,
 )
@@ -169,6 +170,32 @@ class UserRepository:
                 for q in cursor.fetchall()
             ]
 
+            # Fetch multi-record KPSS exams
+            cursor.execute(
+                "SELECT id, user_id, kpss_year, kpss_type, kpss_score, created_at FROM user_kpss WHERE user_id = ? ORDER BY id ASC",
+                (telegram_id,),
+            )
+            kpss_records = [
+                UserKPSS(
+                    id=k["id"],
+                    user_id=k["user_id"],
+                    kpss_year=k["kpss_year"],
+                    kpss_type=k["kpss_type"],
+                    kpss_score=k["kpss_score"],
+                    created_at=k["created_at"],
+                )
+                for k in cursor.fetchall()
+            ]
+            if not kpss_records and prof_row["kpss_year"] is not None:
+                kpss_records = [
+                    UserKPSS(
+                        user_id=prof_row["user_id"],
+                        kpss_year=prof_row["kpss_year"],
+                        kpss_type=None,
+                        kpss_score=prof_row["kpss_score"],
+                    )
+                ]
+
             return Profile(
                 user_id=prof_row["user_id"],
                 education_level=prof_row["education_level"],
@@ -179,6 +206,7 @@ class UserRepository:
                 programs=programs,
                 cities=cities,
                 qualification_codes=codes,
+                kpss_records=kpss_records,
                 created_at=prof_row["created_at"],
                 updated_at=prof_row["updated_at"],
             )
@@ -196,6 +224,10 @@ class UserRepository:
                     "INSERT INTO users (telegram_id, is_active, created_at, updated_at) VALUES (?, 1, ?, ?)",
                     (profile.user_id, now, now),
                 )
+
+            # Sync legacy fields from kpss_records if available
+            eff_kpss_year = profile.kpss_records[0].kpss_year if profile.kpss_records else profile.kpss_year
+            eff_kpss_score = profile.kpss_records[0].kpss_score if profile.kpss_records else profile.kpss_score
 
             # Upsert profile record
             cursor.execute(
@@ -215,8 +247,8 @@ class UserRepository:
                     profile.user_id,
                     profile.education_level,
                     profile.high_school_type,
-                    profile.kpss_year,
-                    profile.kpss_score,
+                    eff_kpss_year,
+                    eff_kpss_score,
                     1 if profile.allow_general else 0,
                     profile.created_at or now,
                     now,
@@ -259,6 +291,18 @@ class UserRepository:
                     (profile.user_id, code.code, code.source_type, code.program_id),
                 )
 
+            # Atomically replace KPSS records
+            cursor.execute("DELETE FROM user_kpss WHERE user_id = ?", (profile.user_id,))
+            for rec in profile.kpss_records:
+                cursor.execute(
+                    """
+                    INSERT INTO user_kpss (user_id, kpss_year, kpss_type, kpss_score, created_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (profile.user_id, rec.kpss_year, rec.kpss_type, rec.kpss_score, rec.created_at or now),
+                )
+                rec.id = cursor.lastrowid
+
     def delete_profile(self, telegram_id: int) -> bool:
         """Delete profile and associated relational rows."""
         with get_db_connection(self.db_path) as conn:
@@ -267,4 +311,104 @@ class UserRepository:
             cursor.execute("DELETE FROM user_programs WHERE user_id = ?", (telegram_id,))
             cursor.execute("DELETE FROM user_cities WHERE user_id = ?", (telegram_id,))
             cursor.execute("DELETE FROM user_qualification_codes WHERE user_id = ?", (telegram_id,))
+            cursor.execute("DELETE FROM user_kpss WHERE user_id = ?", (telegram_id,))
             return cursor.rowcount > 0
+
+    def add_kpss_record(
+        self,
+        user_id: int,
+        kpss_year: int,
+        kpss_type: str | None = None,
+        kpss_score: float | None = None,
+    ) -> UserKPSS:
+        """Add a single KPSS record for a user."""
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.cursor()
+            norm_type = kpss_type.upper().strip() if kpss_type else None
+            cursor.execute(
+                """
+                INSERT INTO user_kpss (user_id, kpss_year, kpss_type, kpss_score, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (user_id, kpss_year, norm_type, kpss_score, now),
+            )
+            rec_id = cursor.lastrowid
+            cursor.execute(
+                "UPDATE user_profiles SET kpss_year = ?, kpss_score = ?, updated_at = ? WHERE user_id = ?",
+                (kpss_year, kpss_score, now, user_id),
+            )
+            return UserKPSS(
+                id=rec_id,
+                user_id=user_id,
+                kpss_year=kpss_year,
+                kpss_type=norm_type,
+                kpss_score=kpss_score,
+                created_at=now,
+            )
+
+    def update_kpss_record(
+        self,
+        record_id: int,
+        user_id: int,
+        kpss_year: int,
+        kpss_type: str | None = None,
+        kpss_score: float | None = None,
+    ) -> bool:
+        """Update an existing KPSS record."""
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.cursor()
+            norm_type = kpss_type.upper().strip() if kpss_type else None
+            cursor.execute(
+                """
+                UPDATE user_kpss
+                SET kpss_year = ?, kpss_type = ?, kpss_score = ?
+                WHERE id = ? AND user_id = ?
+                """,
+                (kpss_year, norm_type, kpss_score, record_id, user_id),
+            )
+            cursor.execute(
+                "UPDATE user_profiles SET kpss_year = ?, kpss_score = ?, updated_at = ? WHERE user_id = ?",
+                (kpss_year, kpss_score, now, user_id),
+            )
+            return cursor.rowcount > 0
+
+    def delete_kpss_record(self, record_id: int, user_id: int) -> bool:
+        """Delete a single KPSS record."""
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "DELETE FROM user_kpss WHERE id = ? AND user_id = ?",
+                (record_id, user_id),
+            )
+            deleted = cursor.rowcount > 0
+            cursor.execute(
+                "SELECT kpss_year, kpss_score FROM user_kpss WHERE user_id = ? ORDER BY id ASC LIMIT 1",
+                (user_id,),
+            )
+            first_rem = cursor.fetchone()
+            if first_rem:
+                cursor.execute(
+                    "UPDATE user_profiles SET kpss_year = ?, kpss_score = ?, updated_at = ? WHERE user_id = ?",
+                    (first_rem["kpss_year"], first_rem["kpss_score"], now, user_id),
+                )
+            else:
+                cursor.execute(
+                    "UPDATE user_profiles SET kpss_year = NULL, kpss_score = NULL, updated_at = ? WHERE user_id = ?",
+                    (now, user_id),
+                )
+            return deleted
+
+    def clear_kpss_records(self, user_id: int) -> bool:
+        """Remove all KPSS records for a user."""
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM user_kpss WHERE user_id = ?", (user_id,))
+            cursor.execute(
+                "UPDATE user_profiles SET kpss_year = NULL, kpss_score = NULL, updated_at = ? WHERE user_id = ?",
+                (now, user_id),
+            )
+            return True

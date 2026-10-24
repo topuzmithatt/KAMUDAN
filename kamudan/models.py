@@ -98,20 +98,49 @@ class UserQualificationCode:
 
 
 @dataclass(slots=True)
+class UserKPSS:
+    """A user KPSS exam score record."""
+
+    user_id: int
+    kpss_year: int
+    kpss_type: str | None = None  # e.g. 'P3', 'P93', 'P94'
+    kpss_score: float | None = None
+    id: int | None = None
+    created_at: str | None = None
+
+
+@dataclass(slots=True)
 class Profile:
     """User profile containing educational, exam, and location preferences."""
 
     user_id: int
     education_level: str  # 'ortaogretim', 'onlisans', 'lisans', 'yuksek_lisans', 'doktora'
     high_school_type: str | None = None  # 'duz', 'meslek' (for ortaogretim)
-    kpss_year: int | None = None
-    kpss_score: float | None = None
+    kpss_year: int | None = None  # Deprecated legacy field; synced to kpss_records
+    kpss_score: float | None = None  # Deprecated legacy field; synced to kpss_records
     allow_general: bool = True
     programs: list[UserProgram] = field(default_factory=list)
     cities: list[UserCity] = field(default_factory=list)
     qualification_codes: list[UserQualificationCode] = field(default_factory=list)
+    kpss_records: list[UserKPSS] = field(default_factory=list)
     created_at: str | None = None
     updated_at: str | None = None
+
+    def __post_init__(self) -> None:
+        if not self.kpss_records and self.kpss_year is not None:
+            self.kpss_records = [
+                UserKPSS(
+                    user_id=self.user_id,
+                    kpss_year=self.kpss_year,
+                    kpss_type=None,
+                    kpss_score=self.kpss_score,
+                )
+            ]
+        elif self.kpss_records:
+            if self.kpss_year is None:
+                self.kpss_year = self.kpss_records[0].kpss_year
+            if self.kpss_score is None:
+                self.kpss_score = self.kpss_records[0].kpss_score
 
     @property
     def city_names(self) -> set[str]:
@@ -143,6 +172,14 @@ class Qualification:
 
 
 @dataclass(slots=True)
+class UncontrolledCondition:
+    """A condition not verified automatically (e.g. gender, physical, certificate, shift)."""
+
+    type: str
+    raw_text: str
+
+
+@dataclass(slots=True)
 class JobPosition:
     """Sub-position / quota within a job posting."""
 
@@ -161,6 +198,10 @@ class JobPosition:
     field_statuses: dict[str, str] = field(default_factory=dict)
     source_evidences: list[SourceEvidence] = field(default_factory=list)
     qualification_codes: list[str] = field(default_factory=list)
+    prohibit_higher_education: bool = False
+    is_education_unresolved: bool = False
+    kpss_required: bool = True
+    uncontrolled_conditions: list[UncontrolledCondition] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -192,5 +233,12 @@ class MatchResult:
     matched_fields: list[str] = field(default_factory=list)
     conflicted_fields: list[str] = field(default_factory=list)
     unverified_fields: list[str] = field(default_factory=list)
-    uncontrolled_conditions: list[str] = field(default_factory=list)
+    uncontrolled_conditions: list[Any] = field(default_factory=list)
     explanation: str = ""
+    is_general_quota_disallowed: bool = False
+    evidence_notes: list[str] = field(default_factory=list)
+
+    @property
+    def conflicting_fields(self) -> list[str]:
+        return self.conflicted_fields
+

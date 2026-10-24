@@ -14,6 +14,7 @@ from kamudan.models import (
     Qualification,
     SourceEvidence,
     UserCity,
+    UserKPSS,
     UserProgram,
     UserQualificationCode,
 )
@@ -235,3 +236,56 @@ def test_job_repository_active_sorting(job_repo: JobRepository):
     source_ids = [j.source_job_id for j in active]
     assert "J-EXP" not in source_ids
     assert source_ids == ["J-SOON", "J-LATER"]
+
+
+def test_user_kpss_crud_operations(user_repo: UserRepository):
+    """Test saving, loading, updating, and clearing user_kpss records via UserRepository."""
+    user_id = 888777666
+    user_repo.get_or_create_user(telegram_id=user_id, username="kpss_crud_user")
+
+    profile = Profile(
+        user_id=user_id,
+        education_level="lisans",
+        allow_general=True,
+        kpss_records=[
+            UserKPSS(user_id=user_id, kpss_year=2024, kpss_type="P3", kpss_score=85.0),
+            UserKPSS(user_id=user_id, kpss_year=2026, kpss_type="P1", kpss_score=None),
+        ],
+    )
+    user_repo.save_profile(profile)
+
+    loaded = user_repo.get_profile(user_id)
+    assert loaded is not None
+    assert len(loaded.kpss_records) == 2
+    assert loaded.kpss_records[0].kpss_year == 2024
+    assert loaded.kpss_records[0].kpss_type == "P3"
+    assert loaded.kpss_records[0].kpss_score == 85.0
+    assert loaded.kpss_records[1].kpss_year == 2026
+    assert loaded.kpss_records[1].kpss_type == "P1"
+    assert loaded.kpss_records[1].kpss_score is None
+
+    # Test adding single record helper
+    rec = user_repo.add_kpss_record(user_id, 2025, "P93", 78.20)
+    assert rec.id is not None
+    loaded2 = user_repo.get_profile(user_id)
+    assert len(loaded2.kpss_records) == 3
+
+    # Test updating single record helper
+    updated_ok = user_repo.update_kpss_record(rec.id, user_id, 2025, "P93", 81.0)
+    assert updated_ok is True
+    loaded3 = user_repo.get_profile(user_id)
+    rec3 = next(r for r in loaded3.kpss_records if r.id == rec.id)
+    assert rec3.kpss_score == 81.0
+
+    # Test deleting single record helper
+    deleted_ok = user_repo.delete_kpss_record(rec.id, user_id)
+    assert deleted_ok is True
+    loaded4 = user_repo.get_profile(user_id)
+    assert len(loaded4.kpss_records) == 2
+
+    # Test clearing all records
+    user_repo.clear_kpss_records(user_id)
+    loaded5 = user_repo.get_profile(user_id)
+    assert len(loaded5.kpss_records) == 0
+    assert loaded5.kpss_year is None
+    assert loaded5.kpss_score is None

@@ -75,6 +75,25 @@ def validate_kpss_year(year: int) -> bool:
     return MIN_KPSS_YEAR <= year <= get_max_kpss_year()
 
 
+import re
+
+KPSS_TYPE_REGEX = re.compile(r"^P\d+$", re.IGNORECASE)
+
+
+def validate_kpss_type(type_str: str) -> bool:
+    """Validate KPSS score type format (e.g., P3, P93, P94). List is not hardcoded."""
+    if not type_str:
+        return False
+    return bool(KPSS_TYPE_REGEX.match(type_str.strip()))
+
+
+# Matching Configuration
+# KPSS year match rule:
+# If True (default): Exact match (user must have taken the exact exam year specified in the job).
+# If False: Progressive match (user's exam year may be the specified year or later).
+KPSS_YEAR_STRICT_MATCH: bool = os.getenv("KPSS_YEAR_STRICT_MATCH", "true").lower() in ("true", "1", "yes")
+
+
 # Logging Configuration
 LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO").upper()
 

@@ -41,8 +41,8 @@ class KariyerKapisiAdapter:
     """Adapter translating raw Kariyer Kapısı JSON feeds into Job and JobPosition entities."""
 
     def __init__(self, qualification_repo: QualificationRepository | None = None) -> None:
-        self.q_repo = qualification_repo
-        self.parser = PositionTextParser(qualification_repo=qualification_repo)
+        self.q_repo = qualification_repo or QualificationRepository()
+        self.parser = PositionTextParser(qualification_repo=self.q_repo)
 
     def adapt_job(
         self,

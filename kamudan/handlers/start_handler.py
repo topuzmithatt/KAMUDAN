@@ -34,11 +34,18 @@ def format_profile_summary(profile) -> str:
     else:
         lines.append("• *Nitelik Kodları:* Tanımlı kod yok (Belirsiz eşleşir)")
 
-    kpss_year_str = str(profile.kpss_year) if profile.kpss_year else "Belirtilmedi"
-    lines.append(f"• *KPSS Yılı:* {kpss_year_str}")
-
-    kpss_score_str = f"{profile.kpss_score:.2f}" if profile.kpss_score is not None else "Belirtilmedi"
-    lines.append(f"• *KPSS Puanı:* {kpss_score_str}")
+    if profile.kpss_records:
+        kpss_items = []
+        for rec in profile.kpss_records:
+            score_str = f"{rec.kpss_score:.2f}" if rec.kpss_score is not None else "Puansız"
+            type_str = f" {rec.kpss_type}" if rec.kpss_type else " (Türü Belirtilmemiş)"
+            kpss_items.append(f"{rec.kpss_year}{type_str} - {score_str}")
+        lines.append(f"• *KPSS Kayıtları:* {', '.join(kpss_items)}")
+    elif profile.kpss_year:
+        kpss_score_str = f"{profile.kpss_score:.2f}" if profile.kpss_score is not None else "Belirtilmedi"
+        lines.append(f"• *KPSS:* {profile.kpss_year} ({kpss_score_str})")
+    else:
+        lines.append("• *KPSS Kayıtları:* Kayıt yok")
 
     gen_str = "Evet (Tüm genel ilanlar)" if profile.allow_general else "Hayır (Yalnızca alana özel)"
     lines.append(f"• *Genel İlanlara İzin:* {gen_str}")

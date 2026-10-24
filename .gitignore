@@ -45,3 +45,4 @@ data/*.sqlite3
 *.swo
 Thumbs.db
 Desktop.ini
+scratch/

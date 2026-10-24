@@ -15,7 +15,10 @@ from kamudan.handlers.durum_handler import (
     STATE_EDIT_CITIES_INPUT,
     STATE_EDIT_EDU_CONFIRM,
     STATE_EDIT_EDU_SELECT,
+    STATE_EDIT_KPSS_MENU,
     STATE_EDIT_KPSS_SCORE,
+    STATE_EDIT_KPSS_SELECT_RECORD,
+    STATE_EDIT_KPSS_TYPE,
     STATE_EDIT_KPSS_YEAR,
     STATE_EDIT_PROG_CONFIRM,
     STATE_EDIT_PROG_INPUT,
@@ -26,13 +29,16 @@ from kamudan.handlers.durum_handler import (
     edit_cities_input,
     edit_edu_confirm,
     edit_edu_selected,
+    edit_kpss_menu_action,
     edit_kpss_score_input,
+    edit_kpss_select_record,
+    edit_kpss_type_input,
     edit_kpss_year_input,
     edit_prog_confirm,
     edit_prog_input,
     handle_edit_menu_choice,
 )
-from kamudan.models import Profile, UserCity, UserProgram, UserQualificationCode
+from kamudan.models import Profile, UserCity, UserKPSS, UserProgram, UserQualificationCode
 from kamudan.repositories.qualification_repository import QualificationRepository
 from kamudan.repositories.user_repository import UserRepository
 from kamudan.services.qualification_service import QualificationService
@@ -151,29 +157,51 @@ async def test_durum_shows_summary_and_keyboard(seeded_user_profile: Profile):
 
 @pytest.mark.asyncio
 async def test_edit_single_field_kpss_year_others_remain(seeded_user_profile: Profile, test_db: Path):
-    """Editing only KPSS year must preserve all other fields completely unchanged."""
+    """Editing a KPSS record must preserve all other profile fields completely unchanged."""
     user_id = seeded_user_profile.user_id
     context = make_mock_context()
     context.user_data["current_profile"] = seeded_user_profile
 
-    # 1. Click edit KPSS year
-    up_click = make_mock_update_callback(user_id, "edit:kpss_year")
+    # 1. Click edit KPSS
+    up_click = make_mock_update_callback(user_id, "edit:kpss")
     s1 = await handle_edit_menu_choice(up_click, context)
-    assert s1 == STATE_EDIT_KPSS_YEAR
+    assert s1 == STATE_EDIT_KPSS_MENU
 
-    # 2. Enter new valid year
+    # 2. Choose edit record
+    up_edit_list = make_mock_update_callback(user_id, "kpss_action:edit_list")
+    s2 = await edit_kpss_menu_action(up_edit_list, context)
+    assert s2 == STATE_EDIT_KPSS_SELECT_RECORD
+
+    # 3. Select first record (index 0)
+    up_sel = make_mock_update_callback(user_id, "kpss_sel:0")
+    s3 = await edit_kpss_select_record(up_sel, context)
+    assert s3 == STATE_EDIT_KPSS_YEAR
+
+    # 4. Enter new valid year: 2025
     up_year = make_mock_update_message(user_id, "2025")
-    s2 = await edit_kpss_year_input(up_year, context)
-    assert s2 == STATE_DURUM_MENU
+    s4 = await edit_kpss_year_input(up_year, context)
+    assert s4 == STATE_EDIT_KPSS_TYPE
+
+    # 5. Enter type: P3
+    up_type = make_mock_update_message(user_id, "P3")
+    s5 = await edit_kpss_type_input(up_type, context)
+    assert s5 == STATE_EDIT_KPSS_SCORE
+
+    # 6. Enter score: 85.50
+    up_score = make_mock_update_message(user_id, "85.50")
+    s6 = await edit_kpss_score_input(up_score, context)
+    assert s6 == STATE_DURUM_MENU
 
     # Verify database
     user_repo = UserRepository(test_db)
     updated = user_repo.get_profile(user_id)
     assert updated is not None
     assert updated.kpss_year == 2025  # Changed!
+    assert updated.kpss_records[0].kpss_year == 2025
+    assert updated.kpss_records[0].kpss_type == "P3"
+    assert updated.kpss_records[0].kpss_score == 85.50
     # Unchanged fields
     assert updated.education_level == "lisans"
-    assert updated.kpss_score == 85.50
     assert updated.allow_general is True
     assert [p.program_name for p in updated.programs] == ["İktisat"]
     assert updated.city_names == {"ANKARA"}
@@ -181,30 +209,66 @@ async def test_edit_single_field_kpss_year_others_remain(seeded_user_profile: Pr
 
 
 @pytest.mark.asyncio
-async def test_clear_kpss_score_and_year(seeded_user_profile: Profile, test_db: Path):
-    """'Kaldır (boş bırak)' must set the respective field to None while keeping others."""
+async def test_durum_kpss_add_and_delete_record(seeded_user_profile: Profile, test_db: Path):
+    """Adding and deleting individual KPSS records in /durum."""
     user_id = seeded_user_profile.user_id
     context = make_mock_context()
     context.user_data["current_profile"] = seeded_user_profile
 
-    # Clear score
-    up_score_clear = make_mock_update_callback(user_id, "clear:kpss_score")
-    await edit_kpss_score_input(up_score_clear, context)
+    # 1. Add new record
+    up_click = make_mock_update_callback(user_id, "edit:kpss")
+    await handle_edit_menu_choice(up_click, context)
+
+    up_add = make_mock_update_callback(user_id, "kpss_action:add")
+    s_add = await edit_kpss_menu_action(up_add, context)
+    assert s_add == STATE_EDIT_KPSS_YEAR
+
+    await edit_kpss_year_input(make_mock_update_message(user_id, "2026"), context)
+    await edit_kpss_type_input(make_mock_update_message(user_id, "P1"), context)
+    s_fin = await edit_kpss_score_input(make_mock_update_callback(user_id, "skip:score"), context)
+    assert s_fin == STATE_DURUM_MENU
 
     user_repo = UserRepository(test_db)
-    prof1 = user_repo.get_profile(user_id)
-    assert prof1.kpss_score is None
-    assert prof1.kpss_year == 2024  # Still preserved
+    prof = user_repo.get_profile(user_id)
+    assert len(prof.kpss_records) == 2
+    assert prof.kpss_records[1].kpss_year == 2026
+    assert prof.kpss_records[1].kpss_type == "P1"
+    assert prof.kpss_records[1].kpss_score is None
 
-    # Clear year
-    context.user_data["current_profile"] = prof1
-    up_year_clear = make_mock_update_callback(user_id, "clear:kpss_year")
-    await edit_kpss_year_input(up_year_clear, context)
+    # 2. Delete the newly added record (index 1)
+    context.user_data["current_profile"] = prof
+    await handle_edit_menu_choice(make_mock_update_callback(user_id, "edit:kpss"), context)
+    s_del_menu = await edit_kpss_menu_action(make_mock_update_callback(user_id, "kpss_action:delete_list"), context)
+    assert s_del_menu == STATE_EDIT_KPSS_SELECT_RECORD
 
-    prof2 = user_repo.get_profile(user_id)
-    assert prof2.kpss_year is None
-    assert prof2.kpss_score is None
-    assert [p.program_name for p in prof2.programs] == ["İktisat"]
+    s_del_fin = await edit_kpss_select_record(make_mock_update_callback(user_id, "kpss_sel:1"), context)
+    assert s_del_fin == STATE_DURUM_MENU
+
+    prof_after_del = user_repo.get_profile(user_id)
+    assert len(prof_after_del.kpss_records) == 1
+    assert prof_after_del.kpss_records[0].kpss_year == 2024
+
+
+@pytest.mark.asyncio
+async def test_clear_all_kpss_records(seeded_user_profile: Profile, test_db: Path):
+    """'Tüm KPSS Kayıtlarını Kaldır' must clear all records while preserving other fields."""
+    user_id = seeded_user_profile.user_id
+    context = make_mock_context()
+    context.user_data["current_profile"] = seeded_user_profile
+
+    # Click edit KPSS -> Clear All
+    await handle_edit_menu_choice(make_mock_update_callback(user_id, "edit:kpss"), context)
+    s_clr = await edit_kpss_menu_action(make_mock_update_callback(user_id, "kpss_action:clear_all"), context)
+    assert s_clr == STATE_DURUM_MENU
+
+    user_repo = UserRepository(test_db)
+    prof = user_repo.get_profile(user_id)
+    assert len(prof.kpss_records) == 0
+    assert prof.kpss_year is None
+    assert prof.kpss_score is None
+    assert [p.program_name for p in prof.programs] == ["İktisat"]
+    assert prof.city_names == {"ANKARA"}
+
 
 
 @pytest.mark.asyncio

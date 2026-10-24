@@ -19,6 +19,7 @@ from kamudan.config import (
     EDUCATION_LEVELS,
     MIN_KPSS_YEAR,
     get_max_kpss_year,
+    validate_kpss_type,
     validate_kpss_year,
 )
 from kamudan.handlers.help_handler import cancel_command
@@ -28,13 +29,16 @@ from kamudan.keyboards.profile_keyboards import (
     get_clear_or_cancel_keyboard,
     get_confirm_keyboard,
     get_durum_keyboard,
+    get_durum_kpss_menu_keyboard,
     get_education_level_keyboard,
     get_high_school_type_keyboard,
     get_selection_keyboard,
+    get_skip_keyboard,
 )
 from kamudan.models import (
     Profile,
     UserCity,
+    UserKPSS,
     UserProgram,
     UserQualificationCode,
 )
@@ -57,12 +61,15 @@ logger = logging.getLogger(__name__)
     STATE_EDIT_PROG_SELECT_CODE,
     STATE_EDIT_PROG_SUGGESTION,
     STATE_EDIT_GRADUATE_INPUT,
+    STATE_EDIT_KPSS_MENU,
     STATE_EDIT_KPSS_YEAR,
+    STATE_EDIT_KPSS_TYPE,
     STATE_EDIT_KPSS_SCORE,
+    STATE_EDIT_KPSS_SELECT_RECORD,
     STATE_EDIT_ALLOW_GEN,
     STATE_EDIT_CITIES_INPUT,
     STATE_EDIT_CITIES_CONFIRM,
-) = range(16)
+) = range(19)
 
 
 async def durum_entry(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -172,30 +179,8 @@ async def handle_edit_menu_choice(update: Update, context: ContextTypes.DEFAULT_
             )
             return STATE_EDIT_GRADUATE_INPUT
 
-    elif data == "edit:kpss_year":
-        curr_year = get_max_kpss_year()
-        curr_val = str(profile.kpss_year) if profile.kpss_year else "Belirtilmedi"
-        await query.edit_message_text(
-            f"📅 *KPSS Yılını Değiştir*\n\n"
-            f"• Mevcut Değer: *{curr_val}*\n\n"
-            f"Lütfen yeni 4 haneli KPSS yılınızı yazın ({MIN_KPSS_YEAR} - {curr_year}) "
-            "veya yılı tamamen kaldırmak için aşağıdaki düğmeyi kullanın:",
-            reply_markup=get_clear_or_cancel_keyboard(clear_data="clear:kpss_year"),
-            parse_mode="Markdown",
-        )
-        return STATE_EDIT_KPSS_YEAR
-
-    elif data == "edit:kpss_score":
-        curr_val = f"{profile.kpss_score:.2f}" if profile.kpss_score is not None else "Belirtilmedi"
-        await query.edit_message_text(
-            f"📊 *KPSS Puanını Değiştir*\n\n"
-            f"• Mevcut Değer: *{curr_val}*\n\n"
-            "Lütfen yeni KPSS puanınızı yazın (Örn: *82.5*) "
-            "veya puanı tamamen kaldırmak için aşağıdaki düğmeyi kullanın:",
-            reply_markup=get_clear_or_cancel_keyboard(clear_data="clear:kpss_score"),
-            parse_mode="Markdown",
-        )
-        return STATE_EDIT_KPSS_SCORE
+    elif data in ("edit:kpss", "edit:kpss_year", "edit:kpss_score"):
+        return await show_kpss_menu(query, profile)
 
     elif data == "edit:allow_gen":
         curr_val = "Evet" if profile.allow_general else "Hayır"
@@ -652,20 +637,132 @@ async def edit_graduate_input(update: Update, context: ContextTypes.DEFAULT_TYPE
     return await finalize_edit(update, context, f"Programınız '{term}' olarak kaydedildi.")
 
 
-# ---------------- KPSS Year Edit Handlers ----------------
+# ---------------- Multi-Record KPSS Management Handlers ----------------
+
+async def show_kpss_menu(query_or_msg, profile: Profile) -> int:
+    """Display current KPSS records with options to add, edit, delete, or clear all."""
+    lines = ["📅 *KPSS Sınav Kayıtları Yönetimi*\n"]
+    if profile.kpss_records:
+        lines.append("Mevcut Kayıtlarınız:")
+        for idx, rec in enumerate(profile.kpss_records, 1):
+            score_str = f"{rec.kpss_score:.2f}" if rec.kpss_score is not None else "Puansız"
+            type_str = f" {rec.kpss_type}" if rec.kpss_type else " (Türü Belirtilmemiş)"
+            lines.append(f"{idx}. *{rec.kpss_year}{type_str}* — Puan: {score_str}")
+    else:
+        lines.append("Kayıtlı KPSS sınav bilginiz bulunmamaktadır.")
+    lines.append("\nYapmak istediğiniz işlemi seçin:")
+    msg = "\n".join(lines)
+    keyboard = get_durum_kpss_menu_keyboard(has_records=bool(profile.kpss_records))
+    if hasattr(query_or_msg, "edit_message_text"):
+        await query_or_msg.edit_message_text(msg, reply_markup=keyboard, parse_mode="Markdown")
+    else:
+        await query_or_msg.reply_text(msg, reply_markup=keyboard, parse_mode="Markdown")
+    return STATE_EDIT_KPSS_MENU
+
+
+async def edit_kpss_menu_action(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle choice inside the KPSS management menu."""
+    query = update.callback_query
+    await query.answer()
+    data = query.data or ""
+    profile: Profile = context.user_data.get("current_profile")
+    draft = context.user_data.setdefault("edit_draft", {})
+
+    if data == "kpss_action:add":
+        draft["kpss_op"] = "add"
+        curr_year = get_max_kpss_year()
+        await query.edit_message_text(
+            f"📅 *Yeni KPSS Sınav Yılı Ekle*\n\n"
+            f"Lütfen 4 haneli sınav yılınızı yazın ({MIN_KPSS_YEAR} - {curr_year}):",
+            reply_markup=get_cancel_keyboard(),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_KPSS_YEAR
+
+    elif data == "kpss_action:edit_list":
+        draft["kpss_op"] = "edit"
+        options = []
+        for idx, rec in enumerate(profile.kpss_records):
+            score_str = f"{rec.kpss_score:.2f}" if rec.kpss_score is not None else "Puansız"
+            type_str = f" {rec.kpss_type}" if rec.kpss_type else ""
+            options.append((f"{rec.kpss_year}{type_str} ({score_str})", f"kpss_sel:{idx}"))
+        await query.edit_message_text(
+            "✏️ *Düzenlemek İstediğiniz KPSS Kaydını Seçin:*",
+            reply_markup=get_selection_keyboard(options, extra_buttons=[("❌ Vazgeç", "cancel:edit")]),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_KPSS_SELECT_RECORD
+
+    elif data == "kpss_action:delete_list":
+        draft["kpss_op"] = "delete"
+        options = []
+        for idx, rec in enumerate(profile.kpss_records):
+            score_str = f"{rec.kpss_score:.2f}" if rec.kpss_score is not None else "Puansız"
+            type_str = f" {rec.kpss_type}" if rec.kpss_type else ""
+            options.append((f"🗑️ {rec.kpss_year}{type_str} ({score_str})", f"kpss_sel:{idx}"))
+        await query.edit_message_text(
+            "🗑️ *Silmek İstediğiniz KPSS Kaydını Seçin:*",
+            reply_markup=get_selection_keyboard(options, extra_buttons=[("❌ Vazgeç", "cancel:edit")]),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_KPSS_SELECT_RECORD
+
+    elif data == "kpss_action:clear_all":
+        profile.kpss_records = []
+        profile.kpss_year = None
+        profile.kpss_score = None
+        UserRepository().clear_kpss_records(profile.user_id)
+        return await finalize_edit(update, context, "Tüm KPSS sınav kayıtlarınız kaldırıldı.")
+
+    return await cancel_edit(update, context)
+
+
+async def edit_kpss_select_record(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle selection of a specific KPSS record to edit or delete."""
+    query = update.callback_query
+    await query.answer()
+    data = query.data or ""
+
+    if data == "cancel:edit":
+        return await cancel_edit(update, context)
+
+    profile: Profile = context.user_data.get("current_profile")
+    draft = context.user_data.setdefault("edit_draft", {})
+    idx = int(data.replace("kpss_sel:", ""))
+
+    if draft.get("kpss_op") == "delete":
+        if idx < len(profile.kpss_records):
+            removed = profile.kpss_records.pop(idx)
+            UserRepository().save_profile(profile)
+            return await finalize_edit(
+                update, context, f"KPSS kaydı ({removed.kpss_year} {removed.kpss_type or ''}) başarıyla silindi."
+            )
+        return await cancel_edit(update, context)
+    else:  # edit
+        draft["editing_kpss_idx"] = idx
+        curr_year = get_max_kpss_year()
+        curr_rec = profile.kpss_records[idx]
+        await query.edit_message_text(
+            f"📅 *KPSS Sınav Yılı Güncelleme*\n\n"
+            f"Mevcut Yıl: *{curr_rec.kpss_year}*\n"
+            f"Lütfen yeni 4 haneli sınav yılını yazın ({MIN_KPSS_YEAR} - {curr_year}):",
+            reply_markup=get_cancel_keyboard(),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_KPSS_YEAR
+
 
 async def edit_kpss_year_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Handle KPSS year modification or clearing."""
-    profile: Profile = context.user_data.get("current_profile")
-
+    """Handle KPSS exam year text input in edit mode."""
     if update.callback_query:
         query = update.callback_query
         await query.answer()
         data = query.data or ""
-        if data == "clear:kpss_year":
-            profile.kpss_year = None
-            UserRepository().save_profile(profile)
-            return await finalize_edit(update, context, "KPSS yılı kaldırıldı (boş bırakıldı).")
+        if data in ("clear:kpss_year", "clear:kpss"):
+            profile: Profile = context.user_data.get("current_profile")
+            profile.kpss_records = []
+            UserRepository().clear_kpss_records(profile.user_id)
+            return await finalize_edit(update, context, "KPSS kayıtları kaldırıldı.")
         return await cancel_edit(update, context)
 
     raw = (update.message.text or "").strip()
@@ -675,58 +772,111 @@ async def edit_kpss_year_input(update: Update, context: ContextTypes.DEFAULT_TYP
     except ValueError:
         await update.message.reply_text(
             f"⚠️ Lütfen 4 haneli tam sayı bir yıl girin ({MIN_KPSS_YEAR} - {curr_year}):",
-            reply_markup=get_clear_or_cancel_keyboard(clear_data="clear:kpss_year"),
+            reply_markup=get_cancel_keyboard(),
         )
         return STATE_EDIT_KPSS_YEAR
 
     if not validate_kpss_year(year):
         await update.message.reply_text(
             f"⚠️ Geçersiz KPSS yılı! {MIN_KPSS_YEAR} ile {curr_year} arasında olmalıdır. Tekrar deneyin:",
-            reply_markup=get_clear_or_cancel_keyboard(clear_data="clear:kpss_year"),
+            reply_markup=get_cancel_keyboard(),
         )
         return STATE_EDIT_KPSS_YEAR
 
-    profile.kpss_year = year
-    UserRepository().save_profile(profile)
-    return await finalize_edit(update, context, f"KPSS yılı '{year}' olarak güncellendi.")
+    draft = context.user_data.setdefault("edit_draft", {})
+    draft["kpss_input_year"] = year
+
+    await update.message.reply_text(
+        f"✅ Sınav Yılı: *{year}*\n\n"
+        "🏷️ *KPSS Puan Türü*\n"
+        "Lütfen puan türünüzü girin (Örn: *P3, P93, P94, P1, P10*):",
+        reply_markup=get_cancel_keyboard(),
+        parse_mode="Markdown",
+    )
+    return STATE_EDIT_KPSS_TYPE
 
 
-# ---------------- KPSS Score Edit Handlers ----------------
+async def edit_kpss_type_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle KPSS score type text input in edit mode."""
+    if update.callback_query:
+        return await cancel_edit(update, context)
+
+    raw = (update.message.text or "").strip().upper()
+    if not validate_kpss_type(raw):
+        await update.message.reply_text(
+            "⚠️ Geçersiz KPSS puan türü! Lütfen 'P' ve ardından rakam şeklinde girin (Örn: *P3, P93, P94*):",
+            reply_markup=get_cancel_keyboard(),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_KPSS_TYPE
+
+    draft = context.user_data.setdefault("edit_draft", {})
+    draft["kpss_input_type"] = raw
+    year = draft.get("kpss_input_year")
+
+    await update.message.reply_text(
+        f"✅ Puan Türü: *{raw}*\n\n"
+        f"📊 *KPSS Puanı*\n"
+        f"Lütfen *{year} {raw}* puanınızı yazın (Örn: *82.5* veya düğmeye tıklayarak atlayın):",
+        reply_markup=get_skip_keyboard(skip_data="skip:score", text="⏭️ Puansız Kaydet / Atla"),
+        parse_mode="Markdown",
+    )
+    return STATE_EDIT_KPSS_SCORE
+
 
 async def edit_kpss_score_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Handle KPSS score modification or clearing."""
+    """Handle KPSS score input in edit mode."""
     profile: Profile = context.user_data.get("current_profile")
+    draft = context.user_data.setdefault("edit_draft", {})
+    score: float | None = None
 
     if update.callback_query:
         query = update.callback_query
         await query.answer()
         data = query.data or ""
-        if data == "clear:kpss_score":
-            profile.kpss_score = None
-            UserRepository().save_profile(profile)
-            return await finalize_edit(update, context, "KPSS puanı kaldırıldı (boş bırakıldı).")
-        return await cancel_edit(update, context)
-
-    raw = (update.message.text or "").strip().replace(",", ".")
-    try:
-        score = float(raw)
-        if not (0.0 <= score <= 100.0):
+        if data == "cancel:edit":
+            return await cancel_edit(update, context)
+        elif data in ("clear:kpss_score", "skip:score"):
+            score = None
+    else:
+        raw = (update.message.text or "").strip().replace(",", ".")
+        try:
+            val = float(raw)
+            if not (0.0 <= val <= 100.0):
+                await update.message.reply_text(
+                    "⚠️ KPSS puanı 0 ile 100 arasında olmalıdır:",
+                    reply_markup=get_skip_keyboard(skip_data="skip:score", text="⏭️ Puansız Kaydet / Atla"),
+                )
+                return STATE_EDIT_KPSS_SCORE
+            score = round(val, 2)
+        except ValueError:
             await update.message.reply_text(
-                "⚠️ KPSS puanı 0 ile 100 arasında olmalıdır:",
-                reply_markup=get_clear_or_cancel_keyboard(clear_data="clear:kpss_score"),
+                "⚠️ Geçersiz puan formatı! Örnek: *85.5* veya düğmeye tıklayarak atlayabilirsiniz:",
+                reply_markup=get_skip_keyboard(skip_data="skip:score", text="⏭️ Puansız Kaydet / Atla"),
+                parse_mode="Markdown",
             )
             return STATE_EDIT_KPSS_SCORE
-    except ValueError:
-        await update.message.reply_text(
-            "⚠️ Geçersiz puan formatı! Örnek: *85.5*:",
-            reply_markup=get_clear_or_cancel_keyboard(clear_data="clear:kpss_score"),
-            parse_mode="Markdown",
-        )
-        return STATE_EDIT_KPSS_SCORE
 
-    profile.kpss_score = round(score, 2)
-    UserRepository().save_profile(profile)
-    return await finalize_edit(update, context, f"KPSS puanı '{profile.kpss_score:.2f}' olarak güncellendi.")
+    if draft.get("kpss_op") == "edit":
+        idx = draft.get("editing_kpss_idx", 0)
+        if idx < len(profile.kpss_records):
+            profile.kpss_records[idx].kpss_year = draft["kpss_input_year"]
+            profile.kpss_records[idx].kpss_type = draft["kpss_input_type"]
+            profile.kpss_records[idx].kpss_score = score
+            UserRepository().save_profile(profile)
+            return await finalize_edit(update, context, "KPSS sınav kaydınız başarıyla güncellendi.")
+    else:
+        new_rec = UserKPSS(
+            user_id=profile.user_id,
+            kpss_year=draft["kpss_input_year"],
+            kpss_type=draft["kpss_input_type"],
+            kpss_score=score,
+        )
+        profile.kpss_records.append(new_rec)
+        UserRepository().save_profile(profile)
+        return await finalize_edit(update, context, "Yeni KPSS sınav kaydınız başarıyla eklendi.")
+
+    return await cancel_edit(update, context)
 
 
 # ---------------- Allow General Edit Handlers ----------------
@@ -932,12 +1082,22 @@ def get_durum_conversation_handler() -> ConversationHandler:
                 MessageHandler(filters.TEXT & ~filters.COMMAND, edit_graduate_input),
                 CallbackQueryHandler(cancel_edit, pattern=r"^cancel:edit$"),
             ],
+            STATE_EDIT_KPSS_MENU: [
+                CallbackQueryHandler(edit_kpss_menu_action, pattern=r"^(kpss_action:|cancel:edit)"),
+            ],
+            STATE_EDIT_KPSS_SELECT_RECORD: [
+                CallbackQueryHandler(edit_kpss_select_record, pattern=r"^(kpss_sel:|cancel:edit)"),
+            ],
             STATE_EDIT_KPSS_YEAR: [
-                CallbackQueryHandler(edit_kpss_year_input, pattern=r"^(clear:kpss_year|cancel:edit)$"),
+                CallbackQueryHandler(edit_kpss_year_input, pattern=r"^(clear:kpss_year|clear:kpss|cancel:edit)$"),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, edit_kpss_year_input),
             ],
+            STATE_EDIT_KPSS_TYPE: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, edit_kpss_type_input),
+                CallbackQueryHandler(cancel_edit, pattern=r"^cancel:edit$"),
+            ],
             STATE_EDIT_KPSS_SCORE: [
-                CallbackQueryHandler(edit_kpss_score_input, pattern=r"^(clear:kpss_score|cancel:edit)$"),
+                CallbackQueryHandler(edit_kpss_score_input, pattern=r"^(clear:kpss_score|skip:score|cancel:edit)$"),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, edit_kpss_score_input),
             ],
             STATE_EDIT_ALLOW_GEN: [
