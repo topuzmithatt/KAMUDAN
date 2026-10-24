@@ -18,6 +18,11 @@ from kamudan.config import KAMUDAN_DB, TELEGRAM_BOT_TOKEN
 from kamudan.database import init_db
 from kamudan.handlers.durum_handler import get_durum_conversation_handler
 from kamudan.handlers.help_handler import cancel_command, help_command
+from kamudan.handlers.ilanlar_handler import (
+    ilanlar_callback_handler,
+    ilanlar_command,
+    start_profil_callback_handler,
+)
 from kamudan.handlers.profile_handler import get_profile_conversation_handler
 from kamudan.handlers.start_handler import start_command
 from kamudan.logging_config import setup_logging
@@ -52,6 +57,10 @@ def build_application(token: str | None = None) -> Application:
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(get_profile_conversation_handler())
     app.add_handler(get_durum_conversation_handler())
+    app.add_handler(CommandHandler("ilanlar", ilanlar_command))
+    app.add_handler(CallbackQueryHandler(ilanlar_command, pattern=r"^menu:jobs$"))
+    app.add_handler(CallbackQueryHandler(ilanlar_callback_handler, pattern=r"^ilan_"))
+    app.add_handler(CallbackQueryHandler(start_profil_callback_handler, pattern=r"^start_profil$"))
     app.add_handler(CommandHandler("yardim", help_command))
     app.add_handler(CallbackQueryHandler(help_command, pattern=r"^menu:help$"))
     app.add_handler(CommandHandler("iptal", cancel_command))

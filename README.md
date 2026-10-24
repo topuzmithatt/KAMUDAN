@@ -43,3 +43,27 @@ KAMUDAN, Türkiye'deki kamu personeli alım ilanlarını (Kariyer Kapısı vb.) 
 # Tüm testleri çalıştırın
 pytest -v
 ```
+
+---
+
+## 🚀 Demo ve Fixture İçe Aktarma (CLI)
+
+Geliştirme ve deneme amaçlı gerçek ya da sentetik ilan fixture dosyalarını içe aktarmak için `import-fixture` komutu kullanılır:
+
+```bash
+# 1. Kuru Çalıştırma (Dry-run - Varsayılan, DB'ye yazmaz):
+python -m kamudan.cli import-fixture tests/fixtures/ornek_ilan_pozisyonlari.json --db data/demo.sqlite3
+
+# 2. Gerçek Yazma (--write bayrağı ile):
+python -m kamudan.cli import-fixture tests/fixtures/ornek_ilan_pozisyonlari.json --db data/demo.sqlite3 --write
+```
+
+### 🛡️ Güvenlik ve Üretim DB Koruması
+- **Üretim Koruması:** `import-fixture` komutu, üretim veritabanı olan `data/kamudan.sqlite3` dosyasına yazmayı **KESİNLİKLE REDDEDER**. Yalnızca farklı bir dosya yolu (örn. `data/demo.sqlite3`) belirtildiğinde yazma işlemine izin verir.
+- **Eksik Alanlar:** Üst düzey kurum, son başvuru tarihi ve kaynak linki bulunmayan ham fixture'larda bu alanlar otomatik olarak `belirtilmemiş` olarak işaretlenir.
+- **Demo Veritabanıyla Botu Çalıştırma:**
+  ```powershell
+  $env:KAMUDAN_DB = "data/demo.sqlite3"
+  python -m kamudan.bot
+  ```
+

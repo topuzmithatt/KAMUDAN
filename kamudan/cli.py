@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 import sys
 from typing import Sequence
 
@@ -179,6 +180,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     show_fixture_parser.add_argument("file", help="İlan fixture JSON dosya yolu")
 
+    # import-fixture command (Demo CLI)
+    import_fixture_parser = subparsers.add_parser(
+        "import-fixture",
+        help="Demo veya test için ilan fixture dosyasını ayrıştırıp belirtilen DB'ye kaydeder",
+    )
+    import_fixture_parser.add_argument("file", help="İçe aktarılacak JSON fixture dosyası")
+    import_fixture_parser.add_argument("--db", required=True, help="Hedef SQLite veritabanı yolu (üretim DB kabul edilmez)")
+    import_fixture_parser.add_argument("--write", action="store_true", default=False, help="Veritabanına gerçekten yazar (varsayılan: dry-run)")
+
     args = parser.parse_args(argv)
 
     if args.command == "status" or not args.command:
@@ -202,7 +212,72 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif args.command == "show-fixture":
         run_show_fixture(args.file)
         return 0
+    elif args.command == "import-fixture":
+        return run_import_fixture(args.file, args.db, write=args.write)
 
+    return 0
+
+
+def run_import_fixture(file_path: str, db_path: str, write: bool = False) -> int:
+    """Import fixture JSON into a designated demo database, strictly refusing production DB writes."""
+    target_path = Path(db_path).resolve()
+    default_prod = Path(KAMUDAN_DB).resolve()
+    static_prod = Path("data/kamudan.sqlite3").resolve()
+
+    if target_path in (default_prod, static_prod):
+        print(
+            "HATA: Üretim veritabanına (data/kamudan.sqlite3) doğrudan demo fixture yazılamaz!\n"
+            "Lütfen yalnızca farklı bir veritabanı dosyası belirtin (örn: --db data/demo.sqlite3).",
+            file=sys.stderr,
+        )
+        return 1
+
+    file_p = Path(file_path)
+    if not file_p.exists():
+        print(f"HATA: Fixture dosyası bulunamadı: {file_path}", file=sys.stderr)
+        return 1
+
+    import json
+    from kamudan.scrapers.kariyer_kapisi_adapter import KariyerKapisiAdapter
+
+    with open(file_p, "r", encoding="utf-8") as f:
+        raw_data = json.load(f)
+
+    if write:
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        init_db(str(target_path))
+        q_repo = QualificationRepository(str(target_path))
+        if q_repo.count() == 0:
+            print("Demo veritabanı için nitelik kodları aktarılıyor...")
+            from kamudan.services.qualification_service import QualificationService
+            service = QualificationService(repo=q_repo)
+            service.import_all()
+    else:
+        q_repo = QualificationRepository()
+
+    adapter = KariyerKapisiAdapter(qualification_repo=q_repo)
+    job, adapted_positions = adapter.adapt_job(
+        raw_data,
+        fallback_job_id=f"FIXTURE-{file_p.stem.upper()}",
+        fallback_title="Kamu Personeli Alımı",
+        fallback_institution="belirtilmemiş",
+    )
+
+    if not write:
+        print(f"\n[DRY-RUN] Fixture okundu: {len(adapted_positions)} pozisyon ayrıştırıldı.")
+        print(f"  - Kurum:       {job.institution}")
+        print(f"  - Son Başvuru: {job.application_end or 'belirtilmemiş'}")
+        print(f"  - Link:        {job.link or 'belirtilmemiş'}")
+        print(f"  - Hedef DB:    {db_path}")
+        print("  NOT: --write parametresi verilmediği için veritabanına yazılmadı.")
+        return 0
+
+    j_repo = JobRepository(str(target_path))
+    saved_job, was_updated = j_repo.upsert_job(job, adapted_positions)
+    print(f"\n[BAŞARILI] {len(adapted_positions)} pozisyon '{db_path}' veritabanına kaydedildi.")
+    print(f"  - İlan ID:      {saved_job.source_job_id} (DB ID: {saved_job.id})")
+    print(f"  - Kurum:        {saved_job.institution}")
+    print(f"  - Son Başvuru:  {saved_job.application_end or 'belirtilmemiş'}")
     return 0
 
 

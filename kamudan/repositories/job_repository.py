@@ -349,6 +349,25 @@ class JobRepository:
             raw_evidences = json.loads(p_row["source_evidences"] or "[]")
             evidences = [SourceEvidence.from_dict(e) for e in raw_evidences]
 
+            fs = json.loads(p_row["field_statuses"] or "{}")
+            gc_raw = p_row["general_conditions"]
+            prohibit_higher = False
+            kpss_req = True
+            uncontrolled = []
+            if gc_raw:
+                try:
+                    gc_dict = json.loads(gc_raw)
+                    if isinstance(gc_dict, dict):
+                        prohibit_higher = bool(gc_dict.get("no_higher_education", False))
+                        if "kpss_required" in gc_dict:
+                            kpss_req = bool(gc_dict["kpss_required"])
+                        if "uncontrolled_conditions" in gc_dict:
+                            uncontrolled = gc_dict["uncontrolled_conditions"]
+                except Exception:
+                    pass
+
+            is_unresolved = (fs.get("education_code") == FieldStatus.IN_SOURCE_UNPARSED.value)
+
             pos = JobPosition(
                 id=p_id,
                 job_id=job_id,
@@ -364,9 +383,13 @@ class JobRepository:
                 quota=p_row["quota"],
                 city=p_row["city"],
                 general_conditions=p_row["general_conditions"],
-                field_statuses=json.loads(p_row["field_statuses"] or "{}"),
+                field_statuses=fs,
                 source_evidences=evidences,
                 qualification_codes=codes,
+                prohibit_higher_education=prohibit_higher,
+                is_education_unresolved=is_unresolved,
+                kpss_required=kpss_req,
+                uncontrolled_conditions=uncontrolled,
             )
             positions.append(pos)
 
