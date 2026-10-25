@@ -15,19 +15,83 @@ from kamudan.repositories.qualification_repository import QualificationRepositor
 
 
 def show_db_status(db_path: str | None = None) -> None:
-    """Display read-only summary of the current database state."""
-    init_db(db_path)
-    q_repo = QualificationRepository(db_path)
-    j_repo = JobRepository(db_path)
+    """Display strictly read-only summary of the current database state."""
+    target_path = Path(db_path).resolve() if db_path else Path(KAMUDAN_DB).resolve()
 
     print("=== KAMUDAN DB Durumu ===")
-    print(f"Veritabanı Yolu: {db_path or KAMUDAN_DB}")
-    print(f"Toplam Nitelik Kodu: {q_repo.count()}")
-    print(f"  - Ortaöğretim: {q_repo.count('ortaogretim')}")
-    print(f"  - Ön lisans:   {q_repo.count('onlisans')}")
-    print(f"  - Lisans:      {q_repo.count('lisans')}")
-    print(f"Toplam Aktif İlan: {j_repo.count_jobs(active_only=True)}")
-    print(f"Toplam Kayıtlı İlan: {j_repo.count_jobs(active_only=False)}")
+    print(f"Veritabanı Yolu: {target_path}")
+
+    if not target_path.exists():
+        print("Durum: Veritabanı dosyası henüz oluşturulmamış.")
+        print("Şema Sürümü: -")
+        print("Toplam Nitelik Kodu: 0")
+        print("  - Ortaöğretim: 0")
+        print("  - Ön lisans:   0")
+        print("  - Lisans:      0")
+        print("Toplam Kayıtlı İlan: 0 (Aktif: 0)")
+        print("Toplam Pozisyon: 0")
+        return
+
+    import sqlite3
+    try:
+        conn = sqlite3.connect(f"file:{target_path.as_posix()}?mode=ro", uri=True)
+    except Exception:
+        conn = sqlite3.connect(str(target_path))
+
+    try:
+        cur = conn.cursor()
+
+        # Check schema version
+        cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations'")
+        if cur.fetchone():
+            cur.execute("SELECT MAX(version) FROM schema_migrations")
+            ver_row = cur.fetchone()
+            schema_ver = f"v{ver_row[0]}" if ver_row and ver_row[0] is not None else "Tanımsız"
+        else:
+            schema_ver = "Tablo yok (başlatılmamış)"
+        print(f"Şema Sürümü: {schema_ver}")
+
+        # Check qualifications
+        cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='qualifications'")
+        if cur.fetchone():
+            cur.execute("SELECT COUNT(*) FROM qualifications")
+            total_qual = cur.fetchone()[0]
+            cur.execute("SELECT level, COUNT(*) FROM qualifications GROUP BY level")
+            level_counts = dict(cur.fetchall())
+            print(f"Toplam Nitelik Kodu: {total_qual}")
+            print(f"  - Ortaöğretim: {level_counts.get('ortaogretim', 0)}")
+            print(f"  - Ön lisans:   {level_counts.get('onlisans', 0)}")
+            print(f"  - Lisans:      {level_counts.get('lisans', 0)}")
+        else:
+            print("Toplam Nitelik Kodu: 0 (tablo yok)")
+            print("  - Ortaöğretim: 0")
+            print("  - Ön lisans:   0")
+            print("  - Lisans:      0")
+
+        # Check jobs
+        cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='jobs'")
+        if cur.fetchone():
+            cur.execute("SELECT COUNT(*) FROM jobs")
+            total_jobs = cur.fetchone()[0]
+            cur.execute(
+                "SELECT COUNT(*) FROM jobs WHERE is_quarantined = 0 AND (application_end IS NULL OR application_end >= datetime('now'))"
+            )
+            active_jobs = cur.fetchone()[0]
+            print(f"Toplam Kayıtlı İlan: {total_jobs} (Aktif: {active_jobs})")
+        else:
+            print("Toplam Kayıtlı İlan: 0 (Aktif: 0)")
+
+        # Check job positions
+        cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='job_positions'")
+        if cur.fetchone():
+            cur.execute("SELECT COUNT(*) FROM job_positions")
+            total_positions = cur.fetchone()[0]
+            print(f"Toplam Pozisyon: {total_positions}")
+        else:
+            print("Toplam Pozisyon: 0 (tablo yok)")
+
+    finally:
+        conn.close()
 
 
 def run_show_fixture(file_path: str, db_path: str | None = None) -> None:
@@ -164,7 +228,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     subparsers = parser.add_subparsers(dest="command", help="Komutlar")
 
     # status command (read-only by default)
-    subparsers.add_parser("status", help="Veritabanı durumunu ve sayaçları gösterir (Salt okunur)")
+    status_parser = subparsers.add_parser("status", help="Veritabanı durumunu ve sayaçları gösterir (Salt okunur)")
+    status_parser.add_argument("--db", default=None, help="İncelenecek SQLite veritabanı yolu (varsayılan: KAMUDAN_DB)")
 
     # import-qualifications command (explicit write)
     subparsers.add_parser("import-qualifications", help="Nitelik kodları CSV dosyalarını içe aktarır")
@@ -192,7 +257,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "status" or not args.command:
-        show_db_status()
+        show_db_status(getattr(args, "db", None))
         return 0
     elif args.command == "import-qualifications":
         init_db(args.db if hasattr(args, "db") else None)
@@ -221,12 +286,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 def run_import_fixture(file_path: str, db_path: str, write: bool = False) -> int:
     """Import fixture JSON into a designated demo database, strictly refusing production DB writes."""
     target_path = Path(db_path).resolve()
-    default_prod = Path(KAMUDAN_DB).resolve()
-    static_prod = Path("data/kamudan.sqlite3").resolve()
+    configured_prod = Path(KAMUDAN_DB).resolve()
 
-    if target_path in (default_prod, static_prod):
+    if target_path == configured_prod:
         print(
-            "HATA: Üretim veritabanına (data/kamudan.sqlite3) doğrudan demo fixture yazılamaz!\n"
+            f"HATA: Belirtilen hedef veritabanı yolu ({target_path}), sistemde ayarlı KAMUDAN_DB ({configured_prod}) ile aynıdır!\n"
+            "Üretim veritabanı koruması devrede: Ayarlı üretim veritabanına doğrudan demo fixture yazılamaz.\n"
             "Lütfen yalnızca farklı bir veritabanı dosyası belirtin (örn: --db data/demo.sqlite3).",
             file=sys.stderr,
         )

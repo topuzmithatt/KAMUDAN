@@ -324,6 +324,14 @@ class JobRepository:
                 cursor.execute("SELECT COUNT(*) FROM jobs")
             return cursor.fetchone()[0]
 
+    def count_positions(self) -> int:
+        """Count total job positions in database."""
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) FROM job_positions")
+            return cursor.fetchone()[0]
+
+
     def _fetch_job_with_positions(self, cursor: sqlite3.Cursor, job_row: sqlite3.Row) -> Job:
         job_id = job_row["id"]
         cursor.execute(

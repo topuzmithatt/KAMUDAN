@@ -125,7 +125,7 @@ def _format_unverified_conflicted_fields(res: MatchResult) -> str:
 
 
 def _format_uncontrolled_conditions(pos: JobPosition) -> str:
-    """Format summary of unverified conditions (gender, health, certificates, etc.)."""
+    """Format summary of unverified conditions (gender, health, certificates, etc.) with bullet points."""
     raw_list = pos.uncontrolled_conditions
     if not raw_list and pos.general_conditions:
         try:
@@ -141,13 +141,13 @@ def _format_uncontrolled_conditions(pos: JobPosition) -> str:
     items: list[str] = []
     for cond in raw_list:
         if isinstance(cond, str):
-            items.append(cond)
+            items.append(f"• {cond}")
         elif hasattr(cond, "raw_text") and cond.raw_text:
-            items.append(cond.raw_text)
+            items.append(f"• {cond.raw_text}")
         elif hasattr(cond, "type"):
-            items.append(cond.type)
+            items.append(f"• {cond.type}")
 
-    return ", ".join(items) if items else "ilan metninde tespit edilmedi"
+    return "\n".join(items) if items else "ilan metninde tespit edilmedi"
 
 
 def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_page: int) -> str:
@@ -182,6 +182,11 @@ def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_
     else:
         status_badge = "🔴 Uyumsuz"
 
+    if uncontrolled_str.startswith("• "):
+        uncontrolled_section = f"📋 <b>Kontrol Edilmeyen Şartlar:</b>\n{html.escape(uncontrolled_str)}\n"
+    else:
+        uncontrolled_section = f"📋 <b>Kontrol Edilmeyen Şartlar:</b> {html.escape(uncontrolled_str)}\n"
+
     card = (
         "━━━━━━━━━━━━━━━━━━━━━\n"
         f"<b>{index_on_page}. {html.escape(card_title)}</b> ({status_badge})\n"
@@ -193,7 +198,7 @@ def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_
         f"🔗 <b>Kaynak Linki:</b> {link_str}\n"
         f"✅ <b>Eşleşen Alanlar:</b> {html.escape(matched_str)}\n"
         f"⚠️ <b>Belirsiz/Çelişen Alanlar:</b> {html.escape(unv_conf_str)}\n"
-        f"📋 <b>Kontrol Edilmeyen Şartlar:</b> {html.escape(uncontrolled_str)}\n"
+        f"{uncontrolled_section}"
         f"💬 <b>Açıklama:</b> {html.escape(res.explanation)}\n"
     )
     return card

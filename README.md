@@ -2,68 +2,382 @@
 
 KAMUDAN, Türkiye'deki kamu personeli alım ilanlarını (Kariyer Kapısı vb.) takip eden, kullanıcı profili ile ilan koşullarını karşılaştıran ve adaylara ilgili ilanları Türkçe olarak sunan Telegram botudur.
 
-## 📌 Pozisyon Kimlik Politikası (Position Identity Policy)
-> **DİKKAT:** GEÇİCİ, `degerlemeAsamalariGuid`'in pozisyon kimliği olduğu doğrulanmadı.
-> Kariyer Kapısı alt-kadro verilerinde üst düzey bir birincil anahtar (PK) açıkça verilmediğinden, şimdiki adaptör `degerlemeAsamalariGuid` mevcutsa geçici olarak `{source_job_id}:{guid}` biçiminde pozisyon kimliği üretmektedir. GUID bulunmadığı durumlarda ise unvan, hizmet sınıfı, kadro derecesi ve ilk metin parçasından türetilen deterministik SHA-256 parmak izi (`{source_job_id}:p{index}_{hash}`) kullanılmaktadır. İlan başlığı (`ilanBaslik`) dinamik ve değişken olabildiğinden kimlik üretiminde tek başına kullanılmaz.
+---
+
+## 📌 İçindekiler
+1. [Amaç ve Kapsam](#-amaç-ve-kapsam)
+2. [Mimari ve Tasarım İlkeleri](#-mimari-ve-tasarım-ilkeleri)
+3. [Klasör ve Proje Yapısı](#-klasör-ve-proje-yapısı)
+4. [Gereksinimler ve Kurulum (Windows/PowerShell)](#-gereksinimler-ve-kurulum-windowspowershell)
+5. [Sabitlenmiş Bağımlılıklar](#-sabitlenmiş-bağımlılıklar)
+6. [Ortam Değişkenleri (.env)](#-ortam-değişkenleri-env)
+7. [Veritabanı ve Şema Migrasyonları](#-veritabanı-ve-şema-migrasyonları)
+8. [Nitelik Kodları Sözlüğü ve İçe Aktarma](#-nitelik-kodları-sözlüğü-ve-i̇çe-aktarma)
+9. [Botu Başlatma ve Durdurma](#-botu-başlatma-ve-durdurma)
+10. [Kullanıcı Komutları ve Etkileşim](#-kullanıcı-komutları-ve-etkileşim)
+11. [Profil Oluşturma ve /durum ile Yönetim](#-profil-oluşturma-ve-durum-ile-yönetim)
+12. [Hafif Yönetim CLI (kamudan-cli)](#-hafif-yönetim-cli-kamudan-cli)
+13. [Test Paketi ve Kalite Kontrol](#-test-paketi-ve-kalite-kontrol)
+14. [Loglama ve Gizlilik Koruması](#-loglama-ve-gizlilik-koruması)
+15. [Veritabanı Yedekleme ve Geri Yükleme](#-veritabanı-yedekleme-ve-geri-yükleme)
+16. [Demo ve Test Veritabanı Kullanımı](#-demo-ve-test-veritabanı-kullanımı)
+17. [Güvenlik Notları](#-güvenlik-notları)
+18. [Bilinen Sınırlamalar](#-bilinen-sınırlamalar)
+19. [Tamamlanmamış İşler ve Yol Haritası](#-tamamlanmamış-i̇şler-ve-yol-haritası)
 
 ---
 
-## 🛠️ Mimari ve Teknik Yığın
-- **Dil:** Python 3.12+ (Python 3.14 ile tam uyumlu)
-- **Kütüphane:** `python-telegram-bot` (asenkron Application + ConversationHandler, polling)
-- **Veritabanı:** SQLite3 (`KAMUDAN_DB` ortam değişkeninden mutlak yola çözümlenir, idempotent migrasyonlar)
-- **Test Çatısı:** `pytest` (asyncio ve anyio eklentileri)
+## 🎯 Amaç ve Kapsam
+Kamu personeli alım ilanları genellikle uzun, karmaşık BBCode/HTML içeren metinlerle yayımlanmakta ve adayların kendi mezuniyet alanları, KPSS puan türleri ve sertifika gereksinimleriyle uyuşup uyuşmadığını tespit etmesi güç olmaktadır.
+
+**KAMUDAN Bot:**
+- Adayın öğrenim düzeyi, mezun olduğu programlar, resmi ÖSYM nitelik kodları, KPSS sınav yılı, puan türü ve puanı ile şehir tercihlerini kayıt altına alır.
+- İlan metinlerindeki alt pozisyonları (kadroları), öğrenim şartlarını, KPSS koşullarını, kontenjan ve şehirleri ayrıştırır.
+- Kullanıcı profiliyle pozisyon koşullarını deterministik bir kural motoruyla kıyaslar ve ilanları **"Eşleşenler"**, **"Doğrulanamayanlar"** ve **"Uyumsuzlar"** olarak kategorize ederek sunar.
+- Asla yanıltıcı vaatte bulunmaz; "Kesinlikle uygun" ifadesini katiyen kullanmaz ve otomatik denetlenemeyen özel koşulları (yaş, cinsiyet, ehliyet vb.) adaya açıkça listeler.
 
 ---
 
-## 🧩 Eşleştirme Motoru (Matching Engine)
-`kamudan/matching.py` ve `kamudan/education_conditions.py` modülleri kullanıcı profili ile `JobPosition` varlıklarını karşılaştırır.
-- **Çıktı:** `MatchResult` (status, matched_fields, conflicted_fields, unverified_fields, uncontrolled_conditions, explanation, is_general_quota_disallowed, evidence_notes).
-- **Durumlar:** `EŞLEŞİYOR` / `BELİRSİZ` / `UYUMSUZ` / `İNCELEME GEREKLİ`.
-- **Koşul Ağacı:** `ALL_OF`, `ANY_OF`, `UNRESOLVED` düğümleri.
-  - Boş `ALL_OF`/`ANY_OF` olumlu sonuç üretmez (`UNCERTAIN`).
-  - `UNRESOLVED` asla olumluya dönüşmez; çözülmüş bir alternatif UNRESOLVED kardeşinin kanıtını silmez ama sonucu `EŞLEŞİYOR` yapmaz.
-  - Yinelenen düğüm kimlikleri `ValueError` ile kesinlikle reddedilir.
-- **Açıklama İlkesi:** "Kesinlikle uygun" ifadesi hiçbir koşulda kullanılmaz. Açıklamalar daima "profil bilgilerinize göre eşleşiyor, kontrol edilmeyen şartlar var" şeklinde temkinli kurulur.
+## 🏗️ Mimari ve Tasarım İlkeleri
+Proje katmanlı ve birbirinden bağımsız (decoupled) modüllerden oluşur:
+
+```
+[ Telegram İstemcisi ]
+         │ (asenkron polling, Update/CallbackQuery)
+         ▼
+[ Handlers Katmanı ] (start, profile, durum, ilanlar, help)
+         │
+         ├───▶ [ Matching Engine ] (matching.py, education_conditions.py)
+         │             │
+         │             ├── Mantıksal Koşul Ağacı (ALL_OF, ANY_OF, UNRESOLVED)
+         │             └── Seviye Hiyerarşisi (ortaöğretim < önlisans < lisans ...)
+         │
+         ├───▶ [ Scrapers / Adapters ] (kariyer_kapisi_adapter, text_parser)
+         │
+         └───▶ [ Repositories Katmanı ] (UserRepository, JobRepository, QualificationRepository)
+                       │ (PRAGMA foreign_keys = ON, parametrik sorgular)
+                       ▼
+                 [ SQLite3 DB ] (Idempotent Migrations v1-v4)
+```
+
+- **Asenkron Yapı:** Python `asyncio` ve `python-telegram-bot` kütüphanesinin asenkron mimarisi.
+- **Deterministik Eşleştirme:** Koşullar net ise `EŞLEŞİYOR` veya `UYUMSUZ`; eksik/belirsiz veri varsa temkinli kalarak `BELİRSİZ` ya da `İNCELEME GEREKLİ`.
+- **Idempotent Veritabanı:** Şema geçişleri `schema_migrations` tablosuyla takip edilir; her migration tekrar tekrar güvenle çalıştırılabilir.
 
 ---
 
-## 📅 Çoklu KPSS Modeli ve Migrasyon (v3)
-- `user_kpss` tablosu (`user_id` FK, `kpss_year`, `kpss_type`, `kpss_score` nullable) ile adaylar birden fazla yıl ve puan türünde sınav sonucu kaydedebilir.
-- Sınav puan türleri `P + rakam` (örn. `P3`, `P93`, `P94`) biçimindedir.
-- Eski `user_profiles.kpss_year` ve `user_profiles.kpss_score` alanları geriye dönük uyumluluk ve güvenli rollback amacıyla veritabanında bırakılmış, ancak veri modeli ve kod seviyesinde `user_kpss` tablosuna bağlanarak deprecated edilmiştir. İdempotent migrasyon (v3) ile mevcut veriler `kpss_type = NULL` olarak taşınmıştır.
+## 📁 Klasör ve Proje Yapısı
 
----
-
-## 🧪 Testleri Çalıştırma
-```bash
-# Sanal ortamı etkinleştirin (Windows PowerShell)
-.\.venv\Scripts\Activate.ps1
-
-# Tüm testleri çalıştırın
-pytest -v
+```
+kamudan/
+│
+├── kamudan/                      # Ana uygulama paketi
+│   ├── __init__.py
+│   ├── bot.py                   # Telegram bot başlatıcı, Application ve Conflict yönetimi
+│   ├── cli.py                   # kamudan-cli yönetim aracı (status, fixture, qualifications)
+│   ├── config.py                # Ortam değişkenleri, yol çözümlemeleri ve dinamik KPSS kuralı
+│   ├── database.py              # SQLite bağlantı yöneticisi ve v1-v4 şema migrasyonları
+│   ├── education_conditions.py  # ALL_OF / ANY_OF / UNRESOLVED koşul ağacı motoru
+│   ├── logging_config.py        # Token maskeleme filtresi ve log formatlayıcı
+│   ├── matching.py              # Profil - Pozisyon eşleştirme motoru (MatchingEngine)
+│   ├── models.py                # Dataclass veri modelleri (Profile, Job, JobPosition, vb.)
+│   ├── handlers/                # Telegram bot komut ve etkileşim yöneticileri
+│   │   ├── durum_handler.py     # /durum modüler profil görüntüleme ve güncelleme
+│   │   ├── help_handler.py      # /yardim ve /iptal komutları
+│   │   ├── ilanlar_handler.py   # /ilanlar kartları, filtreler, sayfalama ve detay görünümü
+│   │   ├── profile_handler.py   # /profil adım adım sihirbaz (ConversationHandler)
+│   │   └── start_handler.py     # /start karşılama ve ana menü
+│   ├── keyboards/               # Inline ve Reply klavye buton şablonları
+│   ├── repositories/            # SQLite veri erişim katmanı (User, Job, Qualification)
+│   ├── scrapers/                # İlan verisi temizleme, ayrıştırma ve adaptörler
+│   │   ├── kariyer_kapisi_adapter.py # Kariyer Kapısı ham JSON adaptörü
+│   │   └── text_parser.py       # BBCode temizleme, koşul satırı ve regex ayrıştırıcı
+│   └── services/                # İş mantığı servisleri (QualificationService, CityService)
+│
+├── data/                        # Veritabanı ve nitelik CSV dosyaları
+│   ├── nitelik_ortaogretim.csv  # 158 satır
+│   ├── nitelik_onlisans.csv     # 316 satır
+│   ├── nitelik_lisans.csv       # 524 satır
+│   └── kamudan.sqlite3          # SQLite DB (git'e eklenmez)
+│
+├── reports/                     # Aşama durum ve güvenlik raporları
+│   └── durum.md                 # Nihai durum ve risk analizi raporu
+│
+├── tests/                       # Kapsamlı pytest test paketi (103 test)
+│   ├── conftest.py              # Paylaşılan fixture'lar
+│   ├── fixtures/                # Gerçek ve sentetik ilan JSON fixture'ları
+│   ├── test_bot_conflict.py     # Conflict hatası ve kapanma testleri
+│   ├── test_cli_and_status.py   # CLI ve salt okunur status testleri
+│   ├── test_security_and_logging.py # Token maskeleme ve gitignore testleri
+│   ├── test_ilanlar_flow.py     # /ilanlar Telegram akış testleri
+│   ├── test_real_positions_matching.py # 18 pozisyon testleri
+│   └── ...
+│
+├── .env.example                 # Ortam değişkenleri şablonu
+├── pyproject.toml               # Proje metadata ve pytest ayarları
+├── requirements.txt             # Sabitlenmiş paket sürümleri
+└── README.md                    # Bu dokümantasyon
 ```
 
 ---
 
-## 🚀 Demo ve Fixture İçe Aktarma (CLI)
+## 💻 Gereksinimler ve Kurulum (Windows/PowerShell)
 
-Geliştirme ve deneme amaçlı gerçek ya da sentetik ilan fixture dosyalarını içe aktarmak için `import-fixture` komutu kullanılır:
+### 1. Ön Koşullar
+- **Python 3.12+** (Python 3.14 ile tam uyumludur).
 
-```bash
-# 1. Kuru Çalıştırma (Dry-run - Varsayılan, DB'ye yazmaz):
+### 2. Sanal Ortam Oluşturma ve Etkinleştirme
+```powershell
+# Proje kök dizininde sanal ortam oluşturun
+python -m venv .venv
+
+# PowerShell betik çalıştırma politikasını gerekirse ayarlayın
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
+
+# Sanal ortamı etkinleştirin
+.\.venv\Scripts\Activate.ps1
+```
+
+### 3. Bağımlılıkları Yükleme
+```powershell
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+---
+
+## 📦 Sabitlenmiş Bağımlılıklar
+`requirements.txt` dosyasındaki tüm bağımlılıklar sürüm kilitlidir (`==`):
+
+| Paket | Sürüm | Amaç |
+|---|---|---|
+| `python-telegram-bot` | `22.8` | Asenkron Telegram Bot API ve ConversationHandler |
+| `python-dotenv` | `1.2.4` | `.env` dosyasından ortam değişkenlerini yükleme |
+| `pytest` | `9.1.1` | Birim ve entegrasyon test çatısı |
+| `pytest-asyncio` | `1.4.0` | Asenkron coroutine test desteği |
+
+---
+
+## ⚙️ Ortam Değişkenleri (.env)
+Proje kökündeki `.env.example` dosyasını `.env` adıyla kopyalayın:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+`.env` dosyasını düzenleyin:
+```ini
+# Telegram Botfather'dan aldığınız bot token'ı
+TELEGRAM_BOT_TOKEN=1234567890:ABCdefGHIjklMNOpqrSTUvwxYZ_1234567
+
+# SQLite veritabanı dosya yolu (bağıl yol mutlak yola dönüştürülür)
+KAMUDAN_DB=data/kamudan.sqlite3
+
+# KPSS yılı alt sınır sabiti (üst sınır çalışma zamanında o anki yıldır)
+MIN_KPSS_YEAR=2024
+
+# Loglama seviyesi (DEBUG, INFO, WARNING, ERROR)
+LOG_LEVEL=INFO
+```
+
+---
+
+## 🗄️ Veritabanı ve Şema Migrasyonları
+Veritabanı şeması idempotent (tekrarlanabilir) ve sürüm kontrollü `schema_migrations` mekanizması ile yönetilir:
+
+- **v1 (Initial Schema):** `users`, `user_profiles`, `user_programs`, `user_cities`, `user_qualification_codes`, `qualification_sources`, `qualifications`, `jobs`, `job_positions`, `job_position_qualifications` tabloları ve indeksleri.
+- **v2 (Program Link):** `user_programs.qualification_code` sütunu kaldırıldı; nitelik kodları `user_qualification_codes.program_id` (FK) ile doğrudan ilgili programa bağlandı.
+- **v3 (Multi-record KPSS):** Çoklu KPSS sınav kaydı için `user_kpss` tablosu eklendi; eski profiller türü `NULL` olarak aktarıldı.
+- **v4 (Advertisement Title):** İlan numarası ve alt-pozisyon başlığını içeren `advertisement_title` sütunu `job_positions` tablosuna eklendi.
+
+Şemayı manuel oluşturmak için:
+```powershell
+python -c "from kamudan.database import init_db; init_db()"
+```
+
+---
+
+## 📚 Nitelik Kodları Sözlüğü ve İçe Aktarma
+Bot, `data/` klasöründeki resmi CSV dosyalarını kullanır:
+- `nitelik_ortaogretim.csv` (158 satır)
+- `nitelik_onlisans.csv` (316 satır)
+- `nitelik_lisans.csv` (524 satır)
+- Toplam: **998** nitelik kaydı.
+
+Nitelik kodlarını veritabanına aktarmak için:
+```powershell
+python -m kamudan.cli import-qualifications
+```
+
+---
+
+## 🤖 Botu Başlatma ve Durdurma
+
+### Başlatma:
+```powershell
+python -m kamudan.bot
+```
+
+### Durdurma:
+- Konsolda `Ctrl+C` tuşlarına basarak düzgünce (graceful shutdown) kapatabilirsiniz.
+- **Çakışma Güvenliği (telegram.error.Conflict):** Başka bir bot kopyası aynı token ile çalışmaya başlarsa, bot traceback basmaz; tek satır `"Başka bir bot kopyası çalışıyor, bu kopya kapatılıyor"` uyarısı verir ve art arda 3 Conflict hatasından sonra sonsuz döngüye girmeden kendini otomatik olarak kapatır.
+
+---
+
+## 💬 Kullanıcı Komutları ve Etkileşim
+
+| Komut | Açıklama |
+|---|---|
+| `/start` | Botu başlatır, tanıtım mesajı ve ana menü butonlarını gösterir. |
+| `/profil` | Adım adım profil oluşturma sihirbazını başlatır. |
+| `/durum` | Mevcut profil özetini gösterir ve alan bazlı modüler düzenleme butonları sunar. |
+| `/ilanlar` | Kullanıcının profiline göre eşleşen, doğrulanamayan ve uyumsuz ilanları listeler. |
+| `/yardim` | Kullanım kılavuzunu, eşleştirme ilkelerini ve komut listesini açıklar. |
+| `/iptal` | Devam eden profil veya düzenleme akışını sonlandırır. |
+
+---
+
+## 👤 Profil Oluşturma ve /durum ile Yönetim
+
+### 1. `/profil` Sihirbazı
+1. **Eğitim Düzeyi:** Ortaöğretim, Ön Lisans veya Lisans seçimi.
+2. **Bölüm Adı:** Metin olarak yazılır. Sistem nitelik tablosunda arar:
+   - Kod bulunursa adaya onaylatır.
+   - Bulunamazsa benzer bölümleri önerir veya boş geçme imkanı tanır.
+   - İkiden fazla bölüm eklenebilir ("Başka bölüm ekle" / "Devam").
+3. **KPSS Kayıtları:** Çoklu kayıt eklenebilir (`Yıl Tür Puan`, örn: `2024 P93 82.5` veya `2026 P3`). Puan isteğe bağlıdır.
+4. **Genel İlanlar İzni:** 2001 / 3001 / 4001 kodlu herhangi bir bölüm mezuniyetini kabul eden kadrolara izin verilip verilmeyeceği sorulur.
+5. **Şehir Tercihleri:** "TÜM ŞEHİRLER" veya belirli iller (örn: `Ankara, İstanbul, Düzce`).
+
+### 2. `/durum` Yönetim Menüsü
+Mevcut profil bilgileri özet kart halinde gösterilir. Her alanın yanında bağımsız bir **"Değiştir"** butonu bulunur:
+- Yalnızca tıklanan alanın akışı açılır, diğer profil bilgileri korunur.
+- Yeni değer onaylanana kadar eski değer silinmez (atomik güncelleme).
+- Eğitim düzeyi değiştirildiğinde mevcut bölümlerin geçersiz kalacağı açıkça bildirilir ve onay istenir.
+- KPSS kayıtları için "Ekle", "Düzenle", "Sil" veya "Hepsini Kaldır" seçenekleri mevcuttur.
+
+---
+
+## 🛠️ Hafif Yönetim CLI (kamudan-cli)
+
+KAMUDAN, veritabanı denetimi ve veri aktarımı için dahili bir CLI sunar:
+
+### 1. `status` (Salt Okunur Durum İncelemesi)
+Veritabanına hiçbir şey yazmadan durumunu, şema sürümünü, nitelik kod sayılarını ve ilan/pozisyon durumunu gösterir:
+```powershell
+# Varsayılan KAMUDAN_DB için:
+python -m kamudan.cli status
+
+# Özel bir DB dosyası için:
+python -m kamudan.cli status --db data/demo.sqlite3
+```
+
+### 2. `import-qualifications` (Nitelik Kodlarını Yükleme)
+```powershell
+python -m kamudan.cli import-qualifications
+```
+
+### 3. `show-fixture` (Yan Yana Karşılaştırma Tablosu)
+Ham JSON fixture verisini ayrıştırıcı çıktıları ve örnek profillerle konsolda Markdown tablosu olarak karşılaştırır:
+```powershell
+python -m kamudan.cli show-fixture tests/fixtures/ornek_ilan_pozisyonlari.json
+```
+
+### 4. `import-fixture` (Demo Veri İçe Aktarma)
+Fixture dosyasını demo veritabanına aktarır. **Üretim koruması** nedeniyle hedef `--db`, ayarlı `KAMUDAN_DB` ile aynıysa kesinlikle engellenir:
+```powershell
+# Kuru çalıştırma (dry-run):
 python -m kamudan.cli import-fixture tests/fixtures/ornek_ilan_pozisyonlari.json --db data/demo.sqlite3
 
-# 2. Gerçek Yazma (--write bayrağı ile):
+# Gerçek yazma (--write ile):
 python -m kamudan.cli import-fixture tests/fixtures/ornek_ilan_pozisyonlari.json --db data/demo.sqlite3 --write
 ```
 
-### 🛡️ Güvenlik ve Üretim DB Koruması
-- **Üretim Koruması:** `import-fixture` komutu, üretim veritabanı olan `data/kamudan.sqlite3` dosyasına yazmayı **KESİNLİKLE REDDEDER**. Yalnızca farklı bir dosya yolu (örn. `data/demo.sqlite3`) belirtildiğinde yazma işlemine izin verir.
-- **Eksik Alanlar:** Üst düzey kurum, son başvuru tarihi ve kaynak linki bulunmayan ham fixture'larda bu alanlar otomatik olarak `belirtilmemiş` olarak işaretlenir.
-- **Demo Veritabanıyla Botu Çalıştırma:**
-  ```powershell
-  $env:KAMUDAN_DB = "data/demo.sqlite3"
-  python -m kamudan.bot
-  ```
+---
 
+## 🧪 Test Paketi ve Kalite Kontrol
+
+Tüm modüller kapsamlı birim ve entegrasyon testleriyle doğrulanmıştır:
+```powershell
+# Tam test paketini çalıştırın:
+python -m pytest
+
+# Detaylı çıktı ile:
+python -m pytest -v
+```
+
+Mevcut testler; profil akışlarını, `/durum` konuşmalarını, 18 gerçek pozisyonun eşleşme kurallarını, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini ve Conflict kapanma senaryolarını denetler.
+
+---
+
+## 🔒 Loglama ve Gizlilik Koruması
+- `SensitiveDataFilter` log filtresi, konsola veya dosyaya yazılan loglardaki Telegram Bot Token (`\d{8,12}:[A-Za-z0-9_-]{30,45}`) ve gizli anahtarları otomatik olarak yakalar ve `[REDACTED_BOT_TOKEN]` ile maskeler.
+- Hassas kullanıcı verileri veya token'lar loglarda açık metin olarak asla yer almaz.
+
+---
+
+## 💾 Veritabanı Yedekleme ve Geri Yükleme
+
+### Sıcak Yedek Alma (Hot Backup):
+SQLite çalışırken güvenli ve tutarlı bir kopya almak için SQLite `.backup` API'si veya komut satırı kullanılır:
+```powershell
+# PowerShell ile güvenli kopya:
+sqlite3 data/kamudan.sqlite3 ".backup 'data/kamudan_backup.sqlite3'"
+```
+
+### Geri Yükleme:
+```powershell
+# Bot çalışmıyorken yedeği geri yükleyin:
+Copy-Item data/kamudan_backup.sqlite3 data/kamudan.sqlite3 -Force
+```
+Yedekten dönülen veritabanı, bot başlatıldığında `schema_migrations` sayesinde mevcut şema sürümünü otomatik tanır.
+
+---
+
+## 🧪 Demo ve Test Veritabanı Kullanımı
+Geliştirme veya deneme yaparken üretim veritabanına zarar vermemek için geçici demo veritabanı kullanılabilir:
+
+```powershell
+# 1. Demo DB'ye fixture verisini yazın
+python -m kamudan.cli import-fixture tests/fixtures/ornek_ilan_pozisyonlari.json --db data/demo.sqlite3 --write
+
+# 2. Ortam değişkenini demo veritabanına yönlendirin
+$env:KAMUDAN_DB = "data/demo.sqlite3"
+
+# 3. Durumu kontrol edin
+python -m kamudan.cli status
+
+# 4. Botu demo veritabanıyla çalıştırın
+python -m kamudan.bot
+```
+
+---
+
+## 🛡️ Güvenlik Notları
+1. **Gizli Bilgiler:** `.env` ve `*.sqlite3` dosyaları `.gitignore` kapsamında olup sürüm kontrolüne (git) dahil edilmez.
+2. **Kendiliğinden Mesaj Göndermeme:** Botta kullanıcı talebi haricinde kendiliğinden mesaj atan bildirim servisi, arka plan yayıncısı veya cron görevi bulunmamaktadır. Bot yalnızca kullanıcı komutlarına ve inline buton tıklamalarına yanıt verir.
+3. **SQL Injection Koruması:** Veritabanı katmanında hiçbir SQL sorgusu string birleştirme ile oluşturulmaz; daima `?` yer tutucuları ve parametrik tuple'lar kullanılır.
+4. **HTML Kaçırma (XSS Koruması):** Telegram HTML formatlamasında kullanıcı ve kaynak metinleri `html.escape()` fonksiyonundan geçirilir.
+
+---
+
+## ⚠️ Bilinen Sınırlamalar
+1. **Çözülemeyen Program Listeleri (Doğrulanamayanlar Listesi Şişmesi):**
+   İlan metninde birden fazla bölüm adı tek tek sayıldığı halde bunlar resmi bir nitelik koduna çözülemiyorsa (`UNRESOLVED`), aday profilindeki program adı ilan metnindeki adlar listesinde birebir geçiyorsa eşleşir. Ancak adayın bölümü listede yoksa sistem haksız yere adayı elememek için `UYUMSUZ` üretmez, **`BELİRSİZ`** olarak bırakır. Bu durum, "Doğrulanamayanlar" listesinin gereğinden fazla uzamasına neden olabilir.
+2. **Geçici Pozisyon Kimliği Politikası:**
+   Kariyer Kapısı alt-kadro verilerinde üst düzey bir birincil anahtar (PK) açıkça verilmediğinden, adaptör `degerlemeAsamalariGuid` mevcutsa geçici olarak `{source_job_id}:{guid}` biçiminde pozisyon kimliği üretmektedir. GUID bulunmadığı durumlarda ise metin parmak izi (`p{index}_{hash}`) kullanılır.
+3. **KPSS Yıl Kuralı:**
+   Lisans KPSS her yıl yapılmakla birlikte B grubu alımlarda çift yıllar (2024, 2026), önlisans ve ortaöğretim ise yalnızca çift yıllarda geçerlidir. İlanın aradığı yıl ile kullanıcının sınav yılı bu kurallara göre kıyaslanır.
+4. **Eksik Üst Düzey Alanlar:**
+   Bazı ilan fixture'larında kurum adı, başvuru bitiş tarihi veya resmi ilan bağlantısı yer almayabilmektedir; bu alanlar sistem tarafından `belirtilmemiş` olarak işaretlenir.
+5. **Kod Düzeyi Eşleşmenin Genişliği:**
+   ÖSYM nitelik kodları bazen ilanın özel metin şartından daha geniş bir bölüm grubunu kapsayabilir; bu sebeple kontrol edilmeyen şartlar uyarısı daima adaya hatırlatılır.
+6. **Kontrol Edilmeyen Şartlar:**
+   Yaş, cinsiyet, askerlik durumu, özel kanun şartları (örn. 5188 sayılı Özel Güvenlik Kanunu) ve sertifikalar bot tarafından otomatik denetlenemez; kartlarda ve detay ekranında adayın incelemesi için liste halinde sunulur.
+
+---
+
+## 🚧 Tamamlanmamış İşler ve Yol Haritası
+- **Otomatik Tarayıcı / Scraper (Crawler):** Kariyer Kapısı ve Resmî Gazete ilanlarını periyodik olarak otomatik tarayıp yeni ilanları sisteme çeken kazıma modülü henüz entegre edilmemiştir (şu an manuel fixture import ile çalışmaktadır).
+- **Yeni İlan Bildirim Altyapısı (Push Notifications):** Kullanıcının isteğine bağlı olarak profiline uygun yeni bir ilan yayımlandığında bildirim gönderen asenkron kuyruk yapısı.
+- **Doğal Dil İşleme (NLP/LLM Destekli Ayrıştırma):** Karmaşık ve standart dışı ilan metinlerindeki özel şartları daha yüksek doğrulukla ayrıştıran semantik analiz katmanı.

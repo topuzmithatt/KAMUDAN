@@ -6,6 +6,7 @@ import logging
 import sys
 
 from telegram import Update
+from telegram.error import Conflict
 from telegram.ext import (
     Application,
     ApplicationBuilder,
@@ -29,9 +30,34 @@ from kamudan.logging_config import setup_logging
 
 logger = logging.getLogger("kamudan.bot")
 
+_consecutive_conflicts: int = 0
+
+
+def get_consecutive_conflicts() -> int:
+    """Helper for testing consecutive conflict count."""
+    return _consecutive_conflicts
+
+
+def reset_consecutive_conflicts() -> None:
+    """Helper to reset consecutive conflict count."""
+    global _consecutive_conflicts
+    _consecutive_conflicts = 0
+
 
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Log the error and inform user politely without exposing tracebacks."""
+    global _consecutive_conflicts
+
+    if isinstance(context.error, Conflict):
+        _consecutive_conflicts += 1
+        logger.warning("Başka bir bot kopyası çalışıyor, bu kopya kapatılıyor")
+        if _consecutive_conflicts >= 3:
+            logger.warning("3 ardışık çakışma (Conflict) algılandı, bot polling durduruluyor.")
+            if context.application:
+                context.application.stop_running()
+        return
+
+    _consecutive_conflicts = 0
     logger.error("Telegram güncellemesi işlenirken hata oluştu:", exc_info=context.error)
     if isinstance(update, Update) and update.effective_message:
         try:

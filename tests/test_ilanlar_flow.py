@@ -586,3 +586,34 @@ def test_ilanlar_card_shows_advertisement_title():
 
     card = format_position_card(job, pos, res, index_on_page=1)
     assert "<b>1. 20260309 - KORUMA VE GÜVENLİK GÖREVLİSİ (HASTANE)</b>" in card
+
+
+def test_ilanlar_card_uncontrolled_conditions_bullet_points():
+    """Uncontrolled conditions in cards must be listed as separate bullet points ('• ') on newlines."""
+    from kamudan.handlers.ilanlar_handler import format_position_card
+    from kamudan.models import MatchResult, MatchingStatus
+
+    job = Job(
+        source_job_id="TEST-JOB-02",
+        source_hash="h2",
+        raw_data="{}",
+        title="Güvenlik Alımı",
+        institution="Düzce Üniversitesi",
+    )
+    pos = JobPosition(
+        job_id=1,
+        title="KORUMA VE GÜVENLİK GÖREVLİSİ",
+        advertisement_title="20260309 - KORUMA VE GÜVENLİK GÖREVLİSİ",
+        uncontrolled_conditions=[
+            "cinsiyet: Erkek",
+            "Diğer şartlar (ayrıştırılamadı): 5188 sayılı Kanun şartları",
+        ],
+    )
+    res = MatchResult(
+        position_title=pos.title,
+        status=MatchingStatus.ESLESIYOR,
+    )
+
+    card = format_position_card(job, pos, res, index_on_page=1)
+    assert "📋 <b>Kontrol Edilmeyen Şartlar:</b>\n• cinsiyet: Erkek\n• Diğer şartlar (ayrıştırılamadı): 5188 sayılı Kanun şartları" in card
+

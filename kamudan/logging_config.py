@@ -26,7 +26,11 @@ class SensitiveDataFilter(logging.Filter):
                 }
             elif isinstance(record.args, tuple):
                 record.args = tuple(
-                    (self.mask_secrets(str(a)) if isinstance(a, str) else a)
+                    (
+                        {k: (self.mask_secrets(str(v)) if isinstance(v, str) else v) for k, v in a.items()}
+                        if isinstance(a, dict)
+                        else (self.mask_secrets(str(a)) if isinstance(a, str) else a)
+                    )
                     for a in record.args
                 )
         return True
