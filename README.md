@@ -355,6 +355,19 @@ python -m kamudan.cli fetch-live --confirm-live --force
 python -m kamudan.cli fetch-live --from-cache data/raw_cache/20261026-230000 --write --db data/test_live.sqlite3
 ```
 
+### 8. `explain` (Salt Okunur Pozisyon Eşleştirme Açıklayıcısı)
+Veritabanındaki tüm pozisyonları, kayıtlı veya geçici bir kullanıcı profiline göre değerlendirerek konsolda UTF-8 düz metin tablosu halinde listeler.
+- **Parametreler:** `--db <yol>` (zorunlu), `--telegram-id <id>` (DB'den profil seçimi) veya geçici profil geçersiz kılma bayrakları: `--seviye` (ortaogretim/onlisans/lisans), `--program "Bölüm Adı"`, `--kpss YIL:TUR:PUAN` (tekrarlanabilir), `--genel evet|hayir`.
+- **Salt Okunur ve Güvenli:** Veritabanını kesinlikle salt okunur (`mode=ro`) açar; şema migrasyonu çalıştırmaz; şema v5 değilse açık bir Türkçe mesajla işlemi reddeder; DB'ye profil yazmaz.
+- **Çıktı Sütunları:** `İlan Kısa Adı | Pozisyon Başlığı | Durum | Gerekçe` (genel ilan tercihi nedeniyle gizlenenler de `GİZLİ` durumuyla gösterilir).
+```powershell
+# Kayıtlı Telegram profili ile değerlendirme:
+python -m kamudan.cli explain --db data/test.sqlite3 --telegram-id 12345678
+
+# Geçici profil bayrakları ile değerlendirme:
+python -m kamudan.cli explain --db data/test.sqlite3 --seviye onlisans --program "Anestezi" --kpss 2024:P93:85.63 --genel hayir
+```
+
 ---
 
 ## 🧪 Test Paketi ve Kalite Kontrol
@@ -368,7 +381,7 @@ python -m pytest
 python -m pytest -v
 ```
 
-Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı Düzce ve sentetik pozisyonların eşleşme kurallarını, Türkçe tarih ve link biçimlerini, gerçek önizleme (ILN00002935) entegrasyonunu, UNRESOLVED iç terim temizliğini, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini, Conflict kapanma senaryolarını, canlı çekme (fetch-live) güvenlik kontrollerini (kuru çalışma, nezaket gecikmesi, HTTP 403/429/5xx abort, 30 dk cooldown, üretim DB koruması ve çevrimdışı cache upsert) denetler (140 test).
+Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı (Düzce, İTÜ, MARKA) ve sentetik pozisyonların eşleşme kurallarını, Türkçe tarih ve link biçimlerini, gerçek önizleme entegrasyonunu, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini (`status`, `fetch-live`, `explain`), kart başlığı numara temizliğini, tek satır kontrol edilmeyen şartlar özetini, inline "Şartların tamamı" detay dökümünü ve KPSS min puan eşiklerini denetler (158 test).
 
 ---
 
@@ -433,10 +446,12 @@ python -m kamudan.bot
    Kariyer Kapısı alımlarında üst düzey ilan kimliği olarak `source_job_id = ilan guid`, her pozisyon için ise `source_position_id = "{ilan guid}:{degerlemeAsamalariGuid}"` kesin politikası uygulanır. Her iki GUID de Kariyer Kapısı API yanıtlarında deterministiktir.
 4. **Yükseköğretim Kurumlarından Mezun Olmama Şartı:**
    Ortaöğretim düzeyindeki bazı destek personeli kadrolarında yer alan *"İlan tarihi itibariyle Yükseköğretim kurumlarının herhangi bir programından mezun olmamak"* şartı, adayın önlisans, lisans veya yüksek lisans eğitimi bulunması durumunda pozisyonu doğrudan **`UYUMSUZ`** yapar; gerekçe kartlarda ve detay görünümünde açıkça belirtilir.
-5. **Kontrol Edilmeyen Şartlar:**
-   Yaş, cinsiyet, askerlik durumu, özel kanun şartları (örn. 5188 sayılı Özel Güvenlik Kanunu), sağlık/vardiya ve örgün öğrenci olmama gibi koşullar bot tarafından otomatik denetlenemez; kartlarda ve detay ekranında adayın incelemesi için liste halinde sunulur.
+5. **Kontrol Edilmeyen Şartlar (Cinsiyet, Yaş, Özel Güvenlik, vb.):**
+   Kullanıcı profilinde şu an için yaş ve cinsiyet alanları tutulmadığından; cinsiyet, yaş, boy-kilo, askerlik, dövme, özel kanun şartları (örn. 5188 sayılı Özel Güvenlik Kanunu), sağlık/vardiya ve örgün öğrenci olmama gibi koşullar bot tarafından otomatik denetlenemez (eşleşme durumunu değiştirmez). Kartlarda bu kategoriler `📋 Kontrol edilmeyen:` satırında özetlenir, kritik şartlar varsa `⚠️ Başvurmadan önce kendiniz kontrol edin:` satırı basılır ve adayın incelemesi için inline `📋 Şartların tamamı` düğmesiyle tam döküm sunulur.
 6. **KPSS Yıl Kuralı:**
    Lisans KPSS her yıl yapılmakla birlikte B grubu alımlarda çift yıllar (2024, 2026), önlisans ve ortaöğretim ise yalnızca çift yıllarda geçerlidir. İlanın aradığı yıl ile kullanıcının sınav yılı bu kurallara göre kıyaslanır. İlanda sınavsız aşama (`sinavsizAsama=1`, örn: Eczacı kadroları) varsa KPSS zorunluluğu aranmaz (`kpss_required = False`).
+7. **KPSS En Düşük Puan Eşiği:**
+   İlan metninde taban puan koşulu varsa (örn: "2024 KPSS P94 puan türünden 55 ve üzeri puan almış olmak"), kullanıcının ilgili yıl/tür kaydındaki puanı bu eşiğin altındaysa pozisyon `UYUMSUZ` ("KPSS puanınız ilanın aradığı en az puanın altında"), adayın profilinde puan girilmemişse `BELİRSİZ` olarak sonuçlandırılır.
 
 ---
 

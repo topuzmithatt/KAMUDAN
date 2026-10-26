@@ -1,8 +1,8 @@
 # KAMUDAN Telegram Botu - Nihai Durum Raporu
 
-**Tarih:** 26 Ekim 2026  
-**Sürüm:** Aşama 9 Tamamlandı (Canlı Çekme Komutu - Elle, Salt Okunur, Yavaş)  
-**Git Sürümü:** Aşama 9 entegrasyonu  
+**Tarih:** 27 Ekim 2026  
+**Sürüm:** Aşama 10 Tamamlandı (Gerçek İlan Sonrası Düzeltmeler: Ayrıştırıcı, Kart Görünümü, Explain Komutu)  
+**Git Sürümü:** Aşama 10 entegrasyonu  
 **Genel Üretim Durumu (Production Status):** 🛑 **BLOCKED**
 
 ---
@@ -10,7 +10,7 @@
 ## 🛑 Üretim Durumu: BLOCKED
 
 ### Gerekçe:
-KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü, elle çalıştırılan güvenli canlı çekme komutu (`fetch-live`) ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (140 test). Ancak:
+KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü, elle çalıştırılan güvenli canlı çekme komutu (`fetch-live`), salt okunur `explain` komutu, kompakt kart arayüzü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (158 test). Ancak:
 > **Sistemde otomatik periyodik tarama (daemon/cron) ve kullanıcılara kendiliğinden bildirim gönderme (push notification) mekanizmaları kasıtlı olarak kapalıdır / yoktur.** Canlı çekme yalnızca kullanıcının elle çalıştıracağı, nezaket beklemesine sahip kişisel bir CLI komutu (`fetch-live`) olarak sunulmuştur. Otomatik tarayıcı ve üretim dağıtımı onaylanana kadar üretim durumu **BLOCKED** olarak kalmaya devam etmektedir.
 
 ---
@@ -18,6 +18,26 @@ KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, determinis
 ## 📊 Özellik Durum Matrisi
 
 ### 1. Tamamlanan ve Test Edilen Özellikler (Done & Tested)
+- **Gerçek İlan Sonrası Düzeltmeler ve Kompakt Arayüz (Aşama 10):**
+  - **Ayrıştırıcı Düzeltmeleri (A1-A7):**
+    - A1: İTÜ DP-1 "Lise veya dengi okul mezunu olmak" gibi genel ortaöğretim metinleri tanınarak 2001 nitelik kodu atandı; Düz Lise profili ile `EŞLEŞİYOR`.
+    - A2: TKN-1 gibi meslek lisesi alan şartı arayan pozisyonlar Düz Lise için kesinlikle `UYUMSUZ` yapıldı.
+    - A3: Harfli şart maddeleri (a, b, c...) ayrıştırılarak Yaş Şartı, Askerlik Şartı, Dövme Şartı, Özel Güvenlik (5188) Şartları, Örgün Öğrenci ve Vardiya/Sağlık kategorilerine ayrıldı; kontrol edilmeyen şartlar eşleşme durumunu değiştirmemeye devam etti.
+    - A4: İlan metnindeki taban puan şartı (örn: 55 ve üzeri puan) yakalandı; puan eşiğin altındaysa `UYUMSUZ`, puan girilmemişse `BELİRSİZ` kararı üretildi.
+    - A5: "GÖREV TANIMI" / "GÖREVLER" başlığından itibaren metin şart ayrıştırması dışı bırakıldı.
+    - A6: Başlıktaki "- Erkek", "- Kadın" gibi cinsiyet ekleri kontrol edilmeyen "Cinsiyet: ERKEK/KADIN" şartı olarak ayrıştırıldı.
+    - A7: Kart başlıklarındaki baştaki ilan sıra numarası (`20260308 - `) yalnızca görüntüde temizlendi, veritabanı orijinal başlığı korundu.
+  - **Profil Matrisi Testi:** 3 gerçek ilan (Düzce, İTÜ, MARKA = 25 pozisyon) üzerinde 4 profil (P-C, P-B, P-D, P-E) ile bellek içi test edildi ve tam beklenen sayılar doğrulandı.
+  - **`explain` CLI Komutu:**
+    - `python -m kamudan.cli explain --db <yol>`: Tüm pozisyonları kullanıcı profiline göre analiz eder. `--telegram-id` veya geçici profil bayrakları (`--seviye`, `--program`, `--kpss`, `--genel`) desteklenir.
+    - Salt okunur (`mode=ro`), şema v5 denetimi yapar; DB'ye profil yazmaz.
+    - Konsolda UTF-8 düz metin tablosu halinde tek satır gerekçeleriyle döker.
+  - **Kompakt Kart Görünümü ve "Şartların tamamı" Düğmesi (Aşama 10.3):**
+    - Karttaki uzun kontrol edilmeyen şartlar listesi kaldırıldı; yerine tek satır kategori özeti konuldu (`MAX_CARD_NOTE_CHARS = 220`, taşarsa `+N şart daha`).
+    - Kritik kategoriler (Cinsiyet, Yaş, Boy-Kilo, Belge/Sertifika, 5188, Askerlik, Dövme) varsa `⚠️ Başvurmadan önce kendiniz kontrol edin:` satırı eklendi.
+    - Kart boyutu ~750 karaktere indirildi (hedef: < 900 karakter).
+    - Kontrol edilmeyen şartı olan her kart için inline `📋 Şartların tamamı` (sayfada çok kart varsa `📋 N. kartın şartları`) butonu (`callback_data="sart:<pos_id>"` <= 64 bayt).
+    - Tıklandığında mevcut mesajı bozmadan YENİ bir mesajda tüm şartları kategorize, HTML kaçışlı ve 300 karaktere kadar ham metinleriyle sunar.
 - **Canlı Çekme Komutu - Elle, Salt Okunur, Yavaş (Aşama 9):**
   - **Komut:** `python -m kamudan.cli fetch-live`.
   - **Ağ Çağrısı Güvenliği:** Ağ çağrısı yapılabilmesi için `--confirm-live` bayrağı zorunludur. Bayrak verilmezse ağ çağrısı yapılmaz, kuru çalışma (dry-run) açıklaması basılır.
@@ -120,7 +140,9 @@ KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, determinis
 4. **KPSS Yıl Kuralı:**
    Lisans KPSS her yıl, önlisans ve ortaöğretim KPSS ise yalnızca çift yıllarda (2024, 2026 vb.) düzenlenmektedir. Dinamik yıl kuralı sistem saatine dayanır; ÖSYM'nin olağanüstü sınav takvimi değişikliklerinde kural tablosu elle revizyon gerektirebilir. Sınavsız aşamalarda (`sinavsizAsama=1`) KPSS şartı aranmaz.
 5. **Kontrol Edilmeyen Şartlar:**
-   Yaş sınırı, askerlik, sağlık kurulu raporu, boy/kilo endeksi, özel güvenlik kimlik kartı (5188 sayılı Kanun), örgün öğrenci olmama gibi şartlar bot tarafından otomatik denetlenemez; kartlarda ve detay ekranında adaya kontrol listesi olarak sunulur.
+   Kullanıcı profilinde yaş ve cinsiyet alanları bulunmadığından; yaş sınırı, cinsiyet, askerlik, sağlık kurulu raporu, boy/kilo endeksi, özel güvenlik kimlik kartı (5188 sayılı Kanun), örgün öğrenci olmama gibi şartlar bot tarafından otomatik denetlenemez (eşleşme durumunu değiştirmez); kartlarda tek satır özet, kritik uyarı satırı ve adaya kontrol listesi sunan `📋 Şartların tamamı` detay butonuyla sunulur.
+6. **KPSS En Düşük Puan Eşiği:**
+   İlan metninde taban puan koşulu varsa (örn: 55 ve üzeri puan), adayın ilgili KPSS puanı eşiğin altındaysa `UYUMSUZ`, puan girilmemişse `BELİRSİZ` olarak sonuçlandırılır.
 
 ---
 
