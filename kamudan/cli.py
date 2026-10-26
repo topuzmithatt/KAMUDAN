@@ -825,8 +825,13 @@ def run_explain(
 ) -> int:
     """Evaluate all positions in the database against a user profile (strictly read-only)."""
     import sqlite3
+    import re
     from kamudan.matching import MatchingEngine
-    from kamudan.handlers.ilanlar_handler import clean_display_title
+
+    def clean_display_title(title: str | None) -> str:
+        if not title:
+            return ""
+        return re.sub(r"^\d+\s*[-–]\s*", "", title)
     from kamudan.models import (
         Profile,
         UserCity,
