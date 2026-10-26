@@ -106,7 +106,12 @@ CREATE TABLE IF NOT EXISTS jobs (
     is_quarantined INTEGER NOT NULL DEFAULT 0,
     quarantine_reason TEXT,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    ilan_no TEXT,
+    ilan_turu TEXT,
+    birim_adi TEXT,
+    edevlet_url TEXT,
+    apply_url TEXT
 );
 
 -- Job Sub-Positions / Quotas
@@ -286,3 +291,20 @@ def init_db(db_path: Path | str | None = None) -> None:
                 """
             )
             logger.info("Migration v4 applied successfully.")
+
+        # Migration v5: Add job metadata and link columns (ilan_no, ilan_turu, birim_adi, edevlet_url, apply_url)
+        cur.execute("SELECT version FROM schema_migrations WHERE version = 5")
+        if not cur.fetchone():
+            logger.info("Applying migration v5 (job metadata and link columns)...")
+            cur.execute("PRAGMA table_info(jobs)")
+            job_cols = {col["name"] for col in cur.fetchall()}
+            for col in ["ilan_no", "ilan_turu", "birim_adi", "edevlet_url", "apply_url"]:
+                if col not in job_cols:
+                    conn.execute(f"ALTER TABLE jobs ADD COLUMN {col} TEXT;")
+            conn.execute(
+                """
+                INSERT INTO schema_migrations (version, applied_at, name)
+                VALUES (5, datetime('now'), 'v5_job_meta_and_links');
+                """
+            )
+            logger.info("Migration v5 applied successfully.")

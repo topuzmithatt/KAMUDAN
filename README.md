@@ -57,7 +57,7 @@ Proje katmanlı ve birbirinden bağımsız (decoupled) modüllerden oluşur:
          └───▶ [ Repositories Katmanı ] (UserRepository, JobRepository, QualificationRepository)
                        │ (PRAGMA foreign_keys = ON, parametrik sorgular)
                        ▼
-                 [ SQLite3 DB ] (Idempotent Migrations v1-v4)
+                 [ SQLite3 DB ] (Idempotent Migrations v1-v5)
 ```
 
 - **Asenkron Yapı:** Python `asyncio` ve `python-telegram-bot` kütüphanesinin asenkron mimarisi.
@@ -76,7 +76,7 @@ kamudan/
 │   ├── bot.py                   # Telegram bot başlatıcı, Application ve Conflict yönetimi
 │   ├── cli.py                   # kamudan-cli yönetim aracı (status, fixture, qualifications)
 │   ├── config.py                # Ortam değişkenleri, yol çözümlemeleri ve dinamik KPSS kuralı
-│   ├── database.py              # SQLite bağlantı yöneticisi ve v1-v4 şema migrasyonları
+│   ├── database.py              # SQLite bağlantı yöneticisi ve v1-v5 şema migrasyonları
 │   ├── education_conditions.py  # ALL_OF / ANY_OF / UNRESOLVED koşul ağacı motoru
 │   ├── logging_config.py        # Token maskeleme filtresi ve log formatlayıcı
 │   ├── matching.py              # Profil - Pozisyon eşleştirme motoru (MatchingEngine)
@@ -192,6 +192,7 @@ Veritabanı şeması idempotent (tekrarlanabilir) ve sürüm kontrollü `schema_
 - **v2 (Program Link):** `user_programs.qualification_code` sütunu kaldırıldı; nitelik kodları `user_qualification_codes.program_id` (FK) ile doğrudan ilgili programa bağlandı.
 - **v3 (Multi-record KPSS):** Çoklu KPSS sınav kaydı için `user_kpss` tablosu eklendi; eski profiller türü `NULL` olarak aktarıldı.
 - **v4 (Advertisement Title):** İlan numarası ve alt-pozisyon başlığını içeren `advertisement_title` sütunu `job_positions` tablosuna eklendi.
+- **v5 (Job Metadata and Links):** `jobs` tablosuna `ilan_no`, `ilan_turu`, `birim_adi`, `edevlet_url` ve `apply_url` (başvuru linki) sütunları eklendi. Veritabanından okunan ilanların Telegram kartlarında İlan No, e-Devlet Başvurusu ve Başvuru Bağlantısı alanlarının doğru görüntülenmesi sağlandı.
 
 Şemayı manuel oluşturmak için:
 ```powershell

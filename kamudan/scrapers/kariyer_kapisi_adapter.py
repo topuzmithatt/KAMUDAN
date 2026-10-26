@@ -212,7 +212,9 @@ class KariyerKapisiAdapter:
             app_start = to_iso_date(list_item.get("basTarih") or list_item.get("application_start"))
             app_end = to_iso_date(list_item.get("bitTarih") or list_item.get("application_end"))
             link = str(list_item.get("basvuruLinki") or parsed_preview.get("edevlet_url") or "").strip() or None
-            ilan_turu = (list_item.get("ilanTuru") or "").rstrip(", ").strip()
+            ilan_turu = (list_item.get("ilanTuru") or "").rstrip(", ").strip() or None
+            birim_adi = clean_bbcode(str(list_item.get("birimAdi") or "")).strip() or None
+            apply_url = str(list_item.get("basvuruLinki") or "").strip() or None
         else:
             guid = fallback_job_id
             title = "Kamu Personeli Alımı"
@@ -221,12 +223,17 @@ class KariyerKapisiAdapter:
             app_end = None
             link = parsed_preview.get("edevlet_url") or None
             ilan_turu = None
+            birim_adi = None
+            apply_url = None
+
+        ilan_no = str(parsed_preview.get("ilN_NO") or "").strip() or None
+        edevlet_url = str(parsed_preview.get("edevlet_url") or "").strip() or None
 
         positions = self.parse_positions(positions_data, ilan_guid=guid)
 
         meta_payload = {
             "ilanTuru": ilan_turu,
-            "ilN_NO": parsed_preview.get("ilN_NO"),
+            "ilN_NO": ilan_no,
             "list_item": list_item,
             "preview": preview_data,
         }
@@ -242,6 +249,11 @@ class KariyerKapisiAdapter:
             source_hash=compute_text_hash(json.dumps(positions_data, ensure_ascii=False)),
             raw_data=raw_json_str,
             positions=positions,
+            ilan_no=ilan_no,
+            ilan_turu=ilan_turu,
+            birim_adi=birim_adi,
+            edevlet_url=edevlet_url,
+            apply_url=apply_url,
         )
 
         return job, positions
@@ -257,6 +269,12 @@ class KariyerKapisiAdapter:
         Convert raw JSON input into typed Job entity and sub-positions.
         Maintains full backward compatibility with legacy fixture structures.
         """
+        ilan_no = None
+        ilan_turu = None
+        birim_adi = None
+        edevlet_url = None
+        apply_url = None
+
         if isinstance(raw_input, dict):
             source_job_id = str(raw_input.get("source_job_id") or raw_input.get("ilanId") or fallback_job_id).strip()
             title = str(raw_input.get("title") or raw_input.get("ilanBaslik") or fallback_title).strip()
@@ -265,6 +283,22 @@ class KariyerKapisiAdapter:
             app_end = to_iso_date(raw_input.get("application_end") or raw_input.get("basvuruBitisTarihi"))
             link = raw_input.get("link") or raw_input.get("ilanUrl")
             raw_positions = raw_input.get("positions") or raw_input.get("pozisyonlar") or []
+
+            raw_ilan_no = raw_input.get("ilan_no") or raw_input.get("ilanNo") or raw_input.get("ilN_NO")
+            if raw_ilan_no:
+                ilan_no = str(raw_ilan_no).strip() or None
+            raw_turu = raw_input.get("ilan_turu") or raw_input.get("ilanTuru")
+            if raw_turu:
+                ilan_turu = str(raw_turu).rstrip(", ").strip() or None
+            raw_birim = raw_input.get("birim_adi") or raw_input.get("birimAdi")
+            if raw_birim:
+                birim_adi = clean_bbcode(str(raw_birim)).strip() or None
+            raw_edevlet = raw_input.get("edevlet_url") or raw_input.get("eDevletServisURL")
+            if raw_edevlet:
+                edevlet_url = str(raw_edevlet).strip() or None
+            raw_apply = raw_input.get("apply_url") or raw_input.get("basvuruLinki")
+            if raw_apply:
+                apply_url = str(raw_apply).strip() or None
         else:
             source_job_id = fallback_job_id
             title = fallback_title
@@ -287,6 +321,11 @@ class KariyerKapisiAdapter:
             source_hash=compute_text_hash(raw_json_str),
             raw_data=raw_json_str,
             positions=positions,
+            ilan_no=ilan_no,
+            ilan_turu=ilan_turu,
+            birim_adi=birim_adi,
+            edevlet_url=edevlet_url,
+            apply_url=apply_url,
         )
 
         return job, positions

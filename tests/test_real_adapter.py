@@ -583,3 +583,82 @@ def test_asama_8_1_import_real_cli_guid_options(real_fixtures_dir: Path, tmp_pat
     )
     assert rc3 == 0
 
+
+def test_asama_8_3_card_generated_from_database_job(real_fixtures_dir: Path, tmp_path: Path):
+    """
+    Asama 8.3: Verify that import-real writes preview/link metadata into the SQLite database,
+    and the Telegram card generated from the DB-fetched Job displays:
+      - 'İlan No:</b> ILN00002935'
+      - correct e-Devlet link ('https://www.turkiye.gov.tr/duzce-universitesi-kariyer-kapisi-kamu-ise-alim')
+      - no 'Başvuru Bağlantısı' line (because apply_url/basvuruLinki is empty)
+      - '28 Ekim 2026, 16:00'
+    """
+    from kamudan.cli import run_import_real
+    from kamudan.handlers.ilanlar_handler import format_position_card
+    from kamudan.repositories.job_repository import JobRepository
+
+    alt_file = str(real_fixtures_dir / "altilanlar_duzce.json")
+    liste_file = str(real_fixtures_dir / "liste_yaniti.json")
+    onizleme_file = str(real_fixtures_dir / "onizleme_duzce.json")
+    test_db = str(tmp_path / "test_asama8_3.sqlite3")
+
+    duzce_guid = "9a12db48-03c8-46f2-8276-adfec8e26efa"
+
+    # 1. Run import-real with all 3 real fixtures and --write=True into temporary DB
+    rc = run_import_real(
+        altilanlar_path=alt_file,
+        liste_path=liste_file,
+        onizleme_path=onizleme_file,
+        ilan_guid=duzce_guid,
+        db_path=test_db,
+        write=True,
+    )
+    assert rc == 0
+
+    # 2. Fetch Job strictly from the SQLite database via JobRepository
+    j_repo = JobRepository(test_db)
+    db_job = j_repo.get_job_by_source_id(duzce_guid)
+    assert db_job is not None
+
+    # Verify that the 5 columns are populated in db_job
+    assert db_job.ilan_no == "ILN00002935"
+    assert db_job.edevlet_url == "https://www.turkiye.gov.tr/duzce-universitesi-kariyer-kapisi-kamu-ise-alim"
+    assert db_job.apply_url is None
+    assert db_job.ilan_turu == "Sözleşmeli Personel İlanları"
+    assert db_job.birim_adi == "PERSONEL DAİRE BAŞKANLIĞI"
+
+    # Also verify get_job_by_id returns the same job with the same fields
+    db_job_by_id = j_repo.get_job_by_id(db_job.id)
+    assert db_job_by_id is not None
+    assert db_job_by_id.ilan_no == "ILN00002935"
+    assert db_job_by_id.edevlet_url == "https://www.turkiye.gov.tr/duzce-universitesi-kariyer-kapisi-kamu-ise-alim"
+
+    # 3. Locate the Hemşire position in db_job
+    pos_hemsire = next((p for p in db_job.positions if "HEMŞİRE" in p.title), None)
+    assert pos_hemsire is not None
+
+    # Match with matching Hemşirelik profile
+    prof_hemsire = Profile(
+        user_id=10,
+        education_level="lisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=10, program_name="Hemşirelik")],
+        qualification_codes=[UserQualificationCode(user_id=10, code="4605", source_type="program")],
+        kpss_records=[UserKPSS(user_id=10, kpss_year=2026, kpss_type="P3", kpss_score=80.0)],
+        cities=[UserCity(user_id=10, city_name="DÜZCE")],
+    )
+    engine = MatchingEngine()
+    match_res = engine.match(prof_hemsire, pos_hemsire)
+    assert match_res.status == MatchingStatus.ESLESIYOR
+
+    # 4. Generate card using db_job fetched from database
+    card = format_position_card(db_job, pos_hemsire, match_res, 1)
+
+    # 5. Assertions on card content
+    assert "İlan No:</b> ILN00002935" in card
+    assert "https://www.turkiye.gov.tr/duzce-universitesi-kariyer-kapisi-kamu-ise-alim" in card
+    assert "e-Devlet Başvurusu" in card
+    assert "Başvuru Bağlantısı" not in card
+    assert "28 Ekim 2026, 16:00" in card
+
+

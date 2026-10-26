@@ -79,7 +79,8 @@ class JobRepository:
             cursor.execute(
                 """
                 SELECT id, source_job_id, title, institution, application_start, application_end,
-                       link, source_hash, raw_data, is_quarantined, quarantine_reason, created_at, updated_at
+                       link, source_hash, raw_data, is_quarantined, quarantine_reason, created_at, updated_at,
+                       ilan_no, ilan_turu, birim_adi, edevlet_url, apply_url
                 FROM jobs
                 WHERE source_job_id = ?
                 """,
@@ -122,6 +123,16 @@ class JobRepository:
                     job.application_end = existing["application_end"]
                 if not job.link and existing["link"]:
                     job.link = existing["link"]
+                if not job.ilan_no and ("ilan_no" in existing.keys() and existing["ilan_no"]):
+                    job.ilan_no = existing["ilan_no"]
+                if not job.ilan_turu and ("ilan_turu" in existing.keys() and existing["ilan_turu"]):
+                    job.ilan_turu = existing["ilan_turu"]
+                if not job.birim_adi and ("birim_adi" in existing.keys() and existing["birim_adi"]):
+                    job.birim_adi = existing["birim_adi"]
+                if not job.edevlet_url and ("edevlet_url" in existing.keys() and existing["edevlet_url"]):
+                    job.edevlet_url = existing["edevlet_url"]
+                if not job.apply_url and ("apply_url" in existing.keys() and existing["apply_url"]):
+                    job.apply_url = existing["apply_url"]
 
                 # Recompute semantic hash after preserving existing verified values
                 new_semantic_hash = compute_semantic_hash(
@@ -146,7 +157,8 @@ class JobRepository:
                     UPDATE jobs
                     SET title = ?, institution = ?, application_start = ?, application_end = ?,
                         link = ?, source_hash = ?, raw_data = ?, is_quarantined = ?,
-                        quarantine_reason = ?, updated_at = ?
+                        quarantine_reason = ?, updated_at = ?,
+                        ilan_no = ?, ilan_turu = ?, birim_adi = ?, edevlet_url = ?, apply_url = ?
                     WHERE id = ?
                     """,
                     (
@@ -160,6 +172,11 @@ class JobRepository:
                         1 if job.is_quarantined else 0,
                         job.quarantine_reason,
                         now,
+                        job.ilan_no,
+                        job.ilan_turu,
+                        job.birim_adi,
+                        job.edevlet_url,
+                        job.apply_url,
                         existing_id,
                     ),
                 )
@@ -171,8 +188,9 @@ class JobRepository:
                     """
                     INSERT INTO jobs (
                         source_job_id, title, institution, application_start, application_end,
-                        link, source_hash, raw_data, is_quarantined, quarantine_reason, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        link, source_hash, raw_data, is_quarantined, quarantine_reason, created_at, updated_at,
+                        ilan_no, ilan_turu, birim_adi, edevlet_url, apply_url
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         job.source_job_id,
@@ -187,6 +205,11 @@ class JobRepository:
                         job.quarantine_reason,
                         now,
                         now,
+                        job.ilan_no,
+                        job.ilan_turu,
+                        job.birim_adi,
+                        job.edevlet_url,
+                        job.apply_url,
                     ),
                 )
                 job_db_id = cursor.lastrowid
@@ -248,11 +271,31 @@ class JobRepository:
             cursor.execute(
                 """
                 SELECT id, source_job_id, title, institution, application_start, application_end,
-                       link, source_hash, raw_data, is_quarantined, quarantine_reason, created_at, updated_at
+                       link, source_hash, raw_data, is_quarantined, quarantine_reason, created_at, updated_at,
+                       ilan_no, ilan_turu, birim_adi, edevlet_url, apply_url
                 FROM jobs
                 WHERE source_job_id = ?
                 """,
                 (source_job_id,),
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None
+            return self._fetch_job_with_positions(cursor, row)
+
+    def get_job_by_id(self, job_id: int) -> Job | None:
+        """Fetch complete job and sub-positions by internal database ID."""
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT id, source_job_id, title, institution, application_start, application_end,
+                       link, source_hash, raw_data, is_quarantined, quarantine_reason, created_at, updated_at,
+                       ilan_no, ilan_turu, birim_adi, edevlet_url, apply_url
+                FROM jobs
+                WHERE id = ?
+                """,
+                (job_id,),
             )
             row = cursor.fetchone()
             if not row:
@@ -270,7 +313,8 @@ class JobRepository:
             cursor.execute(
                 """
                 SELECT id, source_job_id, title, institution, application_start, application_end,
-                       link, source_hash, raw_data, is_quarantined, quarantine_reason, created_at, updated_at
+                       link, source_hash, raw_data, is_quarantined, quarantine_reason, created_at, updated_at,
+                       ilan_no, ilan_turu, birim_adi, edevlet_url, apply_url
                 FROM jobs
                 WHERE is_quarantined = 0
                   AND (application_end IS NULL OR application_end >= ?)
@@ -290,7 +334,8 @@ class JobRepository:
                 cursor.execute(
                     """
                     SELECT id, source_job_id, title, institution, application_start, application_end,
-                           link, source_hash, raw_data, is_quarantined, quarantine_reason, created_at, updated_at
+                           link, source_hash, raw_data, is_quarantined, quarantine_reason, created_at, updated_at,
+                           ilan_no, ilan_turu, birim_adi, edevlet_url, apply_url
                     FROM jobs
                     ORDER BY id DESC
                     """
@@ -299,7 +344,8 @@ class JobRepository:
                 cursor.execute(
                     """
                     SELECT id, source_job_id, title, institution, application_start, application_end,
-                           link, source_hash, raw_data, is_quarantined, quarantine_reason, created_at, updated_at
+                           link, source_hash, raw_data, is_quarantined, quarantine_reason, created_at, updated_at,
+                           ilan_no, ilan_turu, birim_adi, edevlet_url, apply_url
                     FROM jobs
                     WHERE is_quarantined = 0
                     ORDER BY id DESC
@@ -405,6 +451,12 @@ class JobRepository:
             )
             positions.append(pos)
 
+        ilan_no = job_row["ilan_no"] if "ilan_no" in job_row.keys() else None
+        ilan_turu = job_row["ilan_turu"] if "ilan_turu" in job_row.keys() else None
+        birim_adi = job_row["birim_adi"] if "birim_adi" in job_row.keys() else None
+        edevlet_url = job_row["edevlet_url"] if "edevlet_url" in job_row.keys() else None
+        apply_url = job_row["apply_url"] if "apply_url" in job_row.keys() else None
+
         return Job(
             id=job_row["id"],
             source_job_id=job_row["source_job_id"],
@@ -420,4 +472,9 @@ class JobRepository:
             created_at=job_row["created_at"],
             updated_at=job_row["updated_at"],
             positions=positions,
+            ilan_no=ilan_no,
+            ilan_turu=ilan_turu,
+            birim_adi=birim_adi,
+            edevlet_url=edevlet_url,
+            apply_url=apply_url,
         )

@@ -1,8 +1,8 @@
 # KAMUDAN Telegram Botu - Nihai Durum Raporu
 
 **Tarih:** 26 Ekim 2026  
-**Sürüm:** Aşama 8.2 Tamamlandı (Uydurma Değerlerin Kaldırılması ve Gerçek Önizleme İle Doğrulama - Çevrimdışı)  
-**Git Sürümü:** Aşama 8.2 entegrasyonu  
+**Sürüm:** Aşama 8.3 Tamamlandı (Önizleme/Link Alanlarını Veritabanına Kaydet - Çevrimdışı)  
+**Git Sürümü:** Aşama 8.3 entegrasyonu  
 **Genel Üretim Durumu (Production Status):** 🛑 **BLOCKED**
 
 ---
@@ -10,16 +10,21 @@
 ## 🛑 Üretim Durumu: BLOCKED
 
 ### Gerekçe:
-KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (120 test). Ancak:
+KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (122 test). Ancak:
 > **Sistemde henüz canlı ağ çağrısı yapan otomatik periyodik tarama/kazıma (crawler/scraper) servisi ve arka plan iş kuyruğu bulunmamaktadır.**
 
-Aşama 8, 8.1 ve 8.2 ile Kariyer Kapısı'nın herkese açık API uç noktalarına ait veri şeması (`GetIseAlimPage`, `GetAltIlanInfoByIlanIdPublic`, `GetIlanPreviewPublic`) için saf çevrimdışı adaptörler (`parse_list`, `parse_preview`, `parse_positions`, `adapt_real_job`), CLI araçları (`parse-real`, `import-real --ilan-guid`), Türkçe tarih formatlaması, dinamik kaynak bağlantıları, UNRESOLVED iç terim temizliği, tire ile birleşik program adlarının ("İşletme-Maliye") çözümlenmesi ve gerçek önizleme fixture'ı (`onizleme_duzce.json`) ile ILN00002935 / e-Devlet doğrulaması tamamlanmıştır. Ancak test/CI ortamında ağ çağrısı yasaktır ve canlı veri akışı için arka plan kazıma daemon'u henüz yazılmamıştır. Bu nedenle üretim durumu zorunlu olarak **BLOCKED** olarak kalmaya devam etmektedir.
+Aşama 8, 8.1, 8.2 ve 8.3 ile Kariyer Kapısı'nın herkese açık API uç noktalarına ait veri şeması (`GetIseAlimPage`, `GetAltIlanInfoByIlanIdPublic`, `GetIlanPreviewPublic`) için saf çevrimdışı adaptörler (`parse_list`, `parse_preview`, `parse_positions`, `adapt_real_job`), CLI araçları (`parse-real`, `import-real --ilan-guid`), Türkçe tarih formatlaması, dinamik kaynak bağlantıları, UNRESOLVED iç terim temizliği, tire ile birleşik program adlarının ("İşletme-Maliye") çözümlenmesi, Şema v5 migrasyonu ile ilan ve önizleme metadata alanlarının (`ilan_no`, `ilan_turu`, `birim_adi`, `edevlet_url`, `apply_url`) veritabanına kalıcı kaydedilmesi ve kartların doğrudan SQLite'tan okunan `Job` nesnesi üzerinden doğru link ve alanlarla üretilmesi tamamlanmıştır. Ancak test/CI ortamında ağ çağrısı yasaktır ve canlı veri akışı için arka plan kazıma daemon'u henüz yazılmamıştır. Bu nedenle üretim durumu zorunlu olarak **BLOCKED** olarak kalmaya devam etmektedir.
 
 ---
 
 ## 📊 Özellik Durum Matrisi
 
 ### 1. Tamamlanan ve Test Edilen Özellikler (Done & Tested)
+- **Önizleme ve Link Alanlarının Veritabanına Kaydedilmesi (Aşama 8.3):**
+  - **Şema v5 Migrasyonu:** `jobs` tablosuna `ilan_no`, `ilan_turu`, `birim_adi`, `edevlet_url` ve `apply_url` sütunları eklendi. Migrasyon idempotenttir; `kamudan-cli status` şema sürümünü `v5` olarak raporlamaktadır.
+  - **Veritabanı Okuma/Yazma ve Model Eşlemesi:** `Job` veri modeline `ilan_no`, `ilan_turu`, `birim_adi`, `edevlet_url`, `apply_url` alanları eklendi. `JobRepository.upsert_job`, `get_job_by_source_id`, `get_job_by_id`, `list_active_jobs` ve `list_all_jobs` bu sütunları eksiksiz okur ve yazar. `adapt_real_job` ve `adapt_job` yolları bu alanları doldurur (fixture'da yoksa NULL).
+  - **Veritabanından Çekilen Job İle Kart Üretimi:** Kart (`format_position_card`) ve detay (`format_position_detail`) görünümü bellekteki nesneden değil, doğrudan SQLite'tan çekilen `Job` üzerinden `İlan No`, `e-Devlet Başvurusu` ve `Başvuru Bağlantısı` satırlarını gösterir. Boş alanlar gizlenir.
+  - **Doğrulama ve Geriye Dönük Uyumluluk:** Düzce gerçek fixture'ları ile geçici DB'ye `import-real` üzerinden yazılan ve `JobRepository` ile DB'den okunan Hemşire kartında `🆔 <b>İlan No:</b> ILN00002935`, e-Devlet linki, `28 Ekim 2026, 16:00` tarihi doğrulandı; boş olan `basvuruLinki` nedeniyle "Başvuru Bağlantısı" satırının gizlendiği teyit edildi. v4 şemalı bir veritabanının v5'e sıfır veri kaybıyla yükseltildiği birim testle kanıtlandı. Test paketi 122 teste ulaştı.
 - **Gerçek Önizleme ve Doğrulama (Aşama 8.2):**
   - Gerçek Kariyer Kapısı önizleme fixture'ı (`tests/fixtures/gercek/onizleme_duzce.json`) hiçbir alanı değiştirilmeden doğrudan entegre edildi.
   - Kartlarda gerçek ilan no: `🆔 <b>İlan No:</b> ILN00002935`, gerçek e-Devlet linki: `https://www.turkiye.gov.tr/duzce-universitesi-kariyer-kapisi-kamu-ise-alim` görüntülendi.

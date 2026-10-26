@@ -223,6 +223,11 @@ class Job:
     created_at: str | None = None
     updated_at: str | None = None
     positions: list[JobPosition] = field(default_factory=list)
+    ilan_no: str | None = None
+    ilan_turu: str | None = None
+    birim_adi: str | None = None
+    edevlet_url: str | None = None
+    apply_url: str | None = None
 
 
 @dataclass(slots=True)

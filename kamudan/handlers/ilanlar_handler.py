@@ -152,23 +152,30 @@ def extract_job_links_and_meta(job: Job) -> tuple[str, str | None, str | None, s
     else:
         ilan_sayfasi_url = template
 
-    basvuru_linki = None
-    edevlet_url = None
-    iln_no = None
+    # Primary source: typed fields stored on Job from database
+    iln_no = str(job.ilan_no).strip() if job.ilan_no and str(job.ilan_no).strip() else None
+    edevlet_url = str(job.edevlet_url).strip() if job.edevlet_url and str(job.edevlet_url).strip() else None
+    basvuru_linki = str(job.apply_url).strip() if job.apply_url and str(job.apply_url).strip() else None
 
-    if job.raw_data:
+    # Fallback to parsing raw_data if not found on Job
+    if (not iln_no or not edevlet_url or not basvuru_linki) and job.raw_data:
         try:
             raw_meta = json.loads(job.raw_data)
             if isinstance(raw_meta, dict):
-                iln_no = raw_meta.get("ilN_NO") or raw_meta.get("preview", {}).get("ilN_NO")
+                if not iln_no:
+                    raw_no = raw_meta.get("ilN_NO") or raw_meta.get("preview", {}).get("ilN_NO")
+                    if raw_no:
+                        iln_no = str(raw_no).strip() or None
                 list_item = raw_meta.get("list_item") or {}
-                b_link = list_item.get("basvuruLinki") or raw_meta.get("basvuruLinki")
-                if b_link and str(b_link).strip():
-                    basvuru_linki = str(b_link).strip()
+                if not basvuru_linki:
+                    b_link = list_item.get("basvuruLinki") or raw_meta.get("basvuruLinki")
+                    if b_link and str(b_link).strip():
+                        basvuru_linki = str(b_link).strip()
                 prev = raw_meta.get("preview") or {}
-                ed_url = prev.get("eDevletServisURL") or prev.get("edevlet_url") or raw_meta.get("edevlet_url")
-                if ed_url and str(ed_url).strip():
-                    edevlet_url = str(ed_url).strip()
+                if not edevlet_url:
+                    ed_url = prev.get("eDevletServisURL") or prev.get("edevlet_url") or raw_meta.get("edevlet_url")
+                    if ed_url and str(ed_url).strip():
+                        edevlet_url = str(ed_url).strip()
         except Exception:
             pass
 
