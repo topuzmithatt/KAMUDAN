@@ -270,6 +270,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     import_real_parser.add_argument("--altilanlar", required=True, help="Alt ilanlar / pozisyonlar JSON dosyası")
     import_real_parser.add_argument("--liste", default=None, help="İlan arama liste yanıtı JSON dosyası (isteğe bağlı)")
     import_real_parser.add_argument("--onizleme", default=None, help="İlan önizleme JSON dosyası (isteğe bağlı)")
+    import_real_parser.add_argument("--ilan-guid", default=None, help="İlan GUID (belirtilmezse kurum eşleşmesinden türetilir)")
     import_real_parser.add_argument("--db", required=True, help="Hedef SQLite veritabanı yolu (üretim DB kabul edilmez)")
     import_real_parser.add_argument("--write", action="store_true", default=False, help="Veritabanına gerçekten yazar (varsayılan: dry-run)")
 
@@ -306,6 +307,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             db_path=args.db,
             liste_path=args.liste,
             onizleme_path=args.onizleme,
+            ilan_guid=getattr(args, "ilan_guid", None),
             write=args.write,
         )
 
@@ -478,6 +480,7 @@ def run_import_real(
     db_path: str,
     liste_path: str | None = None,
     onizleme_path: str | None = None,
+    ilan_guid: str | None = None,
     write: bool = False,
 ) -> int:
     """Import real Kariyer Kapısı feed files into a designated test database, strictly refusing production DB writes."""
@@ -499,6 +502,8 @@ def run_import_real(
         return 1
 
     import json
+    import re
+    from kamudan.repositories.qualification_repository import normalize_tr
     from kamudan.scrapers.kariyer_kapisi_adapter import KariyerKapisiAdapter
 
     with open(altilanlar_p, "r", encoding="utf-8-sig") as f:
@@ -507,13 +512,67 @@ def run_import_real(
     list_item = None
     if liste_path:
         liste_p = Path(liste_path)
-        if liste_p.exists():
-            with open(liste_p, "r", encoding="utf-8-sig") as f:
-                liste_raw = json.load(f)
-            temp_adapter = KariyerKapisiAdapter()
-            all_listings = temp_adapter.parse_list(liste_raw)
-            duzce_item = next((it for it in all_listings if "DÜZCE" in it["kurum_adi"].upper()), None)
-            list_item = duzce_item["raw"] if duzce_item else (all_listings[0]["raw"] if all_listings else None)
+        if not liste_p.exists():
+            print(f"HATA: Liste dosyası bulunamadı: {liste_path}", file=sys.stderr)
+            return 1
+        with open(liste_p, "r", encoding="utf-8-sig") as f:
+            liste_raw = json.load(f)
+        temp_adapter = KariyerKapisiAdapter()
+        all_listings = temp_adapter.parse_list(liste_raw)
+
+        if ilan_guid:
+            selected = next((it for it in all_listings if it["guid"] == ilan_guid.strip()), None)
+            if not selected:
+                print(f"HATA: Belirtilen --ilan-guid ('{ilan_guid}') liste dosyasında bulunamadı.", file=sys.stderr)
+                print("Liste dosyasındaki mevcut ilanlar:", file=sys.stderr)
+                for it in all_listings[:10]:
+                    print(f"  - {it['guid']} | {it['kurum_adi']} | {it['ilan_baslik']}", file=sys.stderr)
+                if len(all_listings) > 10:
+                    print(f"  ... ve {len(all_listings)-10} ilan daha.", file=sys.stderr)
+                return 1
+            list_item = selected["raw"]
+        else:
+            # Check institution match against positions_data content / cities
+            cities = set()
+            for p in positions_data:
+                for k in p.get("kontenjanList") or []:
+                    il_str = k.get("il") or ""
+                    city_main = il_str.split("/")[0].strip()
+                    if city_main:
+                        cities.add(normalize_tr(city_main))
+
+            matched_candidates = []
+            for it in all_listings:
+                k_norm = normalize_tr(it["kurum_adi"])
+                if any(c in k_norm for c in cities if len(c) >= 3):
+                    matched_candidates.append(it)
+
+            if len(matched_candidates) == 1:
+                list_item = matched_candidates[0]["raw"]
+            elif len(all_listings) == 1:
+                list_item = all_listings[0]["raw"]
+            else:
+                if len(matched_candidates) > 1:
+                    print(
+                        f"HATA: Liste dosyasında alt ilanlarla eşleşen birden fazla kurum bulundu ({len(matched_candidates)} adet). "
+                        "Lütfen --ilan-guid parametresi ile belirli bir ilan seçin.",
+                        file=sys.stderr,
+                    )
+                    print("Eşleşen adaylar:", file=sys.stderr)
+                    for c in matched_candidates:
+                        print(f"  - {c['guid']} | {c['kurum_adi']} | {c['ilan_baslik']}", file=sys.stderr)
+                else:
+                    print(
+                        "HATA: Liste dosyasında alt ilanlarla eşleşen bir kurum bulunamadı. "
+                        "Lütfen --ilan-guid parametresi ile hedef ilanı belirtin.",
+                        file=sys.stderr,
+                    )
+                    print("Liste dosyasındaki mevcut adaylar:", file=sys.stderr)
+                    for it in all_listings[:10]:
+                        print(f"  - {it['guid']} | {it['kurum_adi']} | {it['ilan_baslik']}", file=sys.stderr)
+                    if len(all_listings) > 10:
+                        print(f"  ... ve {len(all_listings)-10} ilan daha.", file=sys.stderr)
+                return 1
 
     preview_data = None
     if onizleme_path:
@@ -533,12 +592,13 @@ def run_import_real(
     else:
         q_repo = QualificationRepository()
 
+    fallback_id = ilan_guid.strip() if ilan_guid else "KK-REAL-DUZCE"
     adapter = KariyerKapisiAdapter(qualification_repo=q_repo)
     job, positions = adapter.adapt_real_job(
         list_item=list_item,
         positions_data=positions_data,
         preview_data=preview_data,
-        fallback_job_id="KK-REAL-DUZCE",
+        fallback_job_id=fallback_id,
     )
 
     if not write:

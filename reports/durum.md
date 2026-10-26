@@ -1,8 +1,8 @@
 # KAMUDAN Telegram Botu - Nihai Durum Raporu
 
 **Tarih:** 26 Ekim 2026  
-**Sürüm:** Aşama 8 Tamamlandı (Gerçek Kaynak Adaptörü - Çevrimdışı)  
-**Git Sürümü:** Aşama 8 entegrasyonu  
+**Sürüm:** Aşama 8.1 Tamamlandı (Kart/Mesaj Düzeltmeleri ve Gerçek Veri İyileştirmeleri - Çevrimdışı)  
+**Git Sürümü:** Aşama 8.1 entegrasyonu  
 **Genel Üretim Durumu (Production Status):** 🛑 **BLOCKED**
 
 ---
@@ -10,24 +10,39 @@
 ## 🛑 Üretim Durumu: BLOCKED
 
 ### Gerekçe:
-KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (113 test). Ancak:
+KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (118 test). Ancak:
 > **Sistemde henüz canlı ağ çağrısı yapan otomatik periyodik tarama/kazıma (crawler/scraper) servisi ve arka plan iş kuyruğu bulunmamaktadır.**
 
-Aşama 8 ile Kariyer Kapısı'nın herkese açık üç API uç noktasına ait veri şeması (`GetIseAlimPage`, `GetAltIlanInfoByIlanIdPublic`, `GetIlanPreviewPublic`) için saf çevrimdışı adaptörler (`parse_list`, `parse_preview`, `parse_positions`, `adapt_real_job`) ve CLI araçları (`parse-real`, `import-real`) tamamlanmıştır. Ancak test/CI ortamında ağ çağrısı yasaktır ve canlı veri akışı için arka plan kazıma daemon'u henüz yazılmamıştır. Bu nedenle üretim durumu zorunlu olarak **BLOCKED** olarak kalmaya devam etmektedir.
+Aşama 8 ve 8.1 ile Kariyer Kapısı'nın herkese açık API uç noktalarına ait veri şeması (`GetIseAlimPage`, `GetAltIlanInfoByIlanIdPublic`, `GetIlanPreviewPublic`) için saf çevrimdışı adaptörler (`parse_list`, `parse_preview`, `parse_positions`, `adapt_real_job`), CLI araçları (`parse-real`, `import-real --ilan-guid`), Türkçe tarih formatlaması, dinamik kaynak bağlantıları, UNRESOLVED iç terim temizliği ve çoklu program listesi eleme kuralları tamamlanmıştır. Ancak test/CI ortamında ağ çağrısı yasaktır ve canlı veri akışı için arka plan kazıma daemon'u henüz yazılmamıştır. Bu nedenle üretim durumu zorunlu olarak **BLOCKED** olarak kalmaya devam etmektedir.
 
 ---
 
 ## 📊 Özellik Durum Matrisi
 
 ### 1. Tamamlanan ve Test Edilen Özellikler (Done & Tested)
+- **Kart ve Mesaj İyileştirmeleri (Aşama 8.1):**
+  - **Türkçe Tarih Biçimi:** Kartlarda ve pozisyon detay ekranında ham ISO (`2026-10-28T16:00:00`) yerine yerel Türkçe tarih formatı (`28 Ekim 2026, 16:00`). Saat 00:00 ise saat bilgisi gizlenir (`28 Ekim 2026`). Sıralama arka planda ISO string üzerinden bozulmadan devam eder.
+  - **Kaynak Bağlantıları ve İlan No:**
+    - `ILAN_URL_TEMPLATE` varsayılan değeri `https://kariyerkapisi.gov.tr/IlanDetay?i={guid}` olarak ayarlandı (.env'de yoksa bu varsayılan kullanılır).
+    - Kartta ve detayda "İlan Sayfası" bağlantısı HTML `<a>` ve `html.escape` ile HER ZAMAN gösterilir; asla "belirtilmemiş" yazılmaz (Düzce örneği için tam URL: `https://kariyerkapisi.gov.tr/IlanDetay?i=9a12db48-03c8-46f2-8276-adfec8e26efa`).
+    - API listesinde `basvuruLinki` doluysa ayrı satırda "Başvuru Bağlantısı" bağlantısı gösterilir.
+    - Önizleme verisinde `eDevletServisURL` varsa ayrı satırda "e-Devlet Başvurusu" bağlantısı gösterilir.
+    - Önizleme verisinde `ilN_NO` varsa `🆔 <b>İlan No:</b> ILNxxxxxxx` gösterilir; önizleme yoksa bu satır gizlenir.
+  - **İç Terim Gösteriminin Temizlenmesi:** Kartlardan ve detay ekranından kullanıcıyı yanıltabilecek "UNRESOLVED", "Belirsiz / UNRESOLVED" gibi iç teknik terimler tamamen kaldırıldı:
+    - Kodu çözülmüş ve profille uyuşmayan pozisyonda: `"Uyumsuz: Öğrenim Şartı (nitelik/program uyuşmuyor)"`.
+    - Belirsiz pozisyonda: `"Belirsiz: Öğrenim şartı ilandaki program listesiyle doğrulanamadı"`.
+  - **Çoklu Program Listesi Kararı:** Kodu çözülemeyen çoklu program listeli pozisyonlarda (örn: Büro Personeli):
+    - İlan program listesi eksiksiz ayrıştırılmış ve adayın bölümüyle hiçbir örtüşme yoksa (normalize edilmiş tam eşleşme veya ortak anlamlı kelime kökü yoksa) durum doğrudan `UYUMSUZ`, gerekçe: `"Bölümünüz ilandaki program listesinde yok"`.
+    - Kısmi örtüşme (örn: adayın bölümü "İşletme Yönetimi") veya güvenilir olmayan liste ayrıştırmasında `BELİRSİZ`.
+    - Listede birebir geçen bölümü olan aday için (örn: "Muhasebe" veya "İşletme") `EŞLEŞİYOR` ("program adı eşleşti: X").
+  - **CLI `import-real --ilan-guid`:** `--ilan-guid <guid>` opsiyonel parametresi eklendi. Belirtilmezse liste içindeki tek kurum eşleşmesi otomatik kullanılır; birden fazla veya hiç yoksa adaylar kılavuz formatında listelenerek hata verilir.
 - **Çevrimdışı Gerçek Kaynak Adaptörü (Aşama 8):**
   - Kariyer Kapısı API liste (`parse_list`), önizleme (`parse_preview`) ve alt ilanlar (`parse_positions`) saf ayrıştırıcıları.
   - Kesin kimlik politikası: `source_job_id = ilan guid`, `source_position_id = "{ilan guid}:{degerlemeAsamalariGuid}"`.
-  - BBCode (`[justify]`, `[size=..]`, vb.), `\u00A0` ve mükerrer boşluk temizliği; `ilanTuru` sonundaki virgülün temizlenmesi; ISO tarih standardizasyonu.
+  - BBCode (`[justify]`, `[size=..]`, vb.), `\u00A0` ve mükerrer boşluk temizliği; `ilanTuru` sonundaki virgülün temizlenmesi.
   - `sinavsizAsama=1` veya "KPSS şartı aranmamaktadır" ifadelerinde `kpss_required = False` tespiti (örn: Eczacı pozisyonu).
-  - Yeni kontrol edilen şart: *"İlan tarihi itibariyle Yükseköğretim kurumlarının herhangi bir programından mezun olmamak"*. Ortaöğretim pozisyonunda bu şart varsa ve adayın önlisans/lisans/yüksek lisans eğitimi varsa pozisyon doğrudan `UYUMSUZ` olarak işaretlenir ve gerekçe kartta ve detayda gösterilir.
-  - CLI `parse-real <liste|altilanlar|onizleme> <dosya>`: Ham JSON'u ayrıştırıp kod çıktısı olarak Markdown tablosu basma.
-  - CLI `import-real`: Liste, alt ilanlar ve önizleme dosyalarını test DB'sine aktarma (üretim `KAMUDAN_DB` koruması ve `--write` zorunluluğu).
+  - Yükseköğretim mezunu olmama şartı tespiti ve ortaöğretim pozisyonunda yükseköğretim mezunu adayı `UYUMSUZ` yapma kuralı.
+  - CLI `parse-real <liste|altilanlar|onizleme> <dosya>` ve `import-real` araçları.
 - **Veritabanı ve Şema Yönetimi:** SQLite3, transactional bağlantı yöneticisi, yabancı anahtar kısıtları (`PRAGMA foreign_keys = ON`), idempotent şema migrasyonları (v1 ilk şema, v2 program_id bağlantısı, v3 çoklu KPSS tablosu, v4 advertisement_title alanı).
 - **Nitelik Kodları Sözlüğü:** Resmi ÖSYM CSV kaynakları (ortaöğretim: 158, önlisans: 316, lisans: 524; toplam 998 satır) ve sürüm kontrollü içe aktarma mekanizması (`import-qualifications`).
 - **Kullanıcı Profil Sihirbazı (`/profil`):** Eğitim düzeyi, metin tabanlı bölüm girişi, çift doğrulamalı nitelik kodu ataması, benzer bölüm öneri motoru, genel kadro (2001/3001/4001) izni ve dinamik il seçimi.
@@ -43,18 +58,12 @@ Aşama 8 ile Kariyer Kapısı'nın herkese açık üç API uç noktasına ait ve
   - HTML formatlama ve tam XSS/kaçırma güvenliği (`html.escape`).
   - Başlıkta ilan numarası ve pozisyon adını koruyan `advertisement_title` gösterimi.
   - Kontrol edilmeyen şartların hem kartlarda hem detayda her satırda madde imiyle (`• `) listelenmesi.
-  - KPSS durum mesajlarının açıkça ayrıştırılması (kayıt yok / puan türü boş / puan türü uyuşmuyor: istenen vs adayın).
-  - Profilinde türü boş KPSS kaydı olan kullanıcılar için liste tepesinde tek satırlık uyarı başlığı.
   - Sayfalama (5 kart / sayfa) ve sayfa değiştiğinde dinamik detay butonları.
   - Uyumsuz ilanları varsayılan gizleme ve "Uyumsuzları da göster" butonuyla açma.
 - **Hafif Yönetim CLI (`kamudan-cli`):**
-  - `status`: Salt okunur veritabanı yolu, şema sürümü, nitelik kodu sayıları, kayıtlı/aktif ilan ve pozisyon sayaçları.
-  - `parse-real`: Gerçek kaynak JSON ayrıştırma ve kod çıktısı tablosu basma.
-  - `import-real`: Gerçek kaynak JSON dosyalarını test veritabanına aktarma (üretim DB korumalı).
-  - `import-fixture`: Fixture verilerini test/demo DB'ye aktarma (üretim DB korumalı).
-  - `show-fixture`: Fixture JSON verisi ile ayrıştırıcı çıktılarını yan yana konsol tablosunda gösterme.
+  - `status`, `parse-real`, `import-real`, `import-fixture`, `show-fixture`, `import-qualifications`.
 - **Güvenlik ve Çakışma Yönetimi:**
-  - `telegram.error.Conflict` (başka kopya çalışıyor) hatasında traceback basmadan tek satır Türkçe uyarı basma ve art arda 3 hatadan sonra temiz kapanma (`stop_running`).
+  - `telegram.error.Conflict` hatasında temiz Türkçe uyarı ve 3 tekrarda kapanma.
   - `SensitiveDataFilter` ile loglarda Bot Token maskeleme (`[REDACTED_BOT_TOKEN]`).
   - `.env` ve `*.sqlite3` dosyalarının `.gitignore` altında güvene alınması.
   - Botun kendiliğinden mesaj atmaması, zamanlanmış arka plan görevi bulunmaması.
@@ -74,8 +83,8 @@ Aşama 8 ile Kariyer Kapısı'nın herkese açık üç API uç noktasına ait ve
 
 1. **Kurum Alımlarında Nitelik Kodu Bulunmaması ve Metin Tabanlı Çözümleme:**
    Kurumların kendi açıktan alımlarında ÖSYM nitelik kodları yer almaz (bu kodlar yalnızca ÖSYM merkezi yerleştirmelerinde bulunur). Eşleştirme ilan metnine ve program adlarına dayanır. Kod yalnızca metinden kesin ve güvenli biçimde türetilebiliyorsa (örn. genel lise için 2001, önlisans için 3001, lisans için 4001) üretilir; aksi halde ilgili koşul `UNRESOLVED` kalır. Asla kod uydurulmaz.
-2. **Çözülemeyen Program Listeleri (Doğrulanamayanlar Listesi Şişmesi):**
-   İlan metninde birden fazla bölüm adı metin içinde açıkça sayılmış ancak resmi nitelik koduna çözülememişse (`UNRESOLVED`), adayın bölüm adı bu listede birebir yer almıyorsa bot adayı haksız yere elememek için `UYUMSUZ` değil `BELİRSİZ` kararı vermektedir. Bu durum çok sayıda pozisyonun "Doğrulanamayanlar" listesinde birikmesine ve listenin şişmesine neden olabilir.
+2. **Çözülemeyen Çoklu Program Listesi Kararı:**
+   İlan metninde birden fazla bölüm adı eksiksiz ayrıştırılmış ancak resmi bir nitelik koduna çözülememişse (örn. Büro Personeli): adayın bölümü listede tam eşleşiyorsa `EŞLEŞİYOR` ("program adı eşleşti: X"); kısmi örtüşme varsa veya liste ayrıştırması güvenilir değilse `BELİRSİZ`; adayın hiçbir bölümü listedeki program adlarıyla örtüşmüyorsa (normalize tam eşleşme veya ortak anlamlı kök yoksa) pozisyon doğrudan `UYUMSUZ` olarak değerlendirilir ("Bölümünüz ilandaki program listesinde yok"). Bu kural "Doğrulanamayanlar" listesinin gereksiz şişmesini önler.
 3. **Kesin Pozisyon Kimliği:**
    Kariyer Kapısı alımlarında `source_job_id = ilan guid`, pozisyon kimliği ise `{ilan guid}:{degerlemeAsamalariGuid}` olarak belirlenmiştir. Her iki GUID de API yanıtlarında kalıcıdır.
 4. **KPSS Yıl Kuralı:**
@@ -91,5 +100,3 @@ Aşama 8 ile Kariyer Kapısı'nın herkese açık üç API uç noktasına ait ve
    - Kariyer Kapısı herkese açık API uç noktalarına doğrudan HTTP POST istekleri ile periyodik bir tarayıcı (crawler) servisi yazılması uygun mudur?
 2. **Otomatik Tarama Modeli ve Zamanlama:**
    - Canlı tarayıcı ayrı bir bağımsız arka plan servisi (daemon / systemd timer / cron) olarak mı çalışmalı? Günlük tarama saati ve sıklığı ne olmalıdır?
-3. **Program Adı Eşleşmeyen İlanların Statüsü:**
-   - İlanda sayılan programlar arasında adayın bölümü açıkça yer almıyorsa, sonucun `BELİRSİZ` yerine doğrudan `UYUMSUZ` olarak değerlendirilmesi istenir mi? (Şu anki temkinli davranış: Hatalı elemeyi önlemek amacıyla `BELİRSİZ` bırakılmaktadır).

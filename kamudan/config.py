@@ -61,6 +61,11 @@ KAMUDAN_DB: Path = resolve_db_path()
 # Telegram Configuration
 TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 
+# Job Detail URL Template (default points to Kariyer Kapısı public detail page)
+ILAN_URL_TEMPLATE: str = os.getenv(
+    "ILAN_URL_TEMPLATE", "https://kariyerkapisi.gov.tr/IlanDetay?i={guid}"
+).strip()
+
 # KPSS Year Configuration
 MIN_KPSS_YEAR: int = int(os.getenv("MIN_KPSS_YEAR", "2000"))
 

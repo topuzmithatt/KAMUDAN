@@ -309,3 +309,244 @@ def test_synthetic_no_higher_education_fixture():
     res = engine.match(prof_lisans, pos)
     assert res.status == MatchingStatus.UYUMSUZ
     assert "no_higher_education" in res.conflicted_fields
+
+
+def test_asama_8_1_turkish_date_formatting():
+    """Verify Turkish date formatting in cards and details."""
+    from kamudan.handlers.ilanlar_handler import format_turkish_date
+
+    assert format_turkish_date("2026-10-28T16:00:00") == "28 Ekim 2026, 16:00"
+    assert format_turkish_date("2026-10-28T00:00:00") == "28 Ekim 2026"
+    assert format_turkish_date("2026-10-28") == "28 Ekim 2026"
+    assert format_turkish_date("2026-10-14T08:30:00") == "14 Ekim 2026, 08:30"
+    assert format_turkish_date(None) == "belirtilmemiş"
+    assert format_turkish_date("belirtilmemiş") == "belirtilmemiş"
+
+
+def test_asama_8_1_card_links_and_duzce_guid_url(adapter: KariyerKapisiAdapter, real_fixtures_dir: Path):
+    """Verify Düzce guid URL template, always-visible İlan Sayfası, basvuruLinki, eDevletServisURL, and ilN_NO."""
+    from kamudan.handlers.ilanlar_handler import format_position_card, format_position_detail
+    from kamudan.models import Job, JobPosition, MatchResult, MatchingStatus
+
+    duzce_guid = "9a12db48-03c8-46f2-8276-adfec8e26efa"
+
+    # Case A: Real Düzce listing with basvuruLinki and preview data
+    with open(real_fixtures_dir / "liste_yaniti.json", "r", encoding="utf-8-sig") as f:
+        liste_data = json.load(f)
+    with open(real_fixtures_dir / "altilanlar_duzce.json", "r", encoding="utf-8-sig") as f:
+        altilanlar_data = json.load(f)
+
+    duzce_list_item = next(it for it in liste_data["searchIlan"] if it.get("guid") == duzce_guid)
+    # Simulate non-empty basvuruLinki and preview data
+    list_item_with_link = dict(duzce_list_item)
+    list_item_with_link["basvuruLinki"] = "https://kariyerkapisi.gov.tr/BasvuruYap?i=9a12db48"
+
+    preview_sample = {
+        "ilN_NO": "ILN02145781",
+        "eDevletServisURL": "https://turkiye.gov.tr/isealim-duzce",
+        "kontenjan": 18,
+    }
+
+    job, positions = adapter.adapt_real_job(
+        list_item=list_item_with_link,
+        positions_data=altilanlar_data,
+        preview_data=preview_sample,
+    )
+
+    pos = positions[0]
+    res = MatchResult(
+        status=MatchingStatus.ESLESIYOR,
+        position_title=pos.title,
+        matched_fields=["education", "kpss", "city"],
+        explanation="Profil bilgilerinize göre eşleşiyor.",
+    )
+
+    card = format_position_card(job, pos, res, index_on_page=1)
+    detail = format_position_detail(job, pos)
+
+    # 1. Exact URL for Düzce guid
+    expected_url = f"https://kariyerkapisi.gov.tr/IlanDetay?i={duzce_guid}"
+    assert f'<a href="{expected_url}">İlan Sayfası</a>' in card
+    assert f'<a href="{expected_url}">İlan Sayfası</a>' in detail
+    assert "Kaynak Linki: belirtilmemiş" not in card
+
+    # 2. Date formatting (no raw ISO 'T16:00:00')
+    assert "28 Ekim 2026, 16:00" in card
+    assert "T16:00:00" not in card
+
+    # 3. basvuruLinki -> Başvuru Bağlantısı line
+    assert "Başvuru Bağlantısı" in card
+    assert 'href="https://kariyerkapisi.gov.tr/BasvuruYap?i=9a12db48"' in card
+
+    # 4. eDevletServisURL -> e-Devlet Başvurusu line
+    assert "e-Devlet Başvurusu" in card
+    assert 'href="https://turkiye.gov.tr/isealim-duzce"' in card
+
+    # 5. ilN_NO -> İlan No line
+    assert "İlan No:</b> ILN02145781" in card
+
+    # Case B: Without preview or basvuruLinki -> lines hidden cleanly
+    job_bare, positions_bare = adapter.adapt_real_job(
+        list_item=duzce_list_item,  # basvuruLinki is empty in raw fixture
+        positions_data=altilanlar_data,
+        preview_data=None,
+    )
+    card_bare = format_position_card(job_bare, positions_bare[0], res, index_on_page=1)
+    assert "İlan No:" not in card_bare
+    assert "Başvuru Bağlantısı" not in card_bare
+    assert "e-Devlet Başvurusu" not in card_bare
+    assert f'<a href="{expected_url}">İlan Sayfası</a>' in card_bare
+
+
+def test_asama_8_1_no_unresolved_internal_terms_in_cards(adapter: KariyerKapisiAdapter, real_fixtures_dir: Path):
+    """Verify that user-facing card text never exposes UNRESOLVED jargon."""
+    from kamudan.handlers.ilanlar_handler import format_position_card
+
+    with open(real_fixtures_dir / "liste_yaniti.json", "r", encoding="utf-8-sig") as f:
+        liste_data = json.load(f)
+    with open(real_fixtures_dir / "altilanlar_duzce.json", "r", encoding="utf-8-sig") as f:
+        altilanlar_data = json.load(f)
+
+    duzce_list_item = next(it for it in liste_data["searchIlan"] if it.get("guid") == "9a12db48-03c8-46f2-8276-adfec8e26efa")
+    job, positions = adapter.adapt_real_job(list_item=duzce_list_item, positions_data=altilanlar_data)
+
+    engine = MatchingEngine()
+
+    # User with Hemşirelik applying to Mühendis (Makine, #2) -> UYUMSUZ
+    prof_hemsire = Profile(
+        user_id=88,
+        education_level="lisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=88, program_name="Hemşirelik")],
+        qualification_codes=[UserQualificationCode(user_id=88, code="4605", source_type="program")],
+        kpss_records=[UserKPSS(user_id=88, kpss_year=2026, kpss_type="P3", kpss_score=85.0)],
+        cities=[UserCity(user_id=88, city_name="DÜZCE")],
+    )
+
+    pos_muhendis = positions[1]
+    res_muhendis = engine.match(prof_hemsire, pos_muhendis)
+    card_muhendis = format_position_card(job, pos_muhendis, res_muhendis, index_on_page=2)
+
+    # Must NOT contain UNRESOLVED
+    assert "UNRESOLVED" not in card_muhendis
+    assert "Belirsiz / UNRESOLVED" not in card_muhendis
+    assert "Uyumsuz: Öğrenim Şartı (nitelik/program uyuşmuyor)" in card_muhendis
+
+    # User with İşletme Yönetimi applying to Büro Personeli (#1) -> BELİRSİZ
+    prof_isletme_yonetimi = Profile(
+        user_id=89,
+        education_level="lisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=89, program_name="İşletme Yönetimi")],
+        qualification_codes=[],
+        kpss_records=[UserKPSS(user_id=89, kpss_year=2026, kpss_type="P3", kpss_score=80.0)],
+        cities=[UserCity(user_id=89, city_name="DÜZCE")],
+    )
+    pos_buro = positions[0]
+    res_buro = engine.match(prof_isletme_yonetimi, pos_buro)
+    card_buro = format_position_card(job, pos_buro, res_buro, index_on_page=1)
+
+    assert "UNRESOLVED" not in card_buro
+    assert "Belirsiz: Öğrenim şartı ilandaki program listesiyle doğrulanamadı" in card_buro
+
+
+def test_asama_8_1_program_list_elimination_rules(adapter: KariyerKapisiAdapter, real_fixtures_dir: Path):
+    """
+    Test Büro Personeli program list decision rules:
+    - Hemşirelik -> UYUMSUZ ('Bölümünüz ilandaki program listesinde yok')
+    - Muhasebe -> EŞLEŞİYOR ('program adı eşleşti: Muhasebe')
+    - İşletme Yönetimi -> BELİRSİZ (partial overlap)
+    """
+    with open(real_fixtures_dir / "altilanlar_duzce.json", "r", encoding="utf-8-sig") as f:
+        altilanlar_data = json.load(f)
+
+    positions = adapter.parse_positions(altilanlar_data, ilan_guid="KK-DUZCE")
+    pos_buro = positions[0]
+
+    engine = MatchingEngine()
+
+    # 1. Hemşirelik -> UYUMSUZ
+    prof_hemsire = Profile(
+        user_id=1,
+        education_level="lisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=1, program_name="Hemşirelik")],
+        qualification_codes=[UserQualificationCode(user_id=1, code="4605", source_type="program")],
+        kpss_records=[UserKPSS(user_id=1, kpss_year=2026, kpss_type="P3", kpss_score=85.0)],
+        cities=[UserCity(user_id=1, city_name="DÜZCE")],
+    )
+    res_h = engine.match(prof_hemsire, pos_buro)
+    assert res_h.status == MatchingStatus.UYUMSUZ
+    assert "education" in res_h.conflicted_fields
+    assert "Bölümünüz ilandaki program listesinde yok" in res_h.explanation
+
+    # 2. Muhasebe -> EŞLEŞİYOR
+    prof_muhasebe = Profile(
+        user_id=2,
+        education_level="lisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=2, program_name="Muhasebe")],
+        qualification_codes=[],
+        kpss_records=[UserKPSS(user_id=2, kpss_year=2026, kpss_type="P3", kpss_score=80.0)],
+        cities=[UserCity(user_id=2, city_name="DÜZCE")],
+    )
+    res_m = engine.match(prof_muhasebe, pos_buro)
+    assert res_m.status == MatchingStatus.ESLESIYOR
+    assert "education" in res_m.matched_fields
+    assert any("program adı eşleşti: Muhasebe" in note for note in res_m.evidence_notes)
+
+    # 3. İşletme Yönetimi -> BELİRSİZ
+    prof_part = Profile(
+        user_id=3,
+        education_level="lisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=3, program_name="İşletme Yönetimi")],
+        qualification_codes=[],
+        kpss_records=[UserKPSS(user_id=3, kpss_year=2026, kpss_type="P3", kpss_score=80.0)],
+        cities=[UserCity(user_id=3, city_name="DÜZCE")],
+    )
+    res_p = engine.match(prof_part, pos_buro)
+    assert res_p.status == MatchingStatus.BELIRSIZ
+    assert "education" in res_p.unverified_fields
+
+
+def test_asama_8_1_import_real_cli_guid_options(real_fixtures_dir: Path, tmp_path: Path):
+    """Test import-real CLI options: --ilan-guid valid, invalid, and auto-detection."""
+    from kamudan.cli import run_import_real
+
+    alt_file = str(real_fixtures_dir / "altilanlar_duzce.json")
+    liste_file = str(real_fixtures_dir / "liste_yaniti.json")
+    test_db = str(tmp_path / "test_asama8_1.sqlite3")
+
+    duzce_guid = "9a12db48-03c8-46f2-8276-adfec8e26efa"
+
+    # 1. Valid --ilan-guid (dry-run)
+    rc1 = run_import_real(
+        altilanlar_path=alt_file,
+        liste_path=liste_file,
+        ilan_guid=duzce_guid,
+        db_path=test_db,
+        write=False,
+    )
+    assert rc1 == 0
+
+    # 2. Invalid --ilan-guid -> returns 1
+    rc2 = run_import_real(
+        altilanlar_path=alt_file,
+        liste_path=liste_file,
+        ilan_guid="invalid-guid-9999",
+        db_path=test_db,
+        write=False,
+    )
+    assert rc2 == 1
+
+    # 3. Without --ilan-guid -> auto-matches Düzce institution -> returns 0
+    rc3 = run_import_real(
+        altilanlar_path=alt_file,
+        liste_path=liste_file,
+        ilan_guid=None,
+        db_path=test_db,
+        write=False,
+    )
+    assert rc3 == 0
+

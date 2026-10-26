@@ -32,7 +32,7 @@ from kamudan.repositories.user_repository import UserRepository
 logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 5
-MAX_TELEGRAM_MSG_LEN = 4000
+MAX_TELEGRAM_MSG_LEN = 4096
 
 
 def split_telegram_message(text: str, max_length: int = MAX_TELEGRAM_MSG_LEN) -> list[str]:
@@ -88,38 +88,149 @@ def _format_matched_fields(res: MatchResult) -> str:
     return ", ".join(items)
 
 
+TURKISH_MONTHS: dict[int, str] = {
+    1: "Ocak",
+    2: "Şubat",
+    3: "Mart",
+    4: "Nisan",
+    5: "Mayıs",
+    6: "Haziran",
+    7: "Temmuz",
+    8: "Ağustos",
+    9: "Eylül",
+    10: "Ekim",
+    11: "Kasım",
+    12: "Aralık",
+}
+
+
+def format_turkish_date(raw_date: str | None) -> str:
+    """Format an ISO or date string to Turkish format: '28 Ekim 2026, 16:00'.
+
+    If time is 00:00, only the date is shown ('28 Ekim 2026').
+    """
+    if not raw_date or not raw_date.strip() or raw_date.strip() == "belirtilmemiş":
+        return "belirtilmemiş"
+
+    s = raw_date.strip()
+    dt = None
+    try:
+        iso_candidate = s.replace(" ", "T")
+        if "T" in iso_candidate:
+            dt = datetime.datetime.fromisoformat(iso_candidate)
+        elif len(s) == 10 and s.count("-") == 2:
+            dt = datetime.datetime.fromisoformat(s)
+        elif "." in s:
+            parts = s.split(".")
+            if len(parts) == 3:
+                day, month, year = int(parts[0]), int(parts[1]), int(parts[2])
+                dt = datetime.datetime(year, month, day)
+    except Exception:
+        dt = None
+
+    if dt is not None:
+        month_name = TURKISH_MONTHS.get(dt.month, str(dt.month))
+        if dt.hour == 0 and dt.minute == 0:
+            return f"{dt.day} {month_name} {dt.year}"
+        else:
+            return f"{dt.day} {month_name} {dt.year}, {dt.hour:02d}:{dt.minute:02d}"
+
+    return s
+
+
+def extract_job_links_and_meta(job: Job) -> tuple[str, str | None, str | None, str | None]:
+    """
+    Extract (ilan_sayfasi_url, basvuru_linki, edevlet_url, iln_no) from Job.
+    ilan_sayfasi_url is ALWAYS populated using config.ILAN_URL_TEMPLATE.
+    """
+    from kamudan import config
+
+    guid = (job.source_job_id or "").strip()
+    template = getattr(config, "ILAN_URL_TEMPLATE", "https://kariyerkapisi.gov.tr/IlanDetay?i={guid}")
+    if "{guid}" in template:
+        ilan_sayfasi_url = template.format(guid=guid)
+    else:
+        ilan_sayfasi_url = template
+
+    basvuru_linki = None
+    edevlet_url = None
+    iln_no = None
+
+    if job.raw_data:
+        try:
+            raw_meta = json.loads(job.raw_data)
+            if isinstance(raw_meta, dict):
+                iln_no = raw_meta.get("ilN_NO") or raw_meta.get("preview", {}).get("ilN_NO")
+                list_item = raw_meta.get("list_item") or {}
+                b_link = list_item.get("basvuruLinki") or raw_meta.get("basvuruLinki")
+                if b_link and str(b_link).strip():
+                    basvuru_linki = str(b_link).strip()
+                prev = raw_meta.get("preview") or {}
+                ed_url = prev.get("eDevletServisURL") or prev.get("edevlet_url") or raw_meta.get("edevlet_url")
+                if ed_url and str(ed_url).strip():
+                    edevlet_url = str(ed_url).strip()
+        except Exception:
+            pass
+
+    if job.link and job.link.strip():
+        l_str = job.link.strip()
+        if l_str != ilan_sayfasi_url and l_str != edevlet_url and not basvuru_linki:
+            if "edevlet" in l_str.lower() or "turkiye.gov.tr" in l_str.lower():
+                edevlet_url = l_str
+            else:
+                basvuru_linki = l_str
+
+    return ilan_sayfasi_url, basvuru_linki, edevlet_url, iln_no
+
+
 def _format_unverified_conflicted_fields(res: MatchResult) -> str:
-    """Format uncertain and conflicted fields."""
+    """Format uncertain and conflicted fields without any internal jargon."""
     unv_conf = []
-    mapping = {
-        "education": "Öğrenim Şartı (Belirsiz / UNRESOLVED)",
-        "education_level": "Eğitim Düzeyi Farkı",
-        "education_code": "Eksik Nitelik Kodu",
-        "kpss": "KPSS Yıl / Puan Türü Uyuşmuyor veya Eksik",
-        "kpss_score": "KPSS Puanı Girilmemiş veya Yetersiz",
-        "city": "Şehir Tercihi Uyuşmuyor veya Belirtilmemiş",
-        "no_higher_education": "Yükseköğretim Mezunu Olmama Şartı",
-    }
+
     for f in res.unverified_fields:
-        if f == "kpss":
+        if f == "education":
+            unv_conf.append("Belirsiz: Öğrenim şartı ilandaki program listesiyle doğrulanamadı")
+        elif f == "education_level":
+            unv_conf.append("Belirsiz: Eğitim Düzeyi Farkı")
+        elif f == "education_code":
+            unv_conf.append("Belirsiz: Eksik Nitelik Kodu")
+        elif f == "kpss":
             if any("KPSS kaydınız yok" in n for n in res.evidence_notes):
                 unv_conf.append("Belirsiz: KPSS kaydınız yok, /profil veya /durum ile ekleyin")
             elif any("KPSS puan türünüz kayıtlı değil" in n for n in res.evidence_notes):
                 unv_conf.append("Belirsiz: KPSS puan türünüz kayıtlı değil, /durum ile ekleyin")
             else:
-                unv_conf.append(f"Belirsiz: {mapping.get(f, f)}")
+                unv_conf.append("Belirsiz: KPSS Yıl / Puan Türü Uyuşmuyor veya Eksik")
+        elif f == "kpss_score":
+            unv_conf.append("Belirsiz: KPSS Puanı Girilmemiş")
+        elif f == "city":
+            unv_conf.append("Belirsiz: Şehir Tercihi Uyuşmuyor veya Belirtilmemiş")
+        elif f == "no_higher_education":
+            unv_conf.append("Belirsiz: Yükseköğretim Mezunu Olmama Şartı")
         else:
-            unv_conf.append(f"Belirsiz: {mapping.get(f, f)}")
+            unv_conf.append(f"Belirsiz: {f}")
 
     for f in res.conflicted_fields:
-        if f == "kpss":
+        if f == "education":
+            unv_conf.append("Uyumsuz: Öğrenim Şartı (nitelik/program uyuşmuyor)")
+        elif f == "education_level":
+            unv_conf.append("Uyumsuz: Eğitim Düzeyiniz İlanın Altında")
+        elif f == "education_code":
+            unv_conf.append("Uyumsuz: Öğrenim Şartı (nitelik/program uyuşmuyor)")
+        elif f == "no_higher_education":
+            unv_conf.append("Uyumsuz: Yükseköğretim Mezunu Olmama Şartı")
+        elif f == "kpss":
             kpss_note = next((n for n in res.evidence_notes if "istiyor, kaydınız" in n), None)
             if kpss_note:
                 unv_conf.append(f"Uyumsuz: {kpss_note.rstrip('.')}")
             else:
-                unv_conf.append(f"Uyumsuz: {mapping.get(f, f)}")
+                unv_conf.append("Uyumsuz: KPSS Yıl / Puan Türü Uyuşmuyor")
+        elif f == "kpss_score":
+            unv_conf.append("Uyumsuz: KPSS Puanı Yetersiz")
+        elif f == "city":
+            unv_conf.append("Uyumsuz: Şehir Tercihi Uyuşmuyor")
         else:
-            unv_conf.append(f"Uyumsuz: {mapping.get(f, f)}")
+            unv_conf.append(f"Uyumsuz: {f}")
 
     return ", ".join(unv_conf) if unv_conf else "Yok"
 
@@ -157,16 +268,29 @@ def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_
     uncontrolled_str = _format_uncontrolled_conditions(pos)
 
     inst_str = job.institution if (job.institution and job.institution.strip()) else "belirtilmemiş"
-    end_str = job.application_end if (job.application_end and job.application_end.strip()) else "belirtilmemiş"
+    end_str = format_turkish_date(job.application_end)
     city_str = pos.city if (pos.city and pos.city.strip()) else "belirtilmemiş"
     quota_str = str(pos.quota) if pos.quota is not None else "belirtilmemiş"
     card_title = pos.advertisement_title or pos.title
 
-    # Link formatting
-    if job.link and job.link.strip():
-        link_str = f'<a href="{html.escape(job.link, quote=True)}">İlana Git</a>'
-    else:
-        link_str = "belirtilmemiş"
+    ilan_sayfasi_url, basvuru_linki, edevlet_url, iln_no = extract_job_links_and_meta(job)
+
+    # İlan No line (shown only if available)
+    ilan_no_line = f"🆔 <b>İlan No:</b> {html.escape(iln_no)}\n" if iln_no else ""
+
+    # Link lines: İlan Sayfası is ALWAYS shown
+    links_lines = [
+        f'🔗 <b>İlan Sayfası:</b> <a href="{html.escape(ilan_sayfasi_url, quote=True)}">İlan Sayfası</a>'
+    ]
+    if basvuru_linki:
+        links_lines.append(
+            f'🔗 <b>Başvuru Bağlantısı:</b> <a href="{html.escape(basvuru_linki, quote=True)}">Başvuru Bağlantısı</a>'
+        )
+    if edevlet_url:
+        links_lines.append(
+            f'🔗 <b>e-Devlet Başvurusu:</b> <a href="{html.escape(edevlet_url, quote=True)}">e-Devlet Başvurusu</a>'
+        )
+    links_section = "\n".join(links_lines) + "\n"
 
     # KPSS line when not required
     if not getattr(pos, "kpss_required", True) or (pos.kpss_type is None and pos.kpss_year is None):
@@ -190,12 +314,13 @@ def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_
     card = (
         "━━━━━━━━━━━━━━━━━━━━━\n"
         f"<b>{index_on_page}. {html.escape(card_title)}</b> ({status_badge})\n"
+        f"{ilan_no_line}"
         f"🏢 <b>Kurum:</b> {html.escape(inst_str)}\n"
         f"📅 <b>Son Başvuru:</b> {html.escape(end_str)}\n"
         f"📍 <b>İl:</b> {html.escape(city_str)}\n"
         f"👥 <b>Kontenjan:</b> {html.escape(quota_str)}\n"
         f"{kpss_line}"
-        f"🔗 <b>Kaynak Linki:</b> {link_str}\n"
+        f"{links_section}"
         f"✅ <b>Eşleşen Alanlar:</b> {html.escape(matched_str)}\n"
         f"⚠️ <b>Belirsiz/Çelişen Alanlar:</b> {html.escape(unv_conf_str)}\n"
         f"{uncontrolled_section}"
@@ -207,9 +332,25 @@ def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_
 def format_position_detail(job: Job, pos: JobPosition) -> str:
     """Format detailed view showing raw condition lines and full uncontrolled condition list in HTML."""
     inst_str = job.institution if (job.institution and job.institution.strip()) else "belirtilmemiş"
-    end_str = job.application_end if (job.application_end and job.application_end.strip()) else "belirtilmemiş"
+    end_str = format_turkish_date(job.application_end)
     city_str = pos.city if (pos.city and pos.city.strip()) else "belirtilmemiş"
     quota_str = str(pos.quota) if pos.quota is not None else "belirtilmemiş"
+
+    ilan_sayfasi_url, basvuru_linki, edevlet_url, iln_no = extract_job_links_and_meta(job)
+    ilan_no_line = f"🆔 <b>İlan No:</b> {html.escape(iln_no)}\n" if iln_no else ""
+
+    links_lines = [
+        f'🔗 <b>İlan Sayfası:</b> <a href="{html.escape(ilan_sayfasi_url, quote=True)}">İlan Sayfası</a>'
+    ]
+    if basvuru_linki:
+        links_lines.append(
+            f'🔗 <b>Başvuru Bağlantısı:</b> <a href="{html.escape(basvuru_linki, quote=True)}">Başvuru Bağlantısı</a>'
+        )
+    if edevlet_url:
+        links_lines.append(
+            f'🔗 <b>e-Devlet Başvurusu:</b> <a href="{html.escape(edevlet_url, quote=True)}">e-Devlet Başvurusu</a>'
+        )
+    links_section = "\n".join(links_lines)
 
     # Extract raw condition lines
     raw_lines: list[str] = []
@@ -254,10 +395,12 @@ def format_position_detail(job: Job, pos: JobPosition) -> str:
     detail_msg = (
         "🔍 <b>POZİSYON DETAYI</b>\n\n"
         f"📌 <b>Başlık:</b> {html.escape(card_title)}\n"
+        f"{ilan_no_line}"
         f"💼 <b>Unvan:</b> {html.escape(pos.title)}\n"
         f"🏢 <b>Kurum:</b> {html.escape(inst_str)}\n"
         f"📅 <b>Son Başvuru:</b> {html.escape(end_str)}\n"
-        f"📍 <b>İl:</b> {html.escape(city_str)} | 👥 <b>Kontenjan:</b> {html.escape(quota_str)}\n\n"
+        f"📍 <b>İl:</b> {html.escape(city_str)} | 👥 <b>Kontenjan:</b> {html.escape(quota_str)}\n"
+        f"{links_section}\n\n"
         "📄 <b>İlanın Ham Koşul Satırları:</b>\n"
         f"{html.escape(raw_text_display)}\n\n"
         "📋 <b>Kontrol Edilmeyen Şartların Tam Listesi:</b>\n"
@@ -524,22 +667,17 @@ async def render_ilanlar_page(
                     disable_web_page_preview=True,
                 )
             else:
-                # If message split required, edit first chunk and send remaining as new messages
+                # If message split required, edit first chunk with markup and send remaining as new messages
                 await update.callback_query.edit_message_text(
                     chunks[0],
-                    parse_mode="HTML",
-                    disable_web_page_preview=True,
-                )
-                for chunk in chunks[1:-1]:
-                    await update.callback_query.message.reply_text(
-                        chunk, parse_mode="HTML", disable_web_page_preview=True
-                    )
-                await update.callback_query.message.reply_text(
-                    chunks[-1],
                     reply_markup=reply_markup,
                     parse_mode="HTML",
                     disable_web_page_preview=True,
                 )
+                for chunk in chunks[1:]:
+                    await update.callback_query.message.reply_text(
+                        chunk, parse_mode="HTML", disable_web_page_preview=True
+                    )
         except Exception as exc:
             logger.warning("Failed to edit message in ilanlar page: %s", exc)
             # Fallback to new message

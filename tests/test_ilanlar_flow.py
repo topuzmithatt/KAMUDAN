@@ -159,7 +159,10 @@ async def test_ilanlar_sections_matching_and_unverified(test_db: Path, seed_real
         user_id=user_id,
         education_level="lisans",
         allow_general=True,
-        programs=[UserProgram(user_id=user_id, program_name="Hemşirelik")],
+        programs=[
+            UserProgram(user_id=user_id, program_name="Hemşirelik"),
+            UserProgram(user_id=user_id, program_name="İşletme Yönetimi"),
+        ],
         qualification_codes=[UserQualificationCode(user_id=user_id, code="4605", source_type="program")],
         kpss_records=[UserKPSS(user_id=user_id, kpss_year=2026, kpss_type="P3", kpss_score=85.0)],
         cities=[UserCity(user_id=user_id, city_name="DÜZCE")],
@@ -186,7 +189,7 @@ async def test_ilanlar_sections_matching_and_unverified(test_db: Path, seed_real
     assert "Son Başvuru:" in text
     assert "İl:" in text
     assert "Kontenjan:" in text
-    assert "Kaynak Linki:" in text
+    assert "İlan Sayfası:" in text
     assert "Eşleşen Alanlar:" in text
     assert "Belirsiz/Çelişen Alanlar:" in text
     assert "Kontrol Edilmeyen Şartlar:" in text
@@ -465,7 +468,7 @@ def test_ilanlar_html_escaping_special_chars():
     assert "📅 <b>Son Başvuru:</b>" in card
     assert "📍 <b>İl:</b>" in card
     assert "👥 <b>Kontenjan:</b>" in card
-    assert "🔗 <b>Kaynak Linki:</b>" in card
+    assert "🔗 <b>İlan Sayfası:</b>" in card
     assert "✅ <b>Eşleşen Alanlar:</b>" in card
     assert "⚠️ <b>Belirsiz/Çelişen Alanlar:</b>" in card
     assert "📋 <b>Kontrol Edilmeyen Şartlar:</b>" in card

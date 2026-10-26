@@ -178,6 +178,9 @@ MIN_KPSS_YEAR=2024
 
 # Loglama seviyesi (DEBUG, INFO, WARNING, ERROR)
 LOG_LEVEL=INFO
+
+# İlan detay sayfası bağlantı şablonu (varsayılan: Kariyer Kapısı IlanDetay)
+ILAN_URL_TEMPLATE=https://kariyerkapisi.gov.tr/IlanDetay?i={guid}
 ```
 
 ---
@@ -294,9 +297,13 @@ python -m kamudan.cli parse-real liste tests/fixtures/gercek/liste_yaniti.json
 ```
 
 ### 6. `import-real` (Gerçek Kaynak İlanlarını İçe Aktarma)
-Kariyer Kapısı liste, altilanlar ve (varsa) onizleme JSON dosyalarını ayrıştırarak test/demo veritabanına aktarır. **Üretim koruması** nedeniyle hedef `--db`, ayarlı `KAMUDAN_DB` ile aynıysa kesinlikle reddedilir. Kuru çalıştırma (dry-run) varsayılandır; yazmak için `--write` gerekir:
+Kariyer Kapısı liste, altilanlar ve (varsa) onizleme JSON dosyalarını ayrıştırarak test/demo veritabanına aktarır. `--ilan-guid <guid>` parametresi ile belirli bir ilan doğrudan hedeflenebilir. Verilmezse liste içindeki tek kurum eşleşmesi otomatik kullanılır; birden fazla veya hiç aday yoksa adaylar listelenerek hata verilir. **Üretim koruması** nedeniyle hedef `--db`, ayarlı `KAMUDAN_DB` ile aynıysa kesinlikle engellenir. Kuru çalıştırma (dry-run) varsayılandır; yazmak için `--write` gerekir:
 ```powershell
+# Otomatik eşleşme ile içe aktarma:
 python -m kamudan.cli import-real --liste tests/fixtures/gercek/liste_yaniti.json --altilanlar tests/fixtures/gercek/altilanlar_duzce.json --db data/demo.sqlite3 --write
+
+# Belirli bir ilan GUID'i belirterek:
+python -m kamudan.cli import-real --liste tests/fixtures/gercek/liste_yaniti.json --altilanlar tests/fixtures/gercek/altilanlar_duzce.json --ilan-guid 9a12db48-03c8-46f2-8276-adfec8e26efa --onizleme tests/fixtures/gercek/onizleme_duzce.json --db data/demo.sqlite3 --write
 ```
 
 ---
@@ -312,7 +319,7 @@ python -m pytest
 python -m pytest -v
 ```
 
-Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı Düzce ve sentetik pozisyonların eşleşme kurallarını, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini ve Conflict kapanma senaryolarını denetler (113 test).
+Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı Düzce ve sentetik pozisyonların eşleşme kurallarını, Türkçe tarih ve link biçimlerini, UNRESOLVED iç terim temizliğini, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini ve Conflict kapanma senaryolarını denetler (118 test).
 
 ---
 
@@ -371,8 +378,8 @@ python -m kamudan.bot
 ## ⚠️ Bilinen Sınırlamalar
 1. **Kurum Alımlarında Nitelik Kodu Bulunmaması ve Metin Tabanlı Çözümleme:**
    Kurumların kendi açıktan alımlarında ÖSYM nitelik kodları yer almaz (bu kodlar yalnızca ÖSYM merkezi yerleştirmelerinde bulunur). Eşleştirme ilan metnine ve program adlarına dayanır. Kod yalnızca metinden kesin ve güvenli biçimde türetilebiliyorsa (örn. genel lise için 2001, önlisans için 3001, lisans için 4001) üretilir; aksi halde ilgili koşul `UNRESOLVED` kalır. Asla kod uydurulmaz.
-2. **Çözülemeyen Program Listeleri (Doğrulanamayanlar Listesi Şişmesi):**
-   İlan metninde birden fazla bölüm adı tek tek sayıldığı halde bunlar resmi bir nitelik koduna çözülemiyorsa (`UNRESOLVED`), aday profilindeki program adı ilan metnindeki adlar listesinde birebir geçiyorsa eşleşir. Ancak adayın bölümü listede yoksa sistem haksız yere adayı elememek için `UYUMSUZ` üretmez, **`BELİRSİZ`** olarak bırakır. Bu durum, "Doğrulanamayanlar" listesinin gereğinden fazla uzamasına neden olabilir.
+2. **Çözülemeyen Çoklu Program Listesi Kararı:**
+   İlan metninde birden fazla bölüm adı eksiksiz ayrıştırılmış ancak resmi bir nitelik koduna çözülememişse (örn. Büro Personeli): adayın onaylanmış programı listede tam eşleşiyorsa `EŞLEŞİYOR` ("program adı eşleşti: X"); program adı listedeki bir programla kısmen örtüşüyorsa veya liste ayrıştırması güvenilir değilse temkinli kalınarak `BELİRSİZ`; adayın hiçbir bölümü listedeki program adlarıyla örtüşmüyorsa (normalize tam eşleşme veya ortak anlamlı kök yoksa) pozisyon doğrudan `UYUMSUZ` olarak değerlendirilir ("Bölümünüz ilandaki program listesinde yok"). Bu kural "Doğrulanamayanlar" listesinin gereksiz şişmesini önler.
 3. **Kesin Pozisyon Kimliği Politikası:**
    Kariyer Kapısı alımlarında üst düzey ilan kimliği olarak `source_job_id = ilan guid`, her pozisyon için ise `source_position_id = "{ilan guid}:{degerlemeAsamalariGuid}"` kesin politikası uygulanır. Her iki GUID de Kariyer Kapısı API yanıtlarında deterministiktir.
 4. **Yükseköğretim Kurumlarından Mezun Olmama Şartı:**

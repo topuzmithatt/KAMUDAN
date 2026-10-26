@@ -178,29 +178,44 @@ class MatchingEngine:
                 evidence_notes.append(f"Düzey farkı: İlan '{pos_level}', kullanıcı '{user_level}' (Üst öğrenim belirsiz).")
                 return
 
-        # EK 4b: Program name exact match check for multi-program / UNRESOLVED positions
+        # EK 4b & Aşama 8.1: Program name exact match & elimination check for multi-program / unresolved positions
         pos_programs = self._extract_position_programs(position)
         is_multi_named_or_unresolved = getattr(position, "is_education_unresolved", False) or len(pos_programs) > 1
         if is_multi_named_or_unresolved and pos_programs:
             user_programs = [p.program_name for p in profile.programs if p.program_name]
             matched_u_prog = None
+            has_partial = False
+
             for u_prog in user_programs:
-                norm_u = normalize_tr(u_prog)
-                for p_prog in pos_programs:
-                    if norm_u == normalize_tr(p_prog):
-                        matched_u_prog = u_prog
-                        break
-                if matched_u_prog:
+                is_exact, is_part = self._check_program_overlap(u_prog, pos_programs)
+                if is_exact:
+                    matched_u_prog = u_prog
                     break
+                if is_part:
+                    has_partial = True
 
             if matched_u_prog:
                 matched_fields.append("education")
                 evidence_notes.append(f"program adı eşleşti: {matched_u_prog}")
                 return
 
+            if user_programs:
+                if has_partial:
+                    uncertain_fields.append("education")
+                    evidence_notes.append("Program adı ilandaki program listesiyle kısmen örtüşüyor (Belirsiz).")
+                    return
+                else:
+                    conflicted_fields.append("education")
+                    evidence_notes.append("Bölümünüz ilandaki program listesinde yok.")
+                    return
+            else:
+                uncertain_fields.append("education_code")
+                evidence_notes.append("Kullanıcı profilinde onaylanmış nitelik kodu veya program adı bulunmuyor.")
+                return
+
         if getattr(position, "is_education_unresolved", False):
             uncertain_fields.append("education")
-            evidence_notes.append("Pozisyon eğitim şartı çözümlenememiştir (UNRESOLVED).")
+            evidence_notes.append("Pozisyon eğitim şartı çözümlenememiştir.")
             return
 
         # User has no confirmed qualification codes (e.g. skip code, master's/doctorate without codes)
@@ -220,7 +235,7 @@ class MatchingEngine:
                     evidence_notes.append("Eğitim koşul ağacı sağlandı.")
                 elif eval_res == ConditionEvaluation.UNCERTAIN:
                     uncertain_fields.append("education")
-                    evidence_notes.append("Eğitim koşul ağacında UNRESOLVED veya belirsiz dallar var.")
+                    evidence_notes.append("Eğitim koşul ağacında belirsiz dallar var.")
                 else:
                     # eval_res == ConditionEvaluation.NOT_SATISFIED
                     # If position has partially resolved codes, unverified codes, or tree has UNRESOLVED
@@ -245,7 +260,7 @@ class MatchingEngine:
         pos_codes = position.qualification_codes
         if not pos_codes or getattr(position, "is_education_unresolved", False):
             uncertain_fields.append("education")
-            evidence_notes.append("Pozisyon için nitelik kodu ayrıştırılamadı (UNRESOLVED).")
+            evidence_notes.append("Pozisyon için nitelik kodu metinden çözülemedi.")
             return
 
         # Check ANY_OF match with position codes
@@ -437,6 +452,44 @@ class MatchingEngine:
 
         return [p for p in progs if isinstance(p, str) and p.strip()]
 
+    @staticmethod
+    def _check_program_overlap(user_prog: str, pos_progs: list[str]) -> tuple[bool, bool]:
+        """
+        Check exact match and partial overlap between a user program name and position program list.
+        Returns: (is_exact_match, is_partial_overlap)
+        """
+        stop_words = {"ve", "veya", "ile", "birinden", "biri", "programi", "programlari", "bolumu", "bolumleri"}
+        norm_u = normalize_tr(user_prog)
+        if not norm_u:
+            return False, False
+
+        # Exact match check
+        for p in pos_progs:
+            if norm_u == normalize_tr(p):
+                return True, True
+
+        # Tokenize user program
+        u_tokens = [t for t in re.split(r"[\s\-_/,\.\"\']+", norm_u) if t and t not in stop_words]
+        if not u_tokens:
+            return False, False
+
+        for p in pos_progs:
+            norm_p = normalize_tr(p)
+            p_tokens = [t for t in re.split(r"[\s\-_/,\.\"\']+", norm_p) if t and t not in stop_words]
+            for ut in u_tokens:
+                for pt in p_tokens:
+                    if ut == pt:
+                        return False, True
+                    # Check prefix/stem overlap with length threshold for morphological inflection
+                    short, long = (ut, pt) if len(ut) <= len(pt) else (pt, ut)
+                    if len(short) >= 5 and long.startswith(short) and len(long) - len(short) <= 4:
+                        # Exclude spurious non-stem substrings (e.g. 'bilgi' vs 'bilgisayar')
+                        if short == "bilgi" and long.startswith("bilgisayar"):
+                            continue
+                        return False, True
+
+        return False, False
+
     def _build_explanation(
         self,
         status: MatchingStatus,
@@ -466,7 +519,10 @@ class MatchingEngine:
             if "education_level" in conflicted_fields:
                 reasons.append("Eğitim düzeyiniz ilanın istediği düzeyin altında")
             if "education" in conflicted_fields:
-                reasons.append("Öğrenim / Nitelik kodu uyuşmuyor")
+                if any("Bölümünüz ilandaki program listesinde yok" in n for n in (evidence_notes or [])):
+                    reasons.append("Bölümünüz ilandaki program listesinde yok")
+                else:
+                    reasons.append("Öğrenim şartı / nitelik kodu uyuşmuyor")
             if "kpss" in conflicted_fields:
                 kpss_note = next((n for n in (evidence_notes or []) if "istiyor, kaydınız" in n), None)
                 if kpss_note:
@@ -482,7 +538,7 @@ class MatchingEngine:
         elif status == MatchingStatus.BELIRSIZ:
             reasons = []
             if "education" in uncertain_fields or "education_code" in uncertain_fields:
-                reasons.append("Öğrenim koşulu belirsiz veya program kodunuz eksik")
+                reasons.append("Öğrenim şartı ilandaki program listesiyle doğrulanamadı")
             if "education_level" in uncertain_fields:
                 reasons.append("Eğitim düzeyi farkı")
             if "kpss" in uncertain_fields:
