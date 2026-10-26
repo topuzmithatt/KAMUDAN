@@ -469,13 +469,13 @@ class MatchingEngine:
                 return True, True
 
         # Tokenize user program
-        u_tokens = [t for t in re.split(r"[\s\-_/,\.\"\']+", norm_u) if t and t not in stop_words]
+        u_tokens = [t for t in re.split(r"[\s_/,\.\"\u2010\u2011\u2012\u2013\u2014\u2015\-']+", norm_u) if t and t not in stop_words]
         if not u_tokens:
             return False, False
 
         for p in pos_progs:
             norm_p = normalize_tr(p)
-            p_tokens = [t for t in re.split(r"[\s\-_/,\.\"\']+", norm_p) if t and t not in stop_words]
+            p_tokens = [t for t in re.split(r"[\s_/,\.\"\u2010\u2011\u2012\u2013\u2014\u2015\-']+", norm_p) if t and t not in stop_words]
             for ut in u_tokens:
                 for pt in p_tokens:
                     if ut == pt:

@@ -330,27 +330,20 @@ def test_asama_8_1_card_links_and_duzce_guid_url(adapter: KariyerKapisiAdapter, 
 
     duzce_guid = "9a12db48-03c8-46f2-8276-adfec8e26efa"
 
-    # Case A: Real Düzce listing with basvuruLinki and preview data
+    # Case A (Gerçek Fixture): liste_yaniti.json + altilanlar_duzce.json + onizleme_duzce.json
     with open(real_fixtures_dir / "liste_yaniti.json", "r", encoding="utf-8-sig") as f:
         liste_data = json.load(f)
     with open(real_fixtures_dir / "altilanlar_duzce.json", "r", encoding="utf-8-sig") as f:
         altilanlar_data = json.load(f)
+    with open(real_fixtures_dir / "onizleme_duzce.json", "r", encoding="utf-8-sig") as f:
+        onizleme_data = json.load(f)
 
     duzce_list_item = next(it for it in liste_data["searchIlan"] if it.get("guid") == duzce_guid)
-    # Simulate non-empty basvuruLinki and preview data
-    list_item_with_link = dict(duzce_list_item)
-    list_item_with_link["basvuruLinki"] = "https://kariyerkapisi.gov.tr/BasvuruYap?i=9a12db48"
-
-    preview_sample = {
-        "ilN_NO": "ILN02145781",
-        "eDevletServisURL": "https://turkiye.gov.tr/isealim-duzce",
-        "kontenjan": 18,
-    }
 
     job, positions = adapter.adapt_real_job(
-        list_item=list_item_with_link,
+        list_item=duzce_list_item,
         positions_data=altilanlar_data,
-        preview_data=preview_sample,
+        preview_data=onizleme_data,
     )
 
     pos = positions[0]
@@ -374,18 +367,17 @@ def test_asama_8_1_card_links_and_duzce_guid_url(adapter: KariyerKapisiAdapter, 
     assert "28 Ekim 2026, 16:00" in card
     assert "T16:00:00" not in card
 
-    # 3. basvuruLinki -> Başvuru Bağlantısı line
-    assert "Başvuru Bağlantısı" in card
-    assert 'href="https://kariyerkapisi.gov.tr/BasvuruYap?i=9a12db48"' in card
+    # 3. Gerçek veride basvuruLinki boş -> "Başvuru Bağlantısı" satırı OLMAMALI
+    assert "Başvuru Bağlantısı" not in card
 
-    # 4. eDevletServisURL -> e-Devlet Başvurusu line
+    # 4. Gerçek eDevletServisURL -> e-Devlet Başvurusu line
     assert "e-Devlet Başvurusu" in card
-    assert 'href="https://turkiye.gov.tr/isealim-duzce"' in card
+    assert 'href="https://www.turkiye.gov.tr/duzce-universitesi-kariyer-kapisi-kamu-ise-alim"' in card
 
-    # 5. ilN_NO -> İlan No line
-    assert "İlan No:</b> ILN02145781" in card
+    # 5. Gerçek ilN_NO -> İlan No line
+    assert "İlan No:</b> ILN00002935" in card
 
-    # Case B: Without preview or basvuruLinki -> lines hidden cleanly
+    # Case B: Without preview -> lines hidden cleanly
     job_bare, positions_bare = adapter.adapt_real_job(
         list_item=duzce_list_item,  # basvuruLinki is empty in raw fixture
         positions_data=altilanlar_data,
@@ -396,6 +388,47 @@ def test_asama_8_1_card_links_and_duzce_guid_url(adapter: KariyerKapisiAdapter, 
     assert "Başvuru Bağlantısı" not in card_bare
     assert "e-Devlet Başvurusu" not in card_bare
     assert f'<a href="{expected_url}">İlan Sayfası</a>' in card_bare
+
+
+def test_asama_8_2_sentetik_basvuru_linki_gorunumu(adapter: KariyerKapisiAdapter, real_fixtures_dir: Path):
+    """
+    SENTETİK TEST: basvuruLinki dolu sentetik bir kayıt ile
+    kartta 'Başvuru Bağlantısı' satırının ve linkinin göründüğünü doğrular.
+    """
+    from kamudan.handlers.ilanlar_handler import format_position_card
+    from kamudan.models import MatchResult, MatchingStatus
+
+    duzce_guid = "9a12db48-03c8-46f2-8276-adfec8e26efa"
+    with open(real_fixtures_dir / "liste_yaniti.json", "r", encoding="utf-8-sig") as f:
+        liste_data = json.load(f)
+    with open(real_fixtures_dir / "altilanlar_duzce.json", "r", encoding="utf-8-sig") as f:
+        altilanlar_data = json.load(f)
+
+    duzce_list_item = next(it for it in liste_data["searchIlan"] if it.get("guid") == duzce_guid)
+
+    # SENTETİK: basvuruLinki alanına test amacıyla elle değer atanır
+    sentetik_list_item = dict(duzce_list_item)
+    sentetik_basvuru_url = "https://kariyerkapisi.gov.tr/BasvuruYap?i=9a12db48"
+    sentetik_list_item["basvuruLinki"] = sentetik_basvuru_url
+
+    job_sentetik, positions_sentetik = adapter.adapt_real_job(
+        list_item=sentetik_list_item,
+        positions_data=altilanlar_data,
+        preview_data=None,
+    )
+
+    res = MatchResult(
+        status=MatchingStatus.ESLESIYOR,
+        position_title=positions_sentetik[0].title,
+        matched_fields=["education", "kpss", "city"],
+        explanation="Profil bilgilerinize göre eşleşiyor.",
+    )
+
+    card_sentetik = format_position_card(job_sentetik, positions_sentetik[0], res, index_on_page=1)
+
+    # Sentetik basvuruLinki dolu olduğu için Başvuru Bağlantısı satırı görünmeli
+    assert "Başvuru Bağlantısı" in card_sentetik
+    assert f'<a href="{sentetik_basvuru_url}">Başvuru Bağlantısı</a>' in card_sentetik
 
 
 def test_asama_8_1_no_unresolved_internal_terms_in_cards(adapter: KariyerKapisiAdapter, real_fixtures_dir: Path):

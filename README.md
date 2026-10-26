@@ -319,7 +319,7 @@ python -m pytest
 python -m pytest -v
 ```
 
-Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı Düzce ve sentetik pozisyonların eşleşme kurallarını, Türkçe tarih ve link biçimlerini, UNRESOLVED iç terim temizliğini, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini ve Conflict kapanma senaryolarını denetler (118 test).
+Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı Düzce ve sentetik pozisyonların eşleşme kurallarını, Türkçe tarih ve link biçimlerini, gerçek önizleme (ILN00002935) entegrasyonunu, UNRESOLVED iç terim temizliğini, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini ve Conflict kapanma senaryolarını denetler (120 test).
 
 ---
 

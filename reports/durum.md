@@ -1,8 +1,8 @@
 # KAMUDAN Telegram Botu - Nihai Durum Raporu
 
 **Tarih:** 26 Ekim 2026  
-**Sürüm:** Aşama 8.1 Tamamlandı (Kart/Mesaj Düzeltmeleri ve Gerçek Veri İyileştirmeleri - Çevrimdışı)  
-**Git Sürümü:** Aşama 8.1 entegrasyonu  
+**Sürüm:** Aşama 8.2 Tamamlandı (Uydurma Değerlerin Kaldırılması ve Gerçek Önizleme İle Doğrulama - Çevrimdışı)  
+**Git Sürümü:** Aşama 8.2 entegrasyonu  
 **Genel Üretim Durumu (Production Status):** 🛑 **BLOCKED**
 
 ---
@@ -10,16 +10,21 @@
 ## 🛑 Üretim Durumu: BLOCKED
 
 ### Gerekçe:
-KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (118 test). Ancak:
+KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (120 test). Ancak:
 > **Sistemde henüz canlı ağ çağrısı yapan otomatik periyodik tarama/kazıma (crawler/scraper) servisi ve arka plan iş kuyruğu bulunmamaktadır.**
 
-Aşama 8 ve 8.1 ile Kariyer Kapısı'nın herkese açık API uç noktalarına ait veri şeması (`GetIseAlimPage`, `GetAltIlanInfoByIlanIdPublic`, `GetIlanPreviewPublic`) için saf çevrimdışı adaptörler (`parse_list`, `parse_preview`, `parse_positions`, `adapt_real_job`), CLI araçları (`parse-real`, `import-real --ilan-guid`), Türkçe tarih formatlaması, dinamik kaynak bağlantıları, UNRESOLVED iç terim temizliği ve çoklu program listesi eleme kuralları tamamlanmıştır. Ancak test/CI ortamında ağ çağrısı yasaktır ve canlı veri akışı için arka plan kazıma daemon'u henüz yazılmamıştır. Bu nedenle üretim durumu zorunlu olarak **BLOCKED** olarak kalmaya devam etmektedir.
+Aşama 8, 8.1 ve 8.2 ile Kariyer Kapısı'nın herkese açık API uç noktalarına ait veri şeması (`GetIseAlimPage`, `GetAltIlanInfoByIlanIdPublic`, `GetIlanPreviewPublic`) için saf çevrimdışı adaptörler (`parse_list`, `parse_preview`, `parse_positions`, `adapt_real_job`), CLI araçları (`parse-real`, `import-real --ilan-guid`), Türkçe tarih formatlaması, dinamik kaynak bağlantıları, UNRESOLVED iç terim temizliği, tire ile birleşik program adlarının ("İşletme-Maliye") çözümlenmesi ve gerçek önizleme fixture'ı (`onizleme_duzce.json`) ile ILN00002935 / e-Devlet doğrulaması tamamlanmıştır. Ancak test/CI ortamında ağ çağrısı yasaktır ve canlı veri akışı için arka plan kazıma daemon'u henüz yazılmamıştır. Bu nedenle üretim durumu zorunlu olarak **BLOCKED** olarak kalmaya devam etmektedir.
 
 ---
 
 ## 📊 Özellik Durum Matrisi
 
 ### 1. Tamamlanan ve Test Edilen Özellikler (Done & Tested)
+- **Gerçek Önizleme ve Doğrulama (Aşama 8.2):**
+  - Gerçek Kariyer Kapısı önizleme fixture'ı (`tests/fixtures/gercek/onizleme_duzce.json`) hiçbir alanı değiştirilmeden doğrudan entegre edildi.
+  - Kartlarda gerçek ilan no: `🆔 <b>İlan No:</b> ILN00002935`, gerçek e-Devlet linki: `https://www.turkiye.gov.tr/duzce-universitesi-kariyer-kapisi-kamu-ise-alim` görüntülendi.
+  - Gerçek veride `basvuruLinki` boş olduğu için kartlarda "Başvuru Bağlantısı" satırı gizlendi; sentetik testte ise satırın başarıyla görüntülendiği doğrulandı.
+  - Tire ile birleşik liste program adları ("İşletme-Maliye") sözcüklere ayrılarak "Maliye" bölümü olan kullanıcı için `BELİRSİZ` (UYUMSUZ değil) üretildi; "Hemşirelik" kullanıcısı için ise `UYUMSUZ` kararı korundu.
 - **Kart ve Mesaj İyileştirmeleri (Aşama 8.1):**
   - **Türkçe Tarih Biçimi:** Kartlarda ve pozisyon detay ekranında ham ISO (`2026-10-28T16:00:00`) yerine yerel Türkçe tarih formatı (`28 Ekim 2026, 16:00`). Saat 00:00 ise saat bilgisi gizlenir (`28 Ekim 2026`). Sıralama arka planda ISO string üzerinden bozulmadan devam eder.
   - **Kaynak Bağlantıları ve İlan No:**

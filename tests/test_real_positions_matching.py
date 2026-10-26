@@ -362,6 +362,46 @@ def test_ek_4b_program_name_matching_position_1(positions: list, engine: Matchin
     assert "kpss" in res3.conflicted_fields
 
 
+def test_asama_8_2_program_adi_tire_ayristirma_maliye_belirsiz(positions: list, engine: MatchingEngine):
+    """
+    Aşama 8.2 Testi:
+    İlan metnindeki tire ile birleşik liste adları ("İşletme-Maliye") sözcüklere ayrılmalı:
+    - "Maliye" bölümü olan kullanıcı Büro Personeli (#01) için BELİRSİZ olmalı (UYUMSUZ değil);
+    - "Hemşirelik" bölümü olan kullanıcı UYUMSUZ kalmalı ("Bölümünüz ilandaki program listesinde yok").
+    """
+    pos1 = positions[0]  # Büro Personeli
+
+    # 1. Maliye kullanıcısı -> BELİRSİZ (İşletme-Maliye ile kısmi örtüşme)
+    prof_maliye = Profile(
+        user_id=208,
+        education_level="lisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=208, program_name="Maliye")],
+        qualification_codes=[],
+        kpss_records=[UserKPSS(user_id=208, kpss_year=2026, kpss_type="P3", kpss_score=80.0)],
+        cities=[UserCity(user_id=208, city_name="DÜZCE")],
+    )
+    res_maliye = engine.match(prof_maliye, pos1)
+    assert res_maliye.status == MatchingStatus.BELIRSIZ
+    assert "education" in res_maliye.unverified_fields
+    assert any("kısmen örtüşüyor" in note for note in res_maliye.evidence_notes)
+
+    # 2. Hemşirelik kullanıcısı -> UYUMSUZ (ilan program listesinde hiçbir örtüşme yok)
+    prof_hemsire = Profile(
+        user_id=209,
+        education_level="lisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=209, program_name="Hemşirelik")],
+        qualification_codes=[],
+        kpss_records=[UserKPSS(user_id=209, kpss_year=2026, kpss_type="P3", kpss_score=80.0)],
+        cities=[UserCity(user_id=209, city_name="DÜZCE")],
+    )
+    res_hemsire = engine.match(prof_hemsire, pos1)
+    assert res_hemsire.status == MatchingStatus.UYUMSUZ
+    assert "education" in res_hemsire.conflicted_fields
+    assert "Bölümünüz ilandaki program listesinde yok" in res_hemsire.explanation
+
+
 def test_education_level_hierarchy_rules(positions: list, engine: MatchingEngine):
     """
     User mandatory hierarchy tests:
