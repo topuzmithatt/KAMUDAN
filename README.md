@@ -283,14 +283,20 @@ Ham JSON fixture verisini ayrıştırıcı çıktıları ve örnek profillerle k
 python -m kamudan.cli show-fixture tests/fixtures/ornek_ilan_pozisyonlari.json
 ```
 
-### 4. `import-fixture` (Demo Veri İçe Aktarma)
-Fixture dosyasını demo veritabanına aktarır. **Üretim koruması** nedeniyle hedef `--db`, ayarlı `KAMUDAN_DB` ile aynıysa kesinlikle engellenir:
+### 5. `parse-real` (Gerçek Kaynak JSON Ayrıştırma ve Tablo Çıktısı)
+Kariyer Kapısı herkese açık API'sinin ham JSON çıktılarını (liste, altilanlar, onizleme) çevrimdışı ayrıştırır ve yapılandırılmış konsol tablosu olarak döker:
 ```powershell
-# Kuru çalıştırma (dry-run):
-python -m kamudan.cli import-fixture tests/fixtures/ornek_ilan_pozisyonlari.json --db data/demo.sqlite3
+# Alt ilanlar tablosu (18 pozisyon detayı):
+python -m kamudan.cli parse-real altilanlar tests/fixtures/gercek/altilanlar_duzce.json
 
-# Gerçek yazma (--write ile):
-python -m kamudan.cli import-fixture tests/fixtures/ornek_ilan_pozisyonlari.json --db data/demo.sqlite3 --write
+# Liste yanıtı:
+python -m kamudan.cli parse-real liste tests/fixtures/gercek/liste_yaniti.json
+```
+
+### 6. `import-real` (Gerçek Kaynak İlanlarını İçe Aktarma)
+Kariyer Kapısı liste, altilanlar ve (varsa) onizleme JSON dosyalarını ayrıştırarak test/demo veritabanına aktarır. **Üretim koruması** nedeniyle hedef `--db`, ayarlı `KAMUDAN_DB` ile aynıysa kesinlikle reddedilir. Kuru çalıştırma (dry-run) varsayılandır; yazmak için `--write` gerekir:
+```powershell
+python -m kamudan.cli import-real --liste tests/fixtures/gercek/liste_yaniti.json --altilanlar tests/fixtures/gercek/altilanlar_duzce.json --db data/demo.sqlite3 --write
 ```
 
 ---
@@ -306,7 +312,7 @@ python -m pytest
 python -m pytest -v
 ```
 
-Mevcut testler; profil akışlarını, `/durum` konuşmalarını, 18 gerçek pozisyonun eşleşme kurallarını, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini ve Conflict kapanma senaryolarını denetler.
+Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı Düzce ve sentetik pozisyonların eşleşme kurallarını, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini ve Conflict kapanma senaryolarını denetler (113 test).
 
 ---
 
@@ -338,8 +344,8 @@ Yedekten dönülen veritabanı, bot başlatıldığında `schema_migrations` say
 Geliştirme veya deneme yaparken üretim veritabanına zarar vermemek için geçici demo veritabanı kullanılabilir:
 
 ```powershell
-# 1. Demo DB'ye fixture verisini yazın
-python -m kamudan.cli import-fixture tests/fixtures/ornek_ilan_pozisyonlari.json --db data/demo.sqlite3 --write
+# 1. Demo DB'ye gerçek kaynak verilerini yazın
+python -m kamudan.cli import-real --liste tests/fixtures/gercek/liste_yaniti.json --altilanlar tests/fixtures/gercek/altilanlar_duzce.json --db data/demo.sqlite3 --write
 
 # 2. Ortam değişkenini demo veritabanına yönlendirin
 $env:KAMUDAN_DB = "data/demo.sqlite3"
@@ -358,26 +364,27 @@ python -m kamudan.bot
 2. **Kendiliğinden Mesaj Göndermeme:** Botta kullanıcı talebi haricinde kendiliğinden mesaj atan bildirim servisi, arka plan yayıncısı veya cron görevi bulunmamaktadır. Bot yalnızca kullanıcı komutlarına ve inline buton tıklamalarına yanıt verir.
 3. **SQL Injection Koruması:** Veritabanı katmanında hiçbir SQL sorgusu string birleştirme ile oluşturulmaz; daima `?` yer tutucuları ve parametrik tuple'lar kullanılır.
 4. **HTML Kaçırma (XSS Koruması):** Telegram HTML formatlamasında kullanıcı ve kaynak metinleri `html.escape()` fonksiyonundan geçirilir.
+5. **Üretim Veritabanı Koruması:** Test veya fixture verisi aktaran komutlar (`import-fixture`, `import-real`), yapılandırılmış `KAMUDAN_DB` yoluna yazmayı kesinlikle engeller.
 
 ---
 
 ## ⚠️ Bilinen Sınırlamalar
-1. **Çözülemeyen Program Listeleri (Doğrulanamayanlar Listesi Şişmesi):**
+1. **Kurum Alımlarında Nitelik Kodu Bulunmaması ve Metin Tabanlı Çözümleme:**
+   Kurumların kendi açıktan alımlarında ÖSYM nitelik kodları yer almaz (bu kodlar yalnızca ÖSYM merkezi yerleştirmelerinde bulunur). Eşleştirme ilan metnine ve program adlarına dayanır. Kod yalnızca metinden kesin ve güvenli biçimde türetilebiliyorsa (örn. genel lise için 2001, önlisans için 3001, lisans için 4001) üretilir; aksi halde ilgili koşul `UNRESOLVED` kalır. Asla kod uydurulmaz.
+2. **Çözülemeyen Program Listeleri (Doğrulanamayanlar Listesi Şişmesi):**
    İlan metninde birden fazla bölüm adı tek tek sayıldığı halde bunlar resmi bir nitelik koduna çözülemiyorsa (`UNRESOLVED`), aday profilindeki program adı ilan metnindeki adlar listesinde birebir geçiyorsa eşleşir. Ancak adayın bölümü listede yoksa sistem haksız yere adayı elememek için `UYUMSUZ` üretmez, **`BELİRSİZ`** olarak bırakır. Bu durum, "Doğrulanamayanlar" listesinin gereğinden fazla uzamasına neden olabilir.
-2. **Geçici Pozisyon Kimliği Politikası:**
-   Kariyer Kapısı alt-kadro verilerinde üst düzey bir birincil anahtar (PK) açıkça verilmediğinden, adaptör `degerlemeAsamalariGuid` mevcutsa geçici olarak `{source_job_id}:{guid}` biçiminde pozisyon kimliği üretmektedir. GUID bulunmadığı durumlarda ise metin parmak izi (`p{index}_{hash}`) kullanılır.
-3. **KPSS Yıl Kuralı:**
-   Lisans KPSS her yıl yapılmakla birlikte B grubu alımlarda çift yıllar (2024, 2026), önlisans ve ortaöğretim ise yalnızca çift yıllarda geçerlidir. İlanın aradığı yıl ile kullanıcının sınav yılı bu kurallara göre kıyaslanır.
-4. **Eksik Üst Düzey Alanlar:**
-   Bazı ilan fixture'larında kurum adı, başvuru bitiş tarihi veya resmi ilan bağlantısı yer almayabilmektedir; bu alanlar sistem tarafından `belirtilmemiş` olarak işaretlenir.
-5. **Kod Düzeyi Eşleşmenin Genişliği:**
-   ÖSYM nitelik kodları bazen ilanın özel metin şartından daha geniş bir bölüm grubunu kapsayabilir; bu sebeple kontrol edilmeyen şartlar uyarısı daima adaya hatırlatılır.
-6. **Kontrol Edilmeyen Şartlar:**
-   Yaş, cinsiyet, askerlik durumu, özel kanun şartları (örn. 5188 sayılı Özel Güvenlik Kanunu) ve sertifikalar bot tarafından otomatik denetlenemez; kartlarda ve detay ekranında adayın incelemesi için liste halinde sunulur.
+3. **Kesin Pozisyon Kimliği Politikası:**
+   Kariyer Kapısı alımlarında üst düzey ilan kimliği olarak `source_job_id = ilan guid`, her pozisyon için ise `source_position_id = "{ilan guid}:{degerlemeAsamalariGuid}"` kesin politikası uygulanır. Her iki GUID de Kariyer Kapısı API yanıtlarında deterministiktir.
+4. **Yükseköğretim Kurumlarından Mezun Olmama Şartı:**
+   Ortaöğretim düzeyindeki bazı destek personeli kadrolarında yer alan *"İlan tarihi itibariyle Yükseköğretim kurumlarının herhangi bir programından mezun olmamak"* şartı, adayın önlisans, lisans veya yüksek lisans eğitimi bulunması durumunda pozisyonu doğrudan **`UYUMSUZ`** yapar; gerekçe kartlarda ve detay görünümünde açıkça belirtilir.
+5. **Kontrol Edilmeyen Şartlar:**
+   Yaş, cinsiyet, askerlik durumu, özel kanun şartları (örn. 5188 sayılı Özel Güvenlik Kanunu), sağlık/vardiya ve örgün öğrenci olmama gibi koşullar bot tarafından otomatik denetlenemez; kartlarda ve detay ekranında adayın incelemesi için liste halinde sunulur.
+6. **KPSS Yıl Kuralı:**
+   Lisans KPSS her yıl yapılmakla birlikte B grubu alımlarda çift yıllar (2024, 2026), önlisans ve ortaöğretim ise yalnızca çift yıllarda geçerlidir. İlanın aradığı yıl ile kullanıcının sınav yılı bu kurallara göre kıyaslanır. İlanda sınavsız aşama (`sinavsizAsama=1`, örn: Eczacı kadroları) varsa KPSS zorunluluğu aranmaz (`kpss_required = False`).
 
 ---
 
 ## 🚧 Tamamlanmamış İşler ve Yol Haritası
-- **Otomatik Tarayıcı / Scraper (Crawler):** Kariyer Kapısı ve Resmî Gazete ilanlarını periyodik olarak otomatik tarayıp yeni ilanları sisteme çeken kazıma modülü henüz entegre edilmemiştir (şu an manuel fixture import ile çalışmaktadır).
+- **Otomatik Tarayıcı / Scraper (Crawler):** Kariyer Kapısı herkese açık API uç noktalarını (`GetIseAlimPage`, `GetAltIlanInfoByIlanIdPublic`, `GetIlanPreviewPublic`) periyodik olarak otomatik tarayıp yeni ilanları sisteme çeken canlı kazıma servisi henüz yazılmamıştır (şu an çevrimdışı `import-real` CLI adaptörüyle çalışmaktadır).
 - **Yeni İlan Bildirim Altyapısı (Push Notifications):** Kullanıcının isteğine bağlı olarak profiline uygun yeni bir ilan yayımlandığında bildirim gönderen asenkron kuyruk yapısı.
 - **Doğal Dil İşleme (NLP/LLM Destekli Ayrıştırma):** Karmaşık ve standart dışı ilan metinlerindeki özel şartları daha yüksek doğrulukla ayrıştıran semantik analiz katmanı.

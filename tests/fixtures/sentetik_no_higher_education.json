@@ -1,0 +1,24 @@
+[
+  {
+    "_yorum": "Bu veri sentetiktir, ust duzey sema VARSAYIMDIR.",
+    "ilanBaslik": "20269901 - DESTEK PERSONELİ (TEMİZLİK - ORTAÖĞRETİM)",
+    "unvan": "DESTEK PERSONELİ",
+    "hizmetSinifi": "YARDIMCI HİZMETLER",
+    "kadroDerecesi": 11,
+    "kontenjanList": [
+      {
+        "il": "ANKARA / MERKEZ",
+        "kontenjan": 5
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "turu": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "sentetik-guid-no-higher-01"
+      }
+    ],
+    "ilanMetni": "[justify][size=14pt]Herhangi bir ortaöğretim mezunu olmak,\u00A0\n2024 yılı KPSS P94 puan türünden sınava girmiş olmak,\u00A0\nİlan tarihi itibariyle Yükseköğretim kurumlarının herhangi bir programından mezun olmamak,\u00A0\nVardiyalı sistemde çalışmasına engel bir durumu bulunmamak.\u00A0\n[/size][/justify]"
+  }
+]

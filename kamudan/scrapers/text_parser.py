@@ -16,8 +16,11 @@ from kamudan.repositories.qualification_repository import QualificationRepositor
 
 logger = logging.getLogger(__name__)
 
-BBCODE_TAGS_REGEX = re.compile(r"\[/?(?:justify|size|b|i|u|center|color|font|quote)(?:=[^\]]+)?\]", re.IGNORECASE)
-KPSS_YEAR_TYPE_REGEX = re.compile(r"\b(20\d{2})\s*(?:yılı\s*)?KPSS\s*(P\d+)\b", re.IGNORECASE)
+BBCODE_TAGS_REGEX = re.compile(r"\[/?[a-zA-Z0-9_-]+(?:=[^\]]*)?\]")
+KPSS_YEAR_TYPE_REGEX = re.compile(
+    r"\b(20\d{2})\s*(?:yılı\s*)?(?:kamu personeli seçme sınavı\s*)?(?:\([^\)]+\)\s*)?KPSS\s*(?:\([^\)]+\)\s*)?(?:puanı\s*)?(P\d+)\b",
+    re.IGNORECASE,
+)
 KPSS_MIN_SCORE_REGEX = re.compile(r"(?:en az|asgari|taban)\s*(\d+(?:[.,]\d+)?)\s*puan", re.IGNORECASE)
 
 
@@ -72,6 +75,9 @@ def clean_bbcode(text: str) -> str:
         return ""
     cleaned = text.replace("\u00A0", " ")
     cleaned = BBCODE_TAGS_REGEX.sub("", cleaned)
+    cleaned = re.sub(r"[ \t]+", " ", cleaned)
+    cleaned = re.sub(r" *\n *", "\n", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
     return cleaned.strip()
 
 
@@ -331,7 +337,14 @@ class PositionTextParser:
 
         # 2. Check special rules:
         # Rule a: "Herhangi bir ortaöğretim" -> 2001
-        if "herhangi bir ortaöğretim" in norm_line:
+        if any(
+            p in norm_line
+            for p in (
+                "herhangi bir ortaöğretim",
+                "ortaöğretim kurumlarının herhangi bir",
+                "herhangi bir lise",
+            )
+        ):
             parsed.qualification_codes = ["2001"]
             parsed.education_condition_tree = ConditionNode(
                 node_id=f"pos_{position_index}_n1",
@@ -343,7 +356,15 @@ class PositionTextParser:
             return
 
         # Rule b: "Herhangi bir önlisans" -> 3001
-        if "herhangi bir önlisans" in norm_line or "herhangi bir ön lisans" in norm_line:
+        if any(
+            p in norm_line
+            for p in (
+                "herhangi bir önlisans",
+                "herhangi bir ön lisans",
+                "önlisans programlarının herhangi birinden",
+                "ön lisans programlarının herhangi birinden",
+            )
+        ):
             parsed.qualification_codes = ["3001"]
             parsed.education_condition_tree = ConditionNode(
                 node_id=f"pos_{position_index}_n1",
@@ -354,7 +375,26 @@ class PositionTextParser:
             parsed.field_statuses["education_code"] = FieldStatus.VERIFIED.value
             return
 
-        # Rule c: "İmam Hatip" -> 2049
+        # Rule c: "Herhangi bir lisans" -> 4001
+        if any(
+            p in norm_line
+            for p in (
+                "herhangi bir lisans",
+                "lisans programlarının herhangi birinden",
+                "fakültelerin herhangi bir",
+            )
+        ):
+            parsed.qualification_codes = ["4001"]
+            parsed.education_condition_tree = ConditionNode(
+                node_id=f"pos_{position_index}_n1",
+                node_type=ConditionNodeType.QUALIFICATION_CODE,
+                value="4001",
+                description="Herhangi bir lisans mezunu olmak (4001)",
+            ).to_dict()
+            parsed.field_statuses["education_code"] = FieldStatus.VERIFIED.value
+            return
+
+        # Rule d: "İmam Hatip" -> 2049
         if "imam hatip" in norm_line:
             parsed.qualification_codes = ["2049"]
             parsed.education_condition_tree = ConditionNode(

@@ -254,6 +254,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     import_fixture_parser.add_argument("--db", required=True, help="Hedef SQLite veritabanı yolu (üretim DB kabul edilmez)")
     import_fixture_parser.add_argument("--write", action="store_true", default=False, help="Veritabanına gerçekten yazar (varsayılan: dry-run)")
 
+    # parse-real command
+    parse_real_parser = subparsers.add_parser(
+        "parse-real",
+        help="Gerçek Kariyer Kapısı JSON verisini çevrimdışı ayrıştırıp tablo olarak gösterir",
+    )
+    parse_real_parser.add_argument("mode", choices=["liste", "altilanlar", "onizleme"], help="Ayrıştırma modu")
+    parse_real_parser.add_argument("file", help="İncelenecek JSON dosya yolu")
+
+    # import-real command
+    import_real_parser = subparsers.add_parser(
+        "import-real",
+        help="Gerçek Kariyer Kapısı verilerini test veritabanına aktarır (Çevrimdışı)",
+    )
+    import_real_parser.add_argument("--altilanlar", required=True, help="Alt ilanlar / pozisyonlar JSON dosyası")
+    import_real_parser.add_argument("--liste", default=None, help="İlan arama liste yanıtı JSON dosyası (isteğe bağlı)")
+    import_real_parser.add_argument("--onizleme", default=None, help="İlan önizleme JSON dosyası (isteğe bağlı)")
+    import_real_parser.add_argument("--db", required=True, help="Hedef SQLite veritabanı yolu (üretim DB kabul edilmez)")
+    import_real_parser.add_argument("--write", action="store_true", default=False, help="Veritabanına gerçekten yazar (varsayılan: dry-run)")
+
     args = parser.parse_args(argv)
 
     if args.command == "status" or not args.command:
@@ -279,6 +298,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     elif args.command == "import-fixture":
         return run_import_fixture(args.file, args.db, write=args.write)
+    elif args.command == "parse-real":
+        return run_parse_real(args.mode, args.file)
+    elif args.command == "import-real":
+        return run_import_real(
+            altilanlar_path=args.altilanlar,
+            db_path=args.db,
+            liste_path=args.liste,
+            onizleme_path=args.onizleme,
+            write=args.write,
+        )
 
     return 0
 
@@ -342,6 +371,193 @@ def run_import_fixture(file_path: str, db_path: str, write: bool = False) -> int
     print(f"\n[BAŞARILI] {len(adapted_positions)} pozisyon '{db_path}' veritabanına kaydedildi.")
     print(f"  - İlan ID:      {saved_job.source_job_id} (DB ID: {saved_job.id})")
     print(f"  - Kurum:        {saved_job.institution}")
+    print(f"  - Son Başvuru:  {saved_job.application_end or 'belirtilmemiş'}")
+    return 0
+
+
+def run_parse_real(mode: str, file_path: str) -> int:
+    """Parse real Kariyer Kapısı JSON data offline and display formatted output."""
+    file_p = Path(file_path)
+    if not file_p.exists():
+        print(f"HATA: Dosya bulunamadı: {file_path}", file=sys.stderr)
+        return 1
+
+    import json
+    import re
+    from kamudan.scrapers.kariyer_kapisi_adapter import KariyerKapisiAdapter
+
+    with open(file_p, "r", encoding="utf-8-sig") as f:
+        data = json.load(f)
+
+    q_repo = QualificationRepository()
+    adapter = KariyerKapisiAdapter(qualification_repo=q_repo)
+
+    if mode == "liste":
+        listings = adapter.parse_list(data)
+        print(f"\n### Kariyer Kapısı İlan Arama Listesi ({len(listings)} İlan)\n")
+        print("| # | İlan GUID | Kurum Adı | İlan Başlığı | İlan Türü | Başlangıç | Bitiş | Başvuru Linki |")
+        print("|---|---|---|---|---|---|---|---|")
+        for idx, item in enumerate(listings, 1):
+            guid = item["guid"]
+            kurum = item["kurum_adi"]
+            baslik = item["ilan_baslik"]
+            turu = item["ilan_turu"] or "-"
+            bas = item["bas_tarih"] or "-"
+            bit = item["bit_tarih"] or "-"
+            link = item["basvuru_linki"] or "-"
+            print(f"| {idx:02d} | {guid} | {kurum} | {baslik} | {turu} | {bas} | {bit} | {link} |")
+        return 0
+
+    elif mode == "onizleme":
+        preview = adapter.parse_preview(data)
+        print("\n### Kariyer Kapısı İlan Önizleme Detayı\n")
+        print(f"- **İlan No (ilN_NO):** {preview.get('ilN_NO') or '-'}")
+        print(f"- **Kontenjan:** {preview.get('kontenjan') or '-'}")
+        print(f"- **e-Devlet Servis URL:** {preview.get('edevlet_url') or '-'}")
+        metin = preview.get("ilan_metni") or ""
+        metin_preview = (metin[:300] + "...") if len(metin) > 300 else metin
+        print(f"- **İlan Metni:**\n{metin_preview}")
+        return 0
+
+    elif mode == "altilanlar":
+        positions = adapter.parse_positions(data, ilan_guid="KK-REAL")
+        print(f"\n### Kariyer Kapısı Alt İlanlar / Pozisyonlar ({len(positions)} Pozisyon)\n")
+        print("| # | Pozisyon Kodu | Unvan | Öğrenim Düzeyi | Çözülen / Çözülemeyen Program Adları | KPSS Yıl / Tür / Gerekli mi | Kontenjan | Yükseköğretim Mezunu Olmama Şartı |")
+        print("|---|---|---|---|---|---|---|---|")
+        for idx, pos in enumerate(positions, 1):
+            m = re.match(r"^(\d+)", pos.advertisement_title or "")
+            pos_code = m.group(1) if m else (pos.source_position_id or "-")
+
+            unvan = pos.title or "-"
+            edu_level = pos.education_level or "-"
+
+            tree = pos.education_condition_tree
+            if tree and tree.get("node_type") == "UNRESOLVED":
+                val = tree.get("value")
+                if isinstance(val, list):
+                    progs_str = ", ".join(val[:4])
+                    if len(val) > 4:
+                        progs_str += f" (+{len(val)-4} program)"
+                    program_desc = f"Çözülemeyen: {progs_str}"
+                else:
+                    program_desc = f"Çözülemeyen: {str(val)[:40]}"
+            elif pos.qualification_codes:
+                codes_str = ", ".join(pos.qualification_codes)
+                program_desc = f"Çözülen ({codes_str})"
+            elif tree and tree.get("programs"):
+                program_desc = f"Çözülen: {', '.join(tree['programs'])}"
+            elif pos.is_education_unresolved:
+                program_desc = "Çözülemeyen"
+            else:
+                program_desc = "-"
+
+            if not pos.kpss_required:
+                kpss_desc = "KPSS Aranmıyor (Sınavsız)"
+            elif pos.kpss_year and pos.kpss_type:
+                kpss_desc = f"{pos.kpss_year} {pos.kpss_type} (Gerekli)"
+            elif pos.kpss_type:
+                kpss_desc = f"{pos.kpss_type} (Gerekli)"
+            elif pos.kpss_year:
+                kpss_desc = f"{pos.kpss_year} (Gerekli)"
+            else:
+                kpss_desc = "Belirtilmemiş"
+
+            quota_desc = str(pos.quota if pos.quota is not None else "-")
+            no_higher_desc = "Var" if pos.prohibit_higher_education else "Yok"
+
+            print(f"| {idx:02d} | {pos_code} | {unvan} | {edu_level} | {program_desc} | {kpss_desc} | {quota_desc} | {no_higher_desc} |")
+        return 0
+
+    else:
+        print(f"HATA: Geçersiz mod '{mode}'. Geçerli modlar: liste, altilanlar, onizleme", file=sys.stderr)
+        return 1
+
+
+def run_import_real(
+    altilanlar_path: str,
+    db_path: str,
+    liste_path: str | None = None,
+    onizleme_path: str | None = None,
+    write: bool = False,
+) -> int:
+    """Import real Kariyer Kapısı feed files into a designated test database, strictly refusing production DB writes."""
+    target_path = Path(db_path).resolve()
+    configured_prod = Path(KAMUDAN_DB).resolve()
+
+    if target_path == configured_prod:
+        print(
+            f"HATA: Belirtilen hedef veritabanı yolu ({target_path}), sistemde ayarlı KAMUDAN_DB ({configured_prod}) ile aynıdır!\n"
+            "Üretim veritabanı koruması devrede: Ayarlı üretim veritabanına doğrudan gerçek veri içe aktarılamaz.\n"
+            "Lütfen yalnızca farklı bir veritabanı dosyası belirtin (örn: --db data/test_real.sqlite3).",
+            file=sys.stderr,
+        )
+        return 1
+
+    altilanlar_p = Path(altilanlar_path)
+    if not altilanlar_p.exists():
+        print(f"HATA: Alt ilanlar dosyası bulunamadı: {altilanlar_path}", file=sys.stderr)
+        return 1
+
+    import json
+    from kamudan.scrapers.kariyer_kapisi_adapter import KariyerKapisiAdapter
+
+    with open(altilanlar_p, "r", encoding="utf-8-sig") as f:
+        positions_data = json.load(f)
+
+    list_item = None
+    if liste_path:
+        liste_p = Path(liste_path)
+        if liste_p.exists():
+            with open(liste_p, "r", encoding="utf-8-sig") as f:
+                liste_raw = json.load(f)
+            temp_adapter = KariyerKapisiAdapter()
+            all_listings = temp_adapter.parse_list(liste_raw)
+            duzce_item = next((it for it in all_listings if "DÜZCE" in it["kurum_adi"].upper()), None)
+            list_item = duzce_item["raw"] if duzce_item else (all_listings[0]["raw"] if all_listings else None)
+
+    preview_data = None
+    if onizleme_path:
+        onizleme_p = Path(onizleme_path)
+        if onizleme_p.exists():
+            with open(onizleme_p, "r", encoding="utf-8-sig") as f:
+                preview_data = json.load(f)
+
+    if write:
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        init_db(str(target_path))
+        q_repo = QualificationRepository(str(target_path))
+        if q_repo.count() == 0:
+            from kamudan.services.qualification_service import QualificationService
+            service = QualificationService(repo=q_repo)
+            service.import_all()
+    else:
+        q_repo = QualificationRepository()
+
+    adapter = KariyerKapisiAdapter(qualification_repo=q_repo)
+    job, positions = adapter.adapt_real_job(
+        list_item=list_item,
+        positions_data=positions_data,
+        preview_data=preview_data,
+        fallback_job_id="KK-REAL-DUZCE",
+    )
+
+    if not write:
+        print(f"\n[DRY-RUN] Gerçek veri okundu: {len(positions)} pozisyon ayrıştırıldı.")
+        print(f"  - İlan ID:     {job.source_job_id}")
+        print(f"  - Kurum:       {job.institution}")
+        print(f"  - Başlık:      {job.title}")
+        print(f"  - Başlangıç:   {job.application_start or 'belirtilmemiş'}")
+        print(f"  - Bitiş:       {job.application_end or 'belirtilmemiş'}")
+        print(f"  - Hedef DB:    {db_path}")
+        print("  NOT: --write parametresi verilmediği için veritabanına yazılmadı.")
+        return 0
+
+    j_repo = JobRepository(str(target_path))
+    saved_job, was_updated = j_repo.upsert_job(job, positions)
+    print(f"\n[BAŞARILI] {len(positions)} pozisyon '{db_path}' veritabanına kaydedildi.")
+    print(f"  - İlan ID:      {saved_job.source_job_id} (DB ID: {saved_job.id})")
+    print(f"  - Kurum:        {saved_job.institution}")
+    print(f"  - Başlık:       {saved_job.title}")
     print(f"  - Son Başvuru:  {saved_job.application_end or 'belirtilmemiş'}")
     return 0
 

@@ -1,0 +1,1055 @@
+{
+    "ilanCountForKurum": [
+        {
+            "krM_ID": 3,
+            "adi": "ADALET BAKANLIĞI",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 71,
+            "adi": "ATATÜRK ORMAN ÇİFTLİĞİ MÜDÜRLÜĞÜ (AOÇ)",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 65,
+            "adi": "BANKACILIK DÜZENLEME VE DENETLEME KURUMU BAŞKANLIĞI (BDDK)",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 145,
+            "adi": "BATI AKDENİZ KALKINMA AJANSI",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 108,
+            "adi": "DOĞU MARMARA KALKINMA AJANSI (MARKA)",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 222,
+            "adi": "DÜZCE ÜNİVERSİTESİ REKTÖRLÜĞÜ",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 226,
+            "adi": "GALATASARAY ÜNİVERSİTESİ REKTÖRLÜĞÜ",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 118,
+            "adi": "İSTANBUL KALKINMA AJANSI",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 238,
+            "adi": "İSTANBUL TEKNİK ÜNİVERSİTESİ REKTÖRLÜĞÜ",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 290,
+            "adi": "JANDARMA VE SAHİL GÜVENLİK AKADEMİSİ BAŞKANLIĞI",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 75,
+            "adi": "KAMU GÖZETİMİ, MUHASEBE VE DENETİM STANDARTLARI KURUMU",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 124,
+            "adi": "KAMU İHALE KURUMU",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 28,
+            "adi": "KÜLTÜR VE TURİZM BAKANLIĞI",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 60,
+            "adi": "MARMARA ÜNİVERSİTESİ REKTÖRLÜĞÜ",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 146,
+            "adi": "MEVLANA KALKINMA AJANSI",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 287,
+            "adi": "ORTA ANADOLU KALKINMA AJANSI",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 110,
+            "adi": "ORTA KARADENİZ KALKINMA AJANSI (OKA)",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 116,
+            "adi": "ÖZELLEŞTİRME İDARESİ BAŞKANLIĞI",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 123,
+            "adi": "SAVUNMA SANAYİİ BAŞKANLIĞI",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 109,
+            "adi": "SERMAYE PİYASASI KURULU BAŞKANLIĞI",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 16,
+            "adi": "TARIM VE ORMAN BAKANLIĞI",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 137,
+            "adi": "TASARRUF MEVDUATI SİGORTA FONU BAŞKANLIĞI",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 74,
+            "adi": "TÜRK AKREDİTASYON KURUMU GENEL SEKRETERLİĞİ",
+            "ilanCount": 2
+        },
+        {
+            "krM_ID": 85,
+            "adi": "TÜRK STANDARDLARI ENSTİTÜSÜ",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 76,
+            "adi": "TÜRKİYE CUMHURİYETİ DEVLET DEMİRYOLLARI TAŞIMACILIK ANONİM ŞİRKETİ GENEL MÜDÜRLÜĞÜ",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 105,
+            "adi": "TÜRKİYE İŞ KURUMU (İŞKUR)",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 56,
+            "adi": "VAKIFLAR GENEL MÜDÜRLÜĞÜ",
+            "ilanCount": 1
+        },
+        {
+            "krM_ID": 54,
+            "adi": "YURTDIŞI TÜRKLER VE AKRABA TOPLULUKLAR BAŞKANLIĞI",
+            "ilanCount": 1
+        }
+    ],
+    "ilanTuru": [
+        {
+            "ilT_ID": 14,
+            "ilanTuruAdi": "A Grubu Memur (Kariyer Meslek)"
+        },
+        {
+            "ilT_ID": 15,
+            "ilanTuruAdi": "B Grubu Memur"
+        },
+        {
+            "ilT_ID": 3,
+            "ilanTuruAdi": "Sözleşmeli Personel İlanları"
+        },
+        {
+            "ilT_ID": 4,
+            "ilanTuruAdi": "İşçi İlanları"
+        },
+        {
+            "ilT_ID": 7,
+            "ilanTuruAdi": "Hakim ve Savcı İlanları"
+        },
+        {
+            "ilT_ID": 10,
+            "ilanTuruAdi": "Görevde Yükselme ve Unvan Değişikliği İlanları"
+        },
+        {
+            "ilT_ID": 12,
+            "ilanTuruAdi": "Yurt Dışı Eğitim İlanları"
+        },
+        {
+            "ilT_ID": 11,
+            "ilanTuruAdi": "Belge Başvurusu İlanları"
+        },
+        {
+            "ilT_ID": 13,
+            "ilanTuruAdi": "Tercih İlanı"
+        },
+        {
+            "ilT_ID": 16,
+            "ilanTuruAdi": "Öğretim Üyesi"
+        },
+        {
+            "ilT_ID": 17,
+            "ilanTuruAdi": "Öğretim Görevlisi"
+        },
+        {
+            "ilT_ID": 18,
+            "ilanTuruAdi": "Araştırma Görevlisi"
+        },
+        {
+            "ilT_ID": 6,
+            "ilanTuruAdi": "Askeri Personel İlanları"
+        },
+        {
+            "ilT_ID": 19,
+            "ilanTuruAdi": "Merkezi Yerleştirme (ÖSYM)"
+        },
+        {
+            "ilT_ID": 20,
+            "ilanTuruAdi": "Sürekli İşçi"
+        },
+        {
+            "ilT_ID": 21,
+            "ilanTuruAdi": "Geçici İşci"
+        },
+        {
+            "ilT_ID": 22,
+            "ilanTuruAdi": "Engelli İşçi"
+        },
+        {
+            "ilT_ID": 23,
+            "ilanTuruAdi": "Eski Hükümlü İşçi"
+        },
+        {
+            "ilT_ID": 24,
+            "ilanTuruAdi": "Yeterlik Sınavı İlanları"
+        }
+    ],
+    "sehirList": [
+        {
+            "id": 975,
+            "il_Adi": " BAKANLIK MERKEZ TEŞKİLATI"
+        },
+        {
+            "id": 974,
+            "il_Adi": " TÜRKİYE GENELİ"
+        },
+        {
+            "id": 976,
+            "il_Adi": " YURT DIŞI TEŞKİLATI"
+        },
+        {
+            "id": 1,
+            "il_Adi": "ADANA"
+        },
+        {
+            "id": 16,
+            "il_Adi": "ADIYAMAN"
+        },
+        {
+            "id": 25,
+            "il_Adi": "AFYONKARAHİSAR"
+        },
+        {
+            "id": 43,
+            "il_Adi": "AĞRI"
+        },
+        {
+            "id": 51,
+            "il_Adi": "AKSARAY"
+        },
+        {
+            "id": 59,
+            "il_Adi": "AMASYA"
+        },
+        {
+            "id": 66,
+            "il_Adi": "ANKARA"
+        },
+        {
+            "id": 91,
+            "il_Adi": "ANTALYA"
+        },
+        {
+            "id": 110,
+            "il_Adi": "ARDAHAN"
+        },
+        {
+            "id": 116,
+            "il_Adi": "ARTVİN"
+        },
+        {
+            "id": 125,
+            "il_Adi": "AYDIN"
+        },
+        {
+            "id": 142,
+            "il_Adi": "BALIKESİR"
+        },
+        {
+            "id": 162,
+            "il_Adi": "BARTIN"
+        },
+        {
+            "id": 166,
+            "il_Adi": "BATMAN"
+        },
+        {
+            "id": 172,
+            "il_Adi": "BAYBURT"
+        },
+        {
+            "id": 175,
+            "il_Adi": "BİLECİK"
+        },
+        {
+            "id": 183,
+            "il_Adi": "BİNGÖL"
+        },
+        {
+            "id": 191,
+            "il_Adi": "BİTLİS"
+        },
+        {
+            "id": 198,
+            "il_Adi": "BOLU"
+        },
+        {
+            "id": 207,
+            "il_Adi": "BURDUR"
+        },
+        {
+            "id": 218,
+            "il_Adi": "BURSA"
+        },
+        {
+            "id": 235,
+            "il_Adi": "ÇANAKKALE"
+        },
+        {
+            "id": 247,
+            "il_Adi": "ÇANKIRI"
+        },
+        {
+            "id": 259,
+            "il_Adi": "ÇORUM"
+        },
+        {
+            "id": 273,
+            "il_Adi": "DENİZLİ"
+        },
+        {
+            "id": 292,
+            "il_Adi": "DİYARBAKIR"
+        },
+        {
+            "id": 309,
+            "il_Adi": "DÜZCE"
+        },
+        {
+            "id": 317,
+            "il_Adi": "EDİRNE"
+        },
+        {
+            "id": 326,
+            "il_Adi": "ELAZIĞ"
+        },
+        {
+            "id": 337,
+            "il_Adi": "ERZİNCAN"
+        },
+        {
+            "id": 346,
+            "il_Adi": "ERZURUM"
+        },
+        {
+            "id": 366,
+            "il_Adi": "ESKİŞEHİR"
+        },
+        {
+            "id": 380,
+            "il_Adi": "GAZİANTEP"
+        },
+        {
+            "id": 389,
+            "il_Adi": "GİRESUN"
+        },
+        {
+            "id": 405,
+            "il_Adi": "GÜMÜŞHANE"
+        },
+        {
+            "id": 411,
+            "il_Adi": "HAKKARİ"
+        },
+        {
+            "id": 416,
+            "il_Adi": "HATAY"
+        },
+        {
+            "id": 431,
+            "il_Adi": "IĞDIR"
+        },
+        {
+            "id": 435,
+            "il_Adi": "ISPARTA"
+        },
+        {
+            "id": 448,
+            "il_Adi": "İSTANBUL"
+        },
+        {
+            "id": 487,
+            "il_Adi": "İZMİR"
+        },
+        {
+            "id": 517,
+            "il_Adi": "KAHRAMANMARAŞ"
+        },
+        {
+            "id": 528,
+            "il_Adi": "KARABÜK"
+        },
+        {
+            "id": 534,
+            "il_Adi": "KARAMAN"
+        },
+        {
+            "id": 540,
+            "il_Adi": "KARS"
+        },
+        {
+            "id": 548,
+            "il_Adi": "KASTAMONU"
+        },
+        {
+            "id": 568,
+            "il_Adi": "KAYSERİ"
+        },
+        {
+            "id": 584,
+            "il_Adi": "KIRIKKALE"
+        },
+        {
+            "id": 593,
+            "il_Adi": "KIRKLARELİ"
+        },
+        {
+            "id": 601,
+            "il_Adi": "KIRŞEHİR"
+        },
+        {
+            "id": 608,
+            "il_Adi": "KİLİS"
+        },
+        {
+            "id": 612,
+            "il_Adi": "KOCAELİ"
+        },
+        {
+            "id": 624,
+            "il_Adi": "KONYA"
+        },
+        {
+            "id": 655,
+            "il_Adi": "KÜTAHYA"
+        },
+        {
+            "id": 668,
+            "il_Adi": "MALATYA"
+        },
+        {
+            "id": 681,
+            "il_Adi": "MANİSA"
+        },
+        {
+            "id": 698,
+            "il_Adi": "MARDİN"
+        },
+        {
+            "id": 708,
+            "il_Adi": "MERSİN"
+        },
+        {
+            "id": 721,
+            "il_Adi": "MUĞLA"
+        },
+        {
+            "id": 734,
+            "il_Adi": "MUŞ"
+        },
+        {
+            "id": 740,
+            "il_Adi": "NEVŞEHİR"
+        },
+        {
+            "id": 748,
+            "il_Adi": "NİĞDE"
+        },
+        {
+            "id": 754,
+            "il_Adi": "ORDU"
+        },
+        {
+            "id": 773,
+            "il_Adi": "OSMANİYE"
+        },
+        {
+            "id": 780,
+            "il_Adi": "RİZE"
+        },
+        {
+            "id": 792,
+            "il_Adi": "SAKARYA"
+        },
+        {
+            "id": 808,
+            "il_Adi": "SAMSUN"
+        },
+        {
+            "id": 825,
+            "il_Adi": "SİİRT"
+        },
+        {
+            "id": 832,
+            "il_Adi": "SİNOP"
+        },
+        {
+            "id": 841,
+            "il_Adi": "SİVAS"
+        },
+        {
+            "id": 858,
+            "il_Adi": "ŞANLIURFA"
+        },
+        {
+            "id": 871,
+            "il_Adi": "ŞIRNAK"
+        },
+        {
+            "id": 878,
+            "il_Adi": "TEKİRDAĞ"
+        },
+        {
+            "id": 889,
+            "il_Adi": "TOKAT"
+        },
+        {
+            "id": 901,
+            "il_Adi": "TRABZON"
+        },
+        {
+            "id": 919,
+            "il_Adi": "TUNCELİ"
+        },
+        {
+            "id": 927,
+            "il_Adi": "UŞAK"
+        },
+        {
+            "id": 933,
+            "il_Adi": "VAN"
+        },
+        {
+            "id": 946,
+            "il_Adi": "YALOVA"
+        },
+        {
+            "id": 952,
+            "il_Adi": "YOZGAT"
+        },
+        {
+            "id": 966,
+            "il_Adi": "ZONGULDAK"
+        }
+    ],
+    "searchIlan": [
+        {
+            "guid": "4f7526a3-f38f-4117-913d-df615e9d8b78",
+            "kurumAdi": "TÜRK STANDARDLARI ENSTİTÜSÜ",
+            "birimAdi": "İNSAN KAYNAKLARI DAİRESİ BAŞKANLIĞI",
+            "ilanBaslik": "TÜRK STANDARDLARI ENSTİTÜSÜ - SÖZLEŞMELİ BİLİŞİM PERSONELİ ALIM İLANI 2026",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-15T00:00:00",
+            "bitTarih": "2026-10-25T23:59:00",
+            "onay": 1,
+            "onayAciklama": "",
+            "onayDate": "2026-10-14T15:57:46.127",
+            "logo_Path": "bc34505e-e48d-43ee-b917-6e55eaf0ec9b.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "5a71a4f2-6023-4194-822c-01e687eb9b15",
+            "kurumAdi": "VAKIFLAR GENEL MÜDÜRLÜĞÜ",
+            "birimAdi": "PERSONEL DAİRE BAŞKANLIĞI",
+            "ilanBaslik": "VAKIFLAR GENEL MÜDÜRLÜĞÜ - VAKIF UZMAN YARDIMCILIĞI ALIM İLANI",
+            "ilanTipi": 1,
+            "ilanTuru": "A Grubu Memur (Kariyer Meslek)",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-12T00:01:00",
+            "bitTarih": "2026-10-25T23:59:00",
+            "onay": 1,
+            "onayAciklama": null,
+            "onayDate": "2026-10-09T16:20:56.92",
+            "logo_Path": "736e3f6c-5038-45f7-b417-60290c676392.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "826fbdb8-f082-4294-9ac6-cd0abd98a7c9",
+            "kurumAdi": "ÖZELLEŞTİRME İDARESİ BAŞKANLIĞI",
+            "birimAdi": "PERSONEL DAİRE BAŞKANLIĞI",
+            "ilanBaslik": "ÖZELLEŞTİRME İDARESİ BAŞKANLIĞI - 2026-2 ÖZELLEŞTİRME İDARESİ BAŞKANLIĞI UZMAN YARDIMCILIĞI GİRİŞ SINAVI DUYURUSU",
+            "ilanTipi": 1,
+            "ilanTuru": "A Grubu Memur (Kariyer Meslek)",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-19T00:00:00",
+            "bitTarih": "2026-10-26T18:00:00",
+            "onay": 1,
+            "onayAciklama": null,
+            "onayDate": "2026-09-28T16:37:21.37",
+            "logo_Path": "20db5f91-de4a-4167-af52-7a68bdfa626f.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "0ad1bd8f-f6ad-4a03-8f10-7a42c33cf44a",
+            "kurumAdi": "SAVUNMA SANAYİİ BAŞKANLIĞI",
+            "birimAdi": "PERSONEL DAİRE BAŞKANLIĞI",
+            "ilanBaslik": "SAVUNMA SANAYİİ BAŞKANLIĞI - Savunma Sanayii Uzman Yardımcılığı Giriş Sınavı - 2026",
+            "ilanTipi": 1,
+            "ilanTuru": "A Grubu Memur (Kariyer Meslek)",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-12T10:00:00",
+            "bitTarih": "2026-10-26T23:59:00",
+            "onay": 1,
+            "onayAciklama": "",
+            "onayDate": "2026-10-13T11:35:48.167",
+            "logo_Path": "7465ab9a-aa29-4cc0-8a19-ff45950ccac8.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "0f54adef-6e76-4b95-b503-03f415523085",
+            "kurumAdi": "TÜRKİYE CUMHURİYETİ DEVLET DEMİRYOLLARI TAŞIMACILIK ANONİM ŞİRKETİ GENEL MÜDÜRLÜĞÜ",
+            "birimAdi": "İNSAN KAYNAKLARI VE EĞİTİM DAİRESİ BAŞKANLIĞI",
+            "ilanBaslik": "TÜRKİYE CUMHURİYETİ DEVLET DEMİRYOLLARI TAŞIMACILIK ANONİM ŞİRKETİ GENEL MÜDÜRLÜĞÜ - 166 SÜREKLİ İŞÇİ İSTİHDAMI",
+            "ilanTipi": 2,
+            "ilanTuru": "Sürekli İşçi,",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-21T08:00:00",
+            "bitTarih": "2026-10-26T23:59:00",
+            "onay": 1,
+            "onayAciklama": null,
+            "onayDate": "2026-10-20T17:20:52.593",
+            "logo_Path": "513288ed-ed9f-4a87-a746-c7c0b23679ea.png",
+            "basvuruLinki": "https://esube.iskur.gov.tr/",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "17bdedb4-3b36-4f67-9543-d6755941032b",
+            "kurumAdi": "JANDARMA VE SAHİL GÜVENLİK AKADEMİSİ BAŞKANLIĞI",
+            "birimAdi": "PERSONEL TEMİN MERKEZİ KOMUTANLIĞI ",
+            "ilanBaslik": "JANDARMA VE SAHİL GÜVENLİK AKADEMİSİ BAŞKANLIĞI - 2027 YILI J.GN.K.LIĞI MUVAZZAF SUBAY TEMİNİ",
+            "ilanTipi": 2,
+            "ilanTuru": "Askeri Personel İlanları,",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-12T09:00:00",
+            "bitTarih": "2026-10-26T23:59:00",
+            "onay": 1,
+            "onayAciklama": null,
+            "onayDate": "2026-10-12T08:11:01.97",
+            "logo_Path": "11ccecda-5dda-4e54-8306-f258a32d237c.png",
+            "basvuruLinki": "https://personeltemin.jandarma.gov.tr",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "a6d18ac1-8799-4f76-b4f5-418ceb8c735e",
+            "kurumAdi": "KÜLTÜR VE TURİZM BAKANLIĞI",
+            "birimAdi": "BİLGİ TEKNOLOJİLERİ GENEL MÜDÜRLÜĞÜ",
+            "ilanBaslik": "KÜLTÜR VE TURİZM BAKANLIĞI - SÖZLEŞMELİ BİLİŞİM PERSONELİ ALIMI",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-19T00:00:00",
+            "bitTarih": "2026-10-26T23:59:00",
+            "onay": 1,
+            "onayAciklama": "kontrol",
+            "onayDate": "2026-10-16T17:31:48.86",
+            "logo_Path": "b3648e8c-54c8-4622-a40d-66cc220f15c3.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "f64bcfee-da05-46c5-8324-b42254c169a2",
+            "kurumAdi": "SERMAYE PİYASASI KURULU BAŞKANLIĞI",
+            "birimAdi": "İDARİ VE MALİ İŞLER DAİRESİ",
+            "ilanBaslik": "SERMAYE PİYASASI KURULU BAŞKANLIĞI - SERMAYE PİYASASI KURULU MESLEK PERSONEL YARDIMCILIĞI GİRİŞ SINAVI 2026",
+            "ilanTipi": 1,
+            "ilanTuru": "A Grubu Memur (Kariyer Meslek)",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-12T09:00:00",
+            "bitTarih": "2026-10-26T23:59:00",
+            "onay": 1,
+            "onayAciklama": null,
+            "onayDate": "2026-10-12T11:45:20.28",
+            "logo_Path": "a3d5f33a-83cf-4f7b-ac1d-e59ebff44375.png",
+            "basvuruLinki": "https://spk.gov.tr/duyurular/basin-duyurulari/2026",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "ac9395a0-1096-4384-abba-76719301f64a",
+            "kurumAdi": "DOĞU MARMARA KALKINMA AJANSI (MARKA)",
+            "birimAdi": "GENEL SEKRETERLİK",
+            "ilanBaslik": "DOĞU MARMARA KALKINMA AJANSI (MARKA) - PERSONEL ALIM İLANI (2026)",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-12T09:00:00",
+            "bitTarih": "2026-10-27T23:59:00",
+            "onay": 1,
+            "onayAciklama": "",
+            "onayDate": "2026-10-08T14:34:27.553",
+            "logo_Path": "6004dd51-a2bf-4da8-ade8-62628c1253f7.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "cb266bf7-8022-4349-b285-053be1f91922",
+            "kurumAdi": "İSTANBUL TEKNİK ÜNİVERSİTESİ REKTÖRLÜĞÜ",
+            "birimAdi": "PERSONEL DAİRE BAŞKANLIĞI",
+            "ilanBaslik": "İSTANBUL TEKNİK ÜNİVERSİTESİ REKTÖRLÜĞÜ - SÖZLEŞMELİ PERSONEL ALIMI İLANI",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-13T09:00:00",
+            "bitTarih": "2026-10-27T23:59:00",
+            "onay": 1,
+            "onayAciklama": "",
+            "onayDate": "2026-10-13T09:31:12.12",
+            "logo_Path": "1b9659f5-a37d-40d9-994d-1f6a51c7234c.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "9a12db48-03c8-46f2-8276-adfec8e26efa",
+            "kurumAdi": "DÜZCE ÜNİVERSİTESİ REKTÖRLÜĞÜ",
+            "birimAdi": "PERSONEL DAİRE BAŞKANLIĞI",
+            "ilanBaslik": "DÜZCE ÜNİVERSİTESİ REKTÖRLÜĞÜ - 2026 / 3 SÖZLEŞMELİ PERSONEL ALIM İLANI",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-14T08:30:00",
+            "bitTarih": "2026-10-28T16:00:00",
+            "onay": 1,
+            "onayAciklama": "",
+            "onayDate": "2026-10-20T10:50:51.007",
+            "logo_Path": "17c6fe1c-70b7-403f-abf3-7ae11aafb105.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "d72bc5ed-a952-4452-9fea-b05616038765",
+            "kurumAdi": "TASARRUF MEVDUATI SİGORTA FONU BAŞKANLIĞI",
+            "birimAdi": "EĞİTİM MÜDÜRLÜĞÜ",
+            "ilanBaslik": "TASARRUF MEVDUATI SİGORTA FONU BAŞKANLIĞI - FON DENETÇİ YARDIMCILIĞI, FON UZMAN YARDIMCILIĞI ve FON AVUKATLIĞI GİRİŞ SINAVI İLANI 2026",
+            "ilanTipi": 1,
+            "ilanTuru": "A Grubu Memur (Kariyer Meslek)",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-12T08:00:00",
+            "bitTarih": "2026-10-30T17:00:00",
+            "onay": 1,
+            "onayAciklama": "düzenlenmesi",
+            "onayDate": "2026-10-07T10:35:10.953",
+            "logo_Path": "35e398d1-2cbb-4fea-983c-a76e0b2c06a5.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "727b6946-c0fe-493f-a9e1-a0d668eabca2",
+            "kurumAdi": "TÜRK AKREDİTASYON KURUMU GENEL SEKRETERLİĞİ",
+            "birimAdi": "PERSONEL VE DESTEK HİZMETLERİ BAŞKANLIĞI",
+            "ilanBaslik": "TÜRK AKREDİTASYON KURUMU GENEL SEKRETERLİĞİ - SÖZLEŞMELİ BİLİŞİM PERSONELİ SINAV İLANI",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-16T10:00:00",
+            "bitTarih": "2026-10-31T23:59:00",
+            "onay": 1,
+            "onayAciklama": ".",
+            "onayDate": "2026-10-21T11:56:57.497",
+            "logo_Path": "4c0aeb79-161b-49d9-9d0e-64e687679ce2.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "eff11df8-6568-4b54-9deb-2865aa9ac767",
+            "kurumAdi": "BATI AKDENİZ KALKINMA AJANSI",
+            "birimAdi": "KURUMSAL YÖNETİM BİRİMİ",
+            "ilanBaslik": "BATI AKDENİZ KALKINMA AJANSI - PERSONEL ALIM İLANI (3 UZMAN)",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-12T00:01:00",
+            "bitTarih": "2026-10-31T23:59:00",
+            "onay": 1,
+            "onayAciklama": null,
+            "onayDate": "2026-09-25T14:24:03.07",
+            "logo_Path": "a0d7b5c9-fcd1-4aed-be0f-40de21fa6b5f.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "1610b4a4-0f83-48cb-bd45-9aba5f32b893",
+            "kurumAdi": "KAMU GÖZETİMİ, MUHASEBE VE DENETİM STANDARTLARI KURUMU",
+            "birimAdi": "İNSAN KAYNAKLARI VE DESTEK HİZMETLERİ DAİRESİ BAŞKANLIĞI",
+            "ilanBaslik": "KAMU GÖZETİMİ, MUHASEBE VE DENETİM STANDARTLARI KURUMU - UZMAN YARDIMCILIĞI GİRİŞ SINAVI (2026)",
+            "ilanTipi": 1,
+            "ilanTuru": "A Grubu Memur (Kariyer Meslek)",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-19T00:00:00",
+            "bitTarih": "2026-11-02T23:59:00",
+            "onay": 1,
+            "onayAciklama": "Düzenleme yapılacak",
+            "onayDate": "2026-10-15T17:49:42.16",
+            "logo_Path": "237f74bb-fe0e-40a2-9891-9ac739db8491.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "56b19c9c-b32c-45ae-8fdc-101d776c8df3",
+            "kurumAdi": "TÜRK AKREDİTASYON KURUMU GENEL SEKRETERLİĞİ",
+            "birimAdi": "PERSONEL VE DESTEK HİZMETLERİ BAŞKANLIĞI",
+            "ilanBaslik": "TÜRK AKREDİTASYON KURUMU GENEL SEKRETERLİĞİ - AKREDİTASYON UZMAN YARDIMCISI ALIMI",
+            "ilanTipi": 1,
+            "ilanTuru": "A Grubu Memur (Kariyer Meslek)",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-16T10:00:00",
+            "bitTarih": "2026-11-02T23:59:00",
+            "onay": 1,
+            "onayAciklama": ".",
+            "onayDate": "2026-10-15T16:19:30.467",
+            "logo_Path": "4c0aeb79-161b-49d9-9d0e-64e687679ce2.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "a14f0db5-110e-4656-a977-7b6b17b55fbb",
+            "kurumAdi": "BANKACILIK DÜZENLEME VE DENETLEME KURUMU BAŞKANLIĞI (BDDK)",
+            "birimAdi": "İNSAN KAYNAKLARI MÜDÜRLÜĞÜ",
+            "ilanBaslik": "BANKACILIK DÜZENLEME VE DENETLEME KURUMU BAŞKANLIĞI (BDDK) - BANKACILIK DÜZENLEME VE DENETLEME KURUMU - SÖZLEŞMELİ BİLİŞİM PERSONELİ ALIM İLANI",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-19T00:00:00",
+            "bitTarih": "2026-11-02T23:59:00",
+            "onay": 1,
+            "onayAciklama": "",
+            "onayDate": "2026-10-12T11:16:20.883",
+            "logo_Path": "b5ef0b05-fa3d-4f00-a71e-1b0a484433fa.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "f0ca8a29-559f-426a-ade5-5ed30651c618",
+            "kurumAdi": "ADALET BAKANLIĞI",
+            "birimAdi": "İCRA İŞLERİ DAİRESİ BAŞKANLIĞI",
+            "ilanBaslik": "ADALET BAKANLIĞI - 2026 Yılı Açıktan İcra Müdür ve İcra Müdür Yardımcılığı Sınav İlanı",
+            "ilanTipi": 2,
+            "ilanTuru": "Merkezi Yerleştirme (ÖSYM)",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-05T11:30:00",
+            "bitTarih": "2026-11-05T23:59:00",
+            "onay": 1,
+            "onayAciklama": "",
+            "onayDate": "2026-10-05T11:56:46.103",
+            "logo_Path": "0f1cf613-3639-4673-b85b-4ae336c3db08.png",
+            "basvuruLinki": "https://iidb.adalet.gov.tr/Home/SayfaDetay/2026-yili-aciktan-icra-mudur-ve-icra-mudur-yardimciligi-sinav-ilani02102026113030",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "af46c544-8728-4ab2-beed-937fe050035c",
+            "kurumAdi": "MARMARA ÜNİVERSİTESİ REKTÖRLÜĞÜ",
+            "birimAdi": "PERSONEL DAİRE BAŞKANLIĞI",
+            "ilanBaslik": "MARMARA ÜNİVERSİTESİ REKTÖRLÜĞÜ - Sözleşmeli Personel Alım İlanı (23.10.2026)",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-23T09:00:00",
+            "bitTarih": "2026-11-06T13:00:00",
+            "onay": 1,
+            "onayAciklama": "",
+            "onayDate": "2026-10-23T13:04:00.57",
+            "logo_Path": "84d4b1db-edda-4278-b8ad-6a2a6c788e10.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "7726dd9c-56dd-49e0-a0b2-a098e6c57b8a",
+            "kurumAdi": "GALATASARAY ÜNİVERSİTESİ REKTÖRLÜĞÜ",
+            "birimAdi": "PERSONEL DAİRE BAŞKANLIĞI",
+            "ilanBaslik": "GALATASARAY ÜNİVERSİTESİ REKTÖRLÜĞÜ - SÖZLEŞMELİ BİLİŞİM PERSONELİ ALIM İLANI",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-22T09:00:00",
+            "bitTarih": "2026-11-06T17:00:00",
+            "onay": 1,
+            "onayAciklama": ".",
+            "onayDate": "2026-10-22T11:00:27.62",
+            "logo_Path": "7a07edea-c637-4182-9ed6-e95e1dd4ae6c.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "5976effc-ff4b-49b1-a5d7-c08d82d81636",
+            "kurumAdi": "TARIM VE ORMAN BAKANLIĞI",
+            "birimAdi": "PERSONEL GENEL MÜDÜRLÜĞÜ/YETENEK YÖNETİMİ VE EĞİTİM DAİRE BAŞKANLIĞI",
+            "ilanBaslik": "TARIM VE ORMAN BAKANLIĞI - SÖZLEŞMELİ BİLİŞİM PERSONEL ALIMI",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-22T09:00:00",
+            "bitTarih": "2026-11-06T23:59:00",
+            "onay": 1,
+            "onayAciklama": "",
+            "onayDate": "2026-10-23T12:17:25.943",
+            "logo_Path": "b9638ed1-17b7-4508-9f6e-34a7bda0bab2.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "fa2227c2-e4f6-43fe-b45f-82552f7277aa",
+            "kurumAdi": "ATATÜRK ORMAN ÇİFTLİĞİ MÜDÜRLÜĞÜ (AOÇ)",
+            "birimAdi": "PERSONEL VE DESTEK HİZMETLERİ MÜDÜRLÜĞÜ",
+            "ilanBaslik": "ATATÜRK ORMAN ÇİFTLİĞİ MÜDÜRLÜĞÜ (AOÇ) - Görevde Yükselme ve Ünvan Değişikliği",
+            "ilanTipi": 1,
+            "ilanTuru": "Görevde Yükselme ve Unvan Değişikliği İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-30T08:30:00",
+            "bitTarih": "2026-11-08T17:30:00",
+            "onay": 1,
+            "onayAciklama": null,
+            "onayDate": "2026-10-14T17:33:56.037",
+            "logo_Path": "84c2ad17-3aeb-4644-9240-9d403a3306d7.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "320d07cc-b5bc-4bab-9541-6c1100def856",
+            "kurumAdi": "TÜRKİYE İŞ KURUMU (İŞKUR)",
+            "birimAdi": "PERSONEL DAİRESİ BAŞKANLIĞI",
+            "ilanBaslik": "TÜRKİYE İŞ KURUMU (İŞKUR) - Türkiye İş Kurumu Genel Müdürlüğü Sözleşmeli Bilişim Personeli Giriş Sınavı İlanı",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-26T10:00:00",
+            "bitTarih": "2026-11-08T23:59:00",
+            "onay": 1,
+            "onayAciklama": null,
+            "onayDate": "2026-10-19T10:15:16.007",
+            "logo_Path": "74c3b8c0-7d13-4768-80a0-dda49eb454d1.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "11272843-b0f1-470e-af31-cc176fa0e5d4",
+            "kurumAdi": "MEVLANA KALKINMA AJANSI",
+            "birimAdi": "GENEL SEKRETERLİK",
+            "ilanBaslik": "MEVLANA KALKINMA AJANSI - Personel Alım İlanı-İnşaat Mühendisliği (1 Uzman)",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-11-02T08:00:00",
+            "bitTarih": "2026-11-13T23:59:00",
+            "onay": 1,
+            "onayAciklama": "düzeltme",
+            "onayDate": "2026-10-12T16:22:01.853",
+            "logo_Path": "f4585584-ae3e-4781-8db7-27b95460c8c6.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "d419889e-c536-4404-b91f-b319b84f1fa9",
+            "kurumAdi": "YURTDIŞI TÜRKLER VE AKRABA TOPLULUKLAR BAŞKANLIĞI",
+            "birimAdi": "PERSONEL DAİRE BAŞKANLIĞI",
+            "ilanBaslik": "YURTDIŞI TÜRKLER VE AKRABA TOPLULUKLAR BAŞKANLIĞI - YTB UZMAN YARDIMCISI ALIM İLANI 2026",
+            "ilanTipi": 1,
+            "ilanTuru": "A Grubu Memur (Kariyer Meslek)",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-20T09:00:00",
+            "bitTarih": "2026-11-16T18:00:00",
+            "onay": 1,
+            "onayAciklama": null,
+            "onayDate": "2026-10-15T18:29:24.56",
+            "logo_Path": "795868eb-c0c2-4e8f-86db-e0cb69884c31.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "89781649-6080-4021-9739-f8ba3d875cd0",
+            "kurumAdi": "KAMU İHALE KURUMU",
+            "birimAdi": "EĞİTİM DAİRESİ BAŞKANLIĞI",
+            "ilanBaslik": "KAMU İHALE KURUMU - MESLEK PERSONELİ İÇİN YURT DIŞI YÜKSEK LİSANS EĞİTİMİ (2026 YILI)",
+            "ilanTipi": 1,
+            "ilanTuru": "Yurt Dışı Eğitim İlanları,",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-10-19T15:00:00",
+            "bitTarih": "2026-11-20T18:00:00",
+            "onay": 1,
+            "onayAciklama": null,
+            "onayDate": "2026-10-19T14:44:01.293",
+            "logo_Path": "8115c03a-d2e6-4183-9aa1-9ca9032eaeb6.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "c1ab5cba-d22b-40ab-b89b-1d27431a422c",
+            "kurumAdi": "İSTANBUL KALKINMA AJANSI",
+            "birimAdi": "KURUMSAL YÖNETİM BİRİMİ",
+            "ilanBaslik": "İSTANBUL KALKINMA AJANSI - PERSONEL ALIM İLANI 5 UZMAN",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-11-02T01:01:00",
+            "bitTarih": "2026-11-22T23:59:00",
+            "onay": 1,
+            "onayAciklama": "",
+            "onayDate": "2026-10-14T13:17:45.63",
+            "logo_Path": "457882ef-be31-4a48-94f1-93ba3793814d.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "db21f412-186a-4d5c-bc46-03dff9ea17fb",
+            "kurumAdi": "ORTA KARADENİZ KALKINMA AJANSI (OKA)",
+            "birimAdi": "GENEL SEKRETERLİK",
+            "ilanBaslik": "ORTA KARADENİZ KALKINMA AJANSI (OKA) - 2026 YILI PERSONEL ALIM İLANI",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-11-02T08:00:00",
+            "bitTarih": "2026-11-22T23:59:00",
+            "onay": 1,
+            "onayAciklama": "alt ilan tablolar kontrol",
+            "onayDate": "2026-10-16T10:03:40.897",
+            "logo_Path": "a1bff41a-1fe5-4e5c-84ac-ae82fd240947.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        },
+        {
+            "guid": "4850e095-8b16-4aba-9956-555740a41146",
+            "kurumAdi": "ORTA ANADOLU KALKINMA AJANSI",
+            "birimAdi": "GENEL SEKRETERLİK",
+            "ilanBaslik": "ORTA ANADOLU KALKINMA AJANSI - PERSONEL ALIM İLANI - 2026",
+            "ilanTipi": 1,
+            "ilanTuru": "Sözleşmeli Personel İlanları",
+            "sonDurumu": "Aktif",
+            "basTarih": "2026-11-09T00:01:00",
+            "bitTarih": "2026-12-03T23:59:00",
+            "onay": 1,
+            "onayAciklama": "",
+            "onayDate": "2026-10-16T16:17:12.63",
+            "logo_Path": "2cf06ec1-26be-42be-b782-b120d7e2c882.png",
+            "basvuruLinki": "",
+            "closestIlanStartDate": "2026-10-26T10:00:00"
+        }
+    ]
+}

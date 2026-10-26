@@ -19,17 +19,44 @@ from kamudan.scrapers.text_parser import PositionTextParser, clean_bbcode, compu
 logger = logging.getLogger(__name__)
 
 
+def to_iso_date(val: Any) -> str | None:
+    """Normalize date value to ISO 8601 string (YYYY-MM-DDTHH:MM:SS)."""
+    if not val:
+        return None
+    val_str = str(val).strip()
+    if not val_str:
+        return None
+    # Already ISO like 2026-10-14T08:30:00 or 2026-10-14
+    if "T" in val_str or (len(val_str) == 10 and val_str[4] == "-" and val_str[7] == "-"):
+        return val_str
+    import re
+
+    m = re.match(
+        r"^(\d{1,2})[./](\d{1,2})[./](\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$",
+        val_str,
+    )
+    if m:
+        d, mth, y = m.group(1).zfill(2), m.group(2).zfill(2), m.group(3)
+        hr = (m.group(4) or "00").zfill(2)
+        mn = (m.group(5) or "00").zfill(2)
+        sc = (m.group(6) or "00").zfill(2)
+        return f"{y}-{mth}-{d}T{hr}:{mn}:{sc}"
+    return val_str
+
+
 def generate_position_id(source_job_id: str, raw_pos: dict[str, Any], index: int) -> str:
     """
-    Generate deterministic, collision-safe position ID without relying on ilanBaslik.
-    1. If source contains a GUID (e.g., in degerlemeAsamaList), uses that GUID.
-    2. Otherwise, combines source_job_id, sequence index, and a deterministic hash of stable attributes
-       (unvan, hizmetSinifi, kadroDerecesi, and initial content).
+    Generate deterministic, collision-safe position ID.
+    1. If source contains a GUID (e.g. in degerlemeAsamaList), uses that GUID: f"{source_job_id}:{guid}".
+    2. Otherwise, combines source_job_id, sequence index, and a deterministic hash of stable attributes.
     """
     stages = raw_pos.get("degerlemeAsamaList") or []
-    if stages and isinstance(stages, list) and stages[0].get("degerlemeAsamalariGuid"):
-        guid = str(stages[0]["degerlemeAsamalariGuid"]).strip()
-        return f"{source_job_id}:{guid}"
+    if stages and isinstance(stages, list):
+        for stage in stages:
+            if stage.get("degerlemeAsamalariGuid"):
+                guid = str(stage["degerlemeAsamalariGuid"]).strip()
+                if guid:
+                    return f"{source_job_id}:{guid}"
 
     # Fallback deterministic fingerprint
     sig_payload = f"{raw_pos.get('unvan')}|{raw_pos.get('hizmetSinifi')}|{raw_pos.get('kadroDerecesi')}|{clean_bbcode(raw_pos.get('ilanMetni', ''))[:60]}"
@@ -44,45 +71,80 @@ class KariyerKapisiAdapter:
         self.q_repo = qualification_repo or QualificationRepository()
         self.parser = PositionTextParser(qualification_repo=self.q_repo)
 
-    def adapt_job(
-        self,
-        raw_input: dict[str, Any] | list[dict[str, Any]],
-        fallback_job_id: str = "KK-ANON",
-        fallback_title: str = "Kamu Personeli Alımı",
-        fallback_institution: str = "Kamu Kurumu",
-    ) -> tuple[Job, list[JobPosition]]:
+    def parse_list(self, data: dict[str, Any] | list[dict[str, Any]]) -> list[dict[str, Any]]:
         """
-        Convert raw JSON input into typed Job entity and sub-positions.
-        Handles both:
-          1. Full job payload dict containing top-level fields + position list.
-          2. Raw sub-position list (like ornek_ilan_pozisyonlari.json) with fallback top-level metadata.
+        Parse response from GetIseAlimPage.
+        Accepts dict with 'searchIlan' key or list directly.
         """
-        raw_json_str = json.dumps(raw_input, ensure_ascii=False)
-
-        if isinstance(raw_input, dict):
-            source_job_id = str(raw_input.get("source_job_id") or raw_input.get("ilanId") or fallback_job_id).strip()
-            title = str(raw_input.get("title") or raw_input.get("ilanBaslik") or fallback_title).strip()
-            institution = str(raw_input.get("institution") or raw_input.get("kurumAdi") or fallback_institution).strip()
-            app_start = raw_input.get("application_start") or raw_input.get("basvuruBaslangicTarihi")
-            app_end = raw_input.get("application_end") or raw_input.get("basvuruBitisTarihi")
-            link = raw_input.get("link") or raw_input.get("ilanUrl")
-            raw_positions = raw_input.get("positions") or raw_input.get("pozisyonlar") or []
+        if isinstance(data, dict):
+            items = data.get("searchIlan") or data.get("searchIlans") or []
+        elif isinstance(data, list):
+            items = data
         else:
-            source_job_id = fallback_job_id
-            title = fallback_title
-            institution = fallback_institution
-            app_start = None
-            app_end = None
-            link = None
-            raw_positions = raw_input
+            items = []
+
+        parsed_items: list[dict[str, Any]] = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            ilan_turu = (item.get("ilanTuru") or "").rstrip(", ").strip()
+            parsed_items.append(
+                {
+                    "guid": str(item.get("guid") or "").strip(),
+                    "kurum_adi": clean_bbcode(str(item.get("kurumAdi") or "")).strip(),
+                    "birim_adi": clean_bbcode(str(item.get("birimAdi") or "")).strip(),
+                    "ilan_baslik": clean_bbcode(str(item.get("ilanBaslik") or "")).strip(),
+                    "ilan_turu": ilan_turu,
+                    "bas_tarih": to_iso_date(item.get("basTarih")),
+                    "bit_tarih": to_iso_date(item.get("bitTarih")),
+                    "basvuru_linki": str(item.get("basvuruLinki") or "").strip(),
+                    "closest_date": to_iso_date(item.get("closestIlanStartDate")),
+                    "raw": item,
+                }
+            )
+        return parsed_items
+
+    def parse_preview(self, data: dict[str, Any]) -> dict[str, Any]:
+        """
+        Parse response from GetIlanPreviewPublic.
+        Extracts ilN_NO, ilanMetni, eDevletServisURL, kontenjan.
+        """
+        if not isinstance(data, dict):
+            return {}
+
+        ilan_no = data.get("ilN_NO") or data.get("ilanNo") or data.get("ilnNo")
+        if ilan_no is not None:
+            ilan_no = str(ilan_no).strip()
+
+        return {
+            "ilN_NO": ilan_no,
+            "ilan_metni": clean_bbcode(str(data.get("ilanMetni") or "")),
+            "edevlet_url": str(data.get("eDevletServisURL") or "").strip(),
+            "kontenjan": data.get("kontenjan"),
+            "raw": data,
+        }
+
+    def parse_positions(
+        self,
+        data: list[dict[str, Any]] | dict[str, Any],
+        ilan_guid: str = "KK-ANON",
+    ) -> list[JobPosition]:
+        """
+        Parse array of sub-positions from GetAltIlanInfoByIlanIdPublic into typed JobPosition domain entities.
+        Ensures position ID is '{ilan_guid}:{degerlemeAsamalariGuid}'.
+        """
+        if isinstance(data, dict):
+            raw_positions = data.get("altIlanlar") or data.get("positions") or [data]
+        elif isinstance(data, list):
+            raw_positions = data
+        else:
+            raw_positions = []
 
         positions: list[JobPosition] = []
-
         for idx, pos_dict in enumerate(raw_positions):
-            pos_id = generate_position_id(source_job_id, pos_dict, idx)
-            parsed = self.parser.parse(pos_dict, position_index=idx, source_job_id=source_job_id)
+            pos_id = generate_position_id(ilan_guid, pos_dict, idx)
+            parsed = self.parser.parse(pos_dict, position_index=idx, source_job_id=ilan_guid)
 
-            # Structured conditions JSON
             structured_gen_conditions = {
                 "gender": parsed.gender,
                 "no_higher_education": parsed.no_higher_education,
@@ -116,14 +178,105 @@ class KariyerKapisiAdapter:
                 source_evidences=parsed.source_evidences,
                 qualification_codes=parsed.qualification_codes,
                 prohibit_higher_education=parsed.no_higher_education,
-                is_education_unresolved=(parsed.field_statuses.get("education_code") == FieldStatus.IN_SOURCE_UNPARSED.value),
+                is_education_unresolved=(
+                    parsed.field_statuses.get("education_code") == FieldStatus.IN_SOURCE_UNPARSED.value
+                ),
                 kpss_required=parsed.kpss_required,
                 uncontrolled_conditions=parsed.uncontrolled_conditions,
                 advertisement_title=advertisement_title if advertisement_title else None,
             )
             positions.append(job_pos)
 
-        # Create Job entity
+        return positions
+
+    def adapt_real_job(
+        self,
+        list_item: dict[str, Any] | None,
+        positions_data: list[dict[str, Any]] | dict[str, Any],
+        preview_data: dict[str, Any] | None = None,
+        fallback_job_id: str = "KK-ANON",
+    ) -> tuple[Job, list[JobPosition]]:
+        """
+        Combine real Kariyer Kapısı list entry, sub-positions, and optional preview into Job and JobPosition models.
+        """
+        parsed_preview = self.parse_preview(preview_data) if preview_data else {}
+
+        if list_item:
+            guid = str(list_item.get("guid") or fallback_job_id).strip()
+            title = clean_bbcode(
+                str(list_item.get("ilanBaslik") or list_item.get("title") or "Kamu Personeli Alımı")
+            ).strip()
+            institution = clean_bbcode(
+                str(list_item.get("kurumAdi") or list_item.get("institution") or "Kamu Kurumu")
+            ).strip()
+            app_start = to_iso_date(list_item.get("basTarih") or list_item.get("application_start"))
+            app_end = to_iso_date(list_item.get("bitTarih") or list_item.get("application_end"))
+            link = str(list_item.get("basvuruLinki") or parsed_preview.get("edevlet_url") or "").strip() or None
+            ilan_turu = (list_item.get("ilanTuru") or "").rstrip(", ").strip()
+        else:
+            guid = fallback_job_id
+            title = "Kamu Personeli Alımı"
+            institution = "Kamu Kurumu"
+            app_start = None
+            app_end = None
+            link = parsed_preview.get("edevlet_url") or None
+            ilan_turu = None
+
+        positions = self.parse_positions(positions_data, ilan_guid=guid)
+
+        meta_payload = {
+            "ilanTuru": ilan_turu,
+            "ilN_NO": parsed_preview.get("ilN_NO"),
+            "list_item": list_item,
+            "preview": preview_data,
+        }
+        raw_json_str = json.dumps(meta_payload, ensure_ascii=False)
+
+        job = Job(
+            source_job_id=guid,
+            title=title,
+            institution=institution,
+            application_start=app_start,
+            application_end=app_end,
+            link=link,
+            source_hash=compute_text_hash(json.dumps(positions_data, ensure_ascii=False)),
+            raw_data=raw_json_str,
+            positions=positions,
+        )
+
+        return job, positions
+
+    def adapt_job(
+        self,
+        raw_input: dict[str, Any] | list[dict[str, Any]],
+        fallback_job_id: str = "KK-ANON",
+        fallback_title: str = "Kamu Personeli Alımı",
+        fallback_institution: str = "Kamu Kurumu",
+    ) -> tuple[Job, list[JobPosition]]:
+        """
+        Convert raw JSON input into typed Job entity and sub-positions.
+        Maintains full backward compatibility with legacy fixture structures.
+        """
+        if isinstance(raw_input, dict):
+            source_job_id = str(raw_input.get("source_job_id") or raw_input.get("ilanId") or fallback_job_id).strip()
+            title = str(raw_input.get("title") or raw_input.get("ilanBaslik") or fallback_title).strip()
+            institution = str(raw_input.get("institution") or raw_input.get("kurumAdi") or fallback_institution).strip()
+            app_start = to_iso_date(raw_input.get("application_start") or raw_input.get("basvuruBaslangicTarihi"))
+            app_end = to_iso_date(raw_input.get("application_end") or raw_input.get("basvuruBitisTarihi"))
+            link = raw_input.get("link") or raw_input.get("ilanUrl")
+            raw_positions = raw_input.get("positions") or raw_input.get("pozisyonlar") or []
+        else:
+            source_job_id = fallback_job_id
+            title = fallback_title
+            institution = fallback_institution
+            app_start = None
+            app_end = None
+            link = None
+            raw_positions = raw_input
+
+        positions = self.parse_positions(raw_positions, ilan_guid=source_job_id)
+        raw_json_str = json.dumps(raw_input, ensure_ascii=False)
+
         job = Job(
             source_job_id=source_job_id,
             title=title,
