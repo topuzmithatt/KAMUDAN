@@ -85,7 +85,7 @@ def build_application(token: str | None = None) -> Application:
     app.add_handler(get_durum_conversation_handler())
     app.add_handler(CommandHandler("ilanlar", ilanlar_command))
     app.add_handler(CallbackQueryHandler(ilanlar_command, pattern=r"^menu:jobs$"))
-    app.add_handler(CallbackQueryHandler(ilanlar_callback_handler, pattern=r"^ilan_"))
+    app.add_handler(CallbackQueryHandler(ilanlar_callback_handler, pattern=r"^(?:ilan_|sart:)"))
     app.add_handler(CallbackQueryHandler(start_profil_callback_handler, pattern=r"^start_profil$"))
     app.add_handler(CommandHandler("yardim", help_command))
     app.add_handler(CallbackQueryHandler(help_command, pattern=r"^menu:help$"))

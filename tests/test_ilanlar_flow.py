@@ -192,7 +192,7 @@ async def test_ilanlar_sections_matching_and_unverified(test_db: Path, seed_real
     assert "İlan Sayfası:" in text
     assert "Eşleşen Alanlar:" in text
     assert "Belirsiz/Çelişen Alanlar:" in text
-    assert "Kontrol Edilmeyen Şartlar:" in text
+    assert "Açıklama:" in text
 
     # Mandatory rule: Never use "Kesinlikle uygun"
     assert "kesinlikle uygun" not in text.lower()
@@ -442,6 +442,7 @@ def test_ilanlar_html_escaping_special_chars():
         kpss_required=True,
         kpss_year=2024,
         kpss_type="P3",
+        uncontrolled_conditions=["cinsiyet: &lt;Erkek&gt;"],
     )
     res = MatchResult(
         position_title="<Kıdemli_Yazılımcı * Uzman & Analist>",
@@ -471,7 +472,7 @@ def test_ilanlar_html_escaping_special_chars():
     assert "🔗 <b>İlan Sayfası:</b>" in card
     assert "✅ <b>Eşleşen Alanlar:</b>" in card
     assert "⚠️ <b>Belirsiz/Çelişen Alanlar:</b>" in card
-    assert "📋 <b>Kontrol Edilmeyen Şartlar:</b>" in card
+    assert "📋 <b>Kontrol edilmeyen:</b> Cinsiyet" in card
     assert "💬 <b>Açıklama:</b>" in card
 
     # 3. Verify XML/HTML validity of formatted card
@@ -593,8 +594,8 @@ def test_ilanlar_card_shows_advertisement_title():
     assert "20260309 - " not in card
 
 
-def test_ilanlar_card_uncontrolled_conditions_bullet_points():
-    """Uncontrolled conditions in cards must be listed as separate bullet points ('• ') on newlines."""
+def test_ilanlar_card_uncontrolled_conditions_summary_line():
+    """Stage 10.3: Uncontrolled conditions in cards are summarized on a single line with critical warning."""
     from kamudan.handlers.ilanlar_handler import format_position_card
     from kamudan.models import MatchResult, MatchingStatus
 
@@ -620,5 +621,6 @@ def test_ilanlar_card_uncontrolled_conditions_bullet_points():
     )
 
     card = format_position_card(job, pos, res, index_on_page=1)
-    assert "📋 <b>Kontrol Edilmeyen Şartlar:</b>\n• cinsiyet: Erkek\n• Diğer şartlar (ayrıştırılamadı): 5188 sayılı Kanun şartları" in card
+    assert "📋 <b>Kontrol edilmeyen:</b> Cinsiyet · Özel Güvenlik 5188" in card
+    assert "⚠️ <b>Başvurmadan önce kendiniz kontrol edin:</b> Cinsiyet · Özel Güvenlik 5188" in card
 

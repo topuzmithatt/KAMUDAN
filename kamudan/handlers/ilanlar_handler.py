@@ -244,7 +244,7 @@ def _format_unverified_conflicted_fields(res: MatchResult) -> str:
 
 
 def _format_uncontrolled_conditions(pos: JobPosition) -> str:
-    """Format summary of unverified conditions (gender, health, certificates, etc.) with bullet points."""
+    """Format summary of unverified conditions with bullet points (helper/legacy format)."""
     raw_list = pos.uncontrolled_conditions
     if not raw_list and pos.general_conditions:
         try:
@@ -269,6 +269,46 @@ def _format_uncontrolled_conditions(pos: JobPosition) -> str:
     return "\n".join(items) if items else "ilan metninde tespit edilmedi"
 
 
+MAX_CARD_NOTE_CHARS = 220
+
+CRITICAL_CATEGORIES = [
+    "Cinsiyet",
+    "Yaş",
+    "Boy-Kilo",
+    "Belge/Sertifika",
+    "Özel Güvenlik 5188",
+    "Askerlik",
+    "Dövme",
+]
+
+
+def categorize_uncontrolled_item(item_text: str) -> tuple[str, str]:
+    """Return (category_label, clean_text) for an uncontrolled condition."""
+    low = item_text.lower()
+    if "cinsiyet" in low:
+        return "Cinsiyet", item_text
+    if "yaş" in low or "yas" in low:
+        return "Yaş", item_text
+    if "boy-kilo" in low or ("boy" in low and "kilo" in low):
+        return "Boy-Kilo", item_text
+    if "5188" in low or "özel güvenlik" in low:
+        return "Özel Güvenlik 5188", item_text
+    if "askerlik" in low:
+        return "Askerlik", item_text
+    if "dövme" in low or "dovme" in low:
+        return "Dövme", item_text
+    if any(k in low for k in ["sertifika", "belge", "ehliyet", "sürücü"]):
+        return "Belge/Sertifika", item_text
+    if "örgün" in low or "orgun" in low:
+        return "Örgün Öğrenci", item_text
+    if any(k in low for k in ["sağlık", "saglik", "vardiya", "engelleri", "akıl hastalığı"]):
+        return "Sağlık", item_text
+    if "diğer şartlar" in low or "ayrıştırılamadı" in low:
+        clean = re.sub(r"^diğer\s+şartlar\s*\(ayrıştırılamadı\)\s*:\s*", "", item_text, flags=re.I).strip()
+        return "Ayrıştırılamayan maddeler", clean
+    return "Diğer", item_text
+
+
 def clean_display_title(title: str | None) -> str:
     """Strip leading announcement number (e.g., '20260308 - ') from display title."""
     if not title:
@@ -276,11 +316,66 @@ def clean_display_title(title: str | None) -> str:
     return re.sub(r"^\d+\s*[-–]\s*", "", title)
 
 
+def format_card_uncontrolled_summary(pos: JobPosition) -> str:
+    """Format single-line summary of uncontrolled categories and critical warning line."""
+    raw_list = pos.uncontrolled_conditions
+    if not raw_list and pos.general_conditions:
+        try:
+            gc = json.loads(pos.general_conditions)
+            if isinstance(gc, dict) and gc.get("uncontrolled_conditions"):
+                raw_list = gc["uncontrolled_conditions"]
+        except Exception:
+            raw_list = []
+
+    if not raw_list:
+        return ""
+
+    labels: list[str] = []
+    seen = set()
+    for item in raw_list:
+        txt = item if isinstance(item, str) else getattr(item, "raw_text", str(item))
+        cat, _ = categorize_uncontrolled_item(txt)
+        if cat not in seen:
+            seen.add(cat)
+            labels.append(cat)
+
+    if not labels:
+        return ""
+
+    prefix_plain = "📋 Kontrol edilmeyen: "
+    items_to_show = []
+    for idx, label in enumerate(labels):
+        cand = items_to_show + [label]
+        joined = " · ".join(cand)
+        rem = len(labels) - len(cand)
+        suffix = f" (+{rem} şart daha)" if rem > 0 else ""
+        test_line = f"{prefix_plain}{joined}{suffix}"
+        if len(test_line) <= MAX_CARD_NOTE_CHARS:
+            items_to_show.append(label)
+        else:
+            break
+
+    rem = len(labels) - len(items_to_show)
+    if not items_to_show:
+        items_to_show = [labels[0]]
+        rem = len(labels) - 1
+
+    suffix = f" (+{rem} şart daha)" if rem > 0 else ""
+    line1 = f"📋 <b>Kontrol edilmeyen:</b> {html.escape(' · '.join(items_to_show))}{html.escape(suffix)}\n"
+
+    crit_labels = [c for c in CRITICAL_CATEGORIES if c in seen]
+    line2 = ""
+    if crit_labels:
+        line2 = f"⚠️ <b>Başvurmadan önce kendiniz kontrol edin:</b> {html.escape(' · '.join(crit_labels))}\n"
+
+    return line1 + line2
+
+
 def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_page: int) -> str:
     """Format an individual position into a clean, informative Telegram card using HTML."""
     matched_str = _format_matched_fields(res)
     unv_conf_str = _format_unverified_conflicted_fields(res)
-    uncontrolled_str = _format_uncontrolled_conditions(pos)
+    uncontrolled_section = format_card_uncontrolled_summary(pos)
 
     inst_str = job.institution if (job.institution and job.institution.strip()) else "belirtilmemiş"
     end_str = format_turkish_date(job.application_end)
@@ -320,11 +415,6 @@ def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_
         status_badge = "🟡 Doğrulanamayan"
     else:
         status_badge = "🔴 Uyumsuz"
-
-    if uncontrolled_str.startswith("• "):
-        uncontrolled_section = f"📋 <b>Kontrol Edilmeyen Şartlar:</b>\n{html.escape(uncontrolled_str)}\n"
-    else:
-        uncontrolled_section = f"📋 <b>Kontrol Edilmeyen Şartlar:</b> {html.escape(uncontrolled_str)}\n"
 
     card = (
         "━━━━━━━━━━━━━━━━━━━━━\n"
@@ -548,9 +638,10 @@ async def render_ilanlar_page(
     page: int,
     show_incompatible: bool,
     is_edit: bool = False,
+    service: IlanlarService | None = None,
 ) -> None:
     """Render a paginated page of job listings in HTML."""
-    service = IlanlarService()
+    service = service or IlanlarService()
     profile = service.get_user_profile(user_id)
     if profile is None:
         return
@@ -627,8 +718,29 @@ async def render_ilanlar_page(
     # Build inline keyboard
     keyboard_rows: list[list[InlineKeyboardButton]] = []
 
-    # Row 1: Detail buttons for items on this page (up to 5 buttons, 2-3 per row)
+    # Row 1: "📋 Şartların tamamı" buttons for positions that have uncontrolled conditions
     if page_items:
+        sart_buttons = []
+        for i, (_, _, pos, _) in enumerate(page_items, start=(page - 1) * PAGE_SIZE + 1):
+            raw_uncontrolled = pos.uncontrolled_conditions
+            if not raw_uncontrolled and pos.general_conditions:
+                try:
+                    gc = json.loads(pos.general_conditions)
+                    if isinstance(gc, dict):
+                        raw_uncontrolled = gc.get("uncontrolled_conditions")
+                except Exception:
+                    raw_uncontrolled = []
+
+            if raw_uncontrolled:
+                btn_text = f"📋 {i}. kartın şartları" if len(page_items) > 1 else "📋 Şartların tamamı"
+                p_id_str = str(pos.id if pos.id is not None else pos.source_position_id)[:50]
+                btn_cb = f"sart:{p_id_str}"
+                sart_buttons.append(InlineKeyboardButton(btn_text, callback_data=btn_cb))
+
+        for idx in range(0, len(sart_buttons), 2):
+            keyboard_rows.append(sart_buttons[idx : idx + 2])
+
+        # Detail buttons (from previous stages)
         detail_buttons = []
         show_inc_int = 1 if show_incompatible else 0
         for i, (_, _, pos, _) in enumerate(page_items, start=(page - 1) * PAGE_SIZE + 1):
@@ -720,6 +832,105 @@ async def render_ilanlar_page(
                 disable_web_page_preview=True,
             )
 
+def format_all_conditions_message(job: Job, pos: JobPosition) -> str:
+    """Format full uncontrolled conditions breakdown message with category headers and raw text."""
+    inst_str = job.institution if (job.institution and job.institution.strip()) else "belirtilmemiş"
+    pos_title = clean_display_title(pos.advertisement_title or pos.title)
+    _, _, _, iln_no = extract_job_links_and_meta(job)
+    iln_str = iln_no if iln_no else (pos.source_position_id.split(":")[0] if pos.source_position_id else "belirtilmemiş")
+
+    header = (
+        "📋 <b>ŞARTLARIN TAMAMI</b>\n\n"
+        f"🏢 <b>Kurum:</b> {html.escape(inst_str)}\n"
+        f"📌 <b>Pozisyon:</b> {html.escape(pos_title)}\n"
+        f"🆔 <b>İlan No:</b> {html.escape(iln_str)}\n\n"
+        "Aşağıdaki şartlar sistem tarafından otomatik kontrol edilmemektedir, lütfen başvurmadan önce inceleyiniz:\n\n"
+    )
+
+    raw_list = pos.uncontrolled_conditions
+    if not raw_list and pos.general_conditions:
+        try:
+            gc = json.loads(pos.general_conditions)
+            if isinstance(gc, dict) and gc.get("uncontrolled_conditions"):
+                raw_list = gc["uncontrolled_conditions"]
+        except Exception:
+            raw_list = []
+
+    categorized: dict[str, list[str]] = {}
+    unparsed_items: list[str] = []
+
+    for item in (raw_list or []):
+        txt = item if isinstance(item, str) else getattr(item, "raw_text", str(item))
+        # Exclude Görev Tanımı (A5)
+        if any(w in txt.lower() for w in ["görev tanımı", "görev tanimi", "görevler"]):
+            continue
+        cat, clean_txt = categorize_uncontrolled_item(txt)
+        # Cap text at 300 characters
+        if len(clean_txt) > 300:
+            clean_txt = clean_txt[:297] + "..."
+        if cat in ("Ayrıştırılamayan maddeler", "Diğer"):
+            unparsed_items.append(clean_txt)
+        else:
+            categorized.setdefault(cat, []).append(clean_txt)
+
+    body_parts = []
+    for cat, items in categorized.items():
+        body_parts.append(f"<b>🔹 {html.escape(cat)}</b>")
+        for it in items:
+            body_parts.append(f"• {html.escape(it)}")
+        body_parts.append("")
+
+    if unparsed_items:
+        body_parts.append("<b>❓ Ayrıştırılamayan maddeler</b>")
+        for it in unparsed_items:
+            body_parts.append(f"• {html.escape(it)}")
+        body_parts.append("")
+
+    return header + "\n".join(body_parts).rstrip()
+
+
+async def sartlarin_tamami_callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Callback triggered from '📋 Şartların tamamı' button to send detailed condition message."""
+    query = update.callback_query
+    if not query:
+        return
+
+    data = query.data or ""
+    parts = data.split(":")
+    if len(parts) < 2 or not parts[1].strip():
+        logger.warning("Corrupted sart callback data received")
+        await query.answer()
+        return
+
+    pos_id_raw = parts[1].strip()
+    await query.answer()
+
+    service = IlanlarService()
+    job, pos = None, None
+    try:
+        jobs = service.job_repo.list_all_jobs(include_quarantined=False)
+        for j in jobs:
+            for p in j.positions:
+                if str(p.id) == pos_id_raw or str(p.source_position_id) == pos_id_raw:
+                    job, pos = j, p
+                    break
+            if job:
+                break
+    except Exception as exc:
+        logger.warning("Error fetching position for sart callback: %s", exc)
+
+    if not job or not pos:
+        if query.message:
+            await query.message.reply_text("⚠️ Pozisyon bilgisi bulunamadı veya ilan kaldırılmış.")
+        return
+
+    msg = format_all_conditions_message(job, pos)
+    chunks = split_telegram_message(msg, max_length=MAX_TELEGRAM_MSG_LEN)
+    if query.message:
+        for chunk in chunks:
+            await query.message.reply_text(chunk, parse_mode="HTML", disable_web_page_preview=True)
+
+
 async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """
     Handle pagination, detail view, and toggle callbacks.
@@ -732,6 +943,11 @@ async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT
     data = query.data
     parts = data.split(":")
     prefix = parts[0]
+
+    # Handle sart callback directly if routed here
+    if prefix == "sart":
+        await sartlarin_tamami_callback_handler(update, context)
+        return
 
     # Stale button check
     if len(parts) < 2:
