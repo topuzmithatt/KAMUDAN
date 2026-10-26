@@ -314,6 +314,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 0
 
 
+def _format_upsert_status(result) -> str:
+    """Human-readable Turkish outcome of a job upsert."""
+    if result.status == "created":
+        return "oluşturuldu"
+    if result.status == "updated":
+        return f"güncellendi (değişen alanlar: {', '.join(result.changed_fields)})"
+    if result.status == "quarantined":
+        return "karantinaya alındı (kimlik çakışması)"
+    return "değişiklik yok"
+
+
+def _format_position_summary(result) -> str:
+    return (
+        f"Pozisyonlar: eklendi {result.positions_added}, güncellendi {result.positions_updated}, "
+        f"değişmedi {result.positions_unchanged}, kaynakta yok: {result.positions_missing}"
+    )
+
+
 def run_import_fixture(file_path: str, db_path: str, write: bool = False) -> int:
     """Import fixture JSON into a designated demo database, strictly refusing production DB writes."""
     target_path = Path(db_path).resolve()
@@ -369,11 +387,13 @@ def run_import_fixture(file_path: str, db_path: str, write: bool = False) -> int
         return 0
 
     j_repo = JobRepository(str(target_path))
-    saved_job, was_updated = j_repo.upsert_job(job, adapted_positions)
-    print(f"\n[BAŞARILI] {len(adapted_positions)} pozisyon '{db_path}' veritabanına kaydedildi.")
+    result = j_repo.upsert_job_detailed(job, adapted_positions)
+    saved_job = result.job
+    print(f"\n[{_format_upsert_status(result)}] {len(adapted_positions)} pozisyon '{db_path}' veritabanında işlendi.")
     print(f"  - İlan ID:      {saved_job.source_job_id} (DB ID: {saved_job.id})")
     print(f"  - Kurum:        {saved_job.institution}")
     print(f"  - Son Başvuru:  {saved_job.application_end or 'belirtilmemiş'}")
+    print(f"  - {_format_position_summary(result)}")
     return 0
 
 
@@ -613,12 +633,14 @@ def run_import_real(
         return 0
 
     j_repo = JobRepository(str(target_path))
-    saved_job, was_updated = j_repo.upsert_job(job, positions)
-    print(f"\n[BAŞARILI] {len(positions)} pozisyon '{db_path}' veritabanına kaydedildi.")
+    result = j_repo.upsert_job_detailed(job, positions)
+    saved_job = result.job
+    print(f"\n[{_format_upsert_status(result)}] {len(positions)} pozisyon '{db_path}' veritabanında işlendi.")
     print(f"  - İlan ID:      {saved_job.source_job_id} (DB ID: {saved_job.id})")
     print(f"  - Kurum:        {saved_job.institution}")
     print(f"  - Başlık:       {saved_job.title}")
     print(f"  - Son Başvuru:  {saved_job.application_end or 'belirtilmemiş'}")
+    print(f"  - {_format_position_summary(result)}")
     return 0
 
 

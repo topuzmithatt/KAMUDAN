@@ -1,8 +1,8 @@
-# KAMUDAN Telegram Botu - Nihai Durum Raporu
+﻿# KAMUDAN Telegram Botu - Nihai Durum Raporu
 
 **Tarih:** 26 Ekim 2026  
-**Sürüm:** Aşama 8.3 Tamamlandı (Önizleme/Link Alanlarını Veritabanına Kaydet - Çevrimdışı)  
-**Git Sürümü:** Aşama 8.3 entegrasyonu  
+**Sürüm:** Aşama 8.4 Tamamlandı (Mevcut İlanın Güncellenmesi / Upsert - Çevrimdışı)  
+**Git Sürümü:** Aşama 8.4 entegrasyonu  
 **Genel Üretim Durumu (Production Status):** 🛑 **BLOCKED**
 
 ---
@@ -10,7 +10,7 @@
 ## 🛑 Üretim Durumu: BLOCKED
 
 ### Gerekçe:
-KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (122 test). Ancak:
+KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (128 test). Ancak:
 > **Sistemde henüz canlı ağ çağrısı yapan otomatik periyodik tarama/kazıma (crawler/scraper) servisi ve arka plan iş kuyruğu bulunmamaktadır.**
 
 Aşama 8, 8.1, 8.2 ve 8.3 ile Kariyer Kapısı'nın herkese açık API uç noktalarına ait veri şeması (`GetIseAlimPage`, `GetAltIlanInfoByIlanIdPublic`, `GetIlanPreviewPublic`) için saf çevrimdışı adaptörler (`parse_list`, `parse_preview`, `parse_positions`, `adapt_real_job`), CLI araçları (`parse-real`, `import-real --ilan-guid`), Türkçe tarih formatlaması, dinamik kaynak bağlantıları, UNRESOLVED iç terim temizliği, tire ile birleşik program adlarının ("İşletme-Maliye") çözümlenmesi, Şema v5 migrasyonu ile ilan ve önizleme metadata alanlarının (`ilan_no`, `ilan_turu`, `birim_adi`, `edevlet_url`, `apply_url`) veritabanına kalıcı kaydedilmesi ve kartların doğrudan SQLite'tan okunan `Job` nesnesi üzerinden doğru link ve alanlarla üretilmesi tamamlanmıştır. Ancak test/CI ortamında ağ çağrısı yasaktır ve canlı veri akışı için arka plan kazıma daemon'u henüz yazılmamıştır. Bu nedenle üretim durumu zorunlu olarak **BLOCKED** olarak kalmaya devam etmektedir.
@@ -20,6 +20,13 @@ Aşama 8, 8.1, 8.2 ve 8.3 ile Kariyer Kapısı'nın herkese açık API uç nokta
 ## 📊 Özellik Durum Matrisi
 
 ### 1. Tamamlanan ve Test Edilen Özellikler (Done & Tested)
+- **Mevcut İlanın Güncellenmesi / Upsert (Aşama 8.4):**
+  - **Kök neden:** Eski `upsert_job`, değişikliği yalnızca başlık/kurum/bitiş tarihi/pozisyon özetinden üretilen anlamsal özet (hash) ile saptıyordu; yeni metadata alanları (`ilan_no`, `edevlet_url`, `apply_url`, `ilan_turu`, `birim_adi`) bu özette olmadığından, kayıtlı ilan önizlemeyle yeniden içe aktarılınca "değişiklik yok" sayılıp yazılmıyordu.
+  - **Çözüm:** Alan düzeyinde karşılaştırma. Metadata, başlık, kurum, başvuru tarihleri ve link değiştiyse (veya yeni dolduysa) aynı satır güncellenir; ikinci satır oluşturulmaz. Gelen boş değer mevcut dolu değeri ezmez.
+  - **Pozisyonlar:** `source_position_id` ile eşleşir; değişen pozisyon yerinde güncellenir, yeni eklenir, aynı olana dokunulmaz (satır kimlikleri sabit). Kaynakta artık görünmeyen pozisyonlar silinmez, yalnızca `kaynakta yok: N` olarak raporlanır (silme mantığı yoktur).
+  - `updated_at` yalnızca gerçekten bir şey değiştiyse güncellenir.
+  - `import-real` / `import-fixture` çıktısı `oluşturuldu`, `güncellendi (değişen alanlar: ...)` veya `değişiklik yok` der ve pozisyon sayımlarını yazar.
+  - Testler (`tests/test_upsert_update.py`, veritabanından okuyarak): önizlemesiz kayıt + önizlemeli tekrar → alanlar dolar; aynı girdi → 1 ilan/18 pozisyon/`updated_at` sabit; `bitTarih` değişimi; tek pozisyon metni değişimi (sayı artmaz); kaynaktan kalkan pozisyonlar silinmez; güncellenmiş kayıttan üretilen kartta `İlan No:</b> ILN00002935` ve e-Devlet adresi.
 - **Önizleme ve Link Alanlarının Veritabanına Kaydedilmesi (Aşama 8.3):**
   - **Şema v5 Migrasyonu:** `jobs` tablosuna `ilan_no`, `ilan_turu`, `birim_adi`, `edevlet_url` ve `apply_url` sütunları eklendi. Migrasyon idempotenttir; `kamudan-cli status` şema sürümünü `v5` olarak raporlamaktadır.
   - **Veritabanı Okuma/Yazma ve Model Eşlemesi:** `Job` veri modeline `ilan_no`, `ilan_turu`, `birim_adi`, `edevlet_url`, `apply_url` alanları eklendi. `JobRepository.upsert_job`, `get_job_by_source_id`, `get_job_by_id`, `list_active_jobs` ve `list_all_jobs` bu sütunları eksiksiz okur ve yazar. `adapt_real_job` ve `adapt_job` yolları bu alanları doldurur (fixture'da yoksa NULL).

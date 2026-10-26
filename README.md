@@ -194,6 +194,15 @@ Veritabanı şeması idempotent (tekrarlanabilir) ve sürüm kontrollü `schema_
 - **v4 (Advertisement Title):** İlan numarası ve alt-pozisyon başlığını içeren `advertisement_title` sütunu `job_positions` tablosuna eklendi.
 - **v5 (Job Metadata and Links):** `jobs` tablosuna `ilan_no`, `ilan_turu`, `birim_adi`, `edevlet_url` ve `apply_url` (başvuru linki) sütunları eklendi. Veritabanından okunan ilanların Telegram kartlarında İlan No, e-Devlet Başvurusu ve Başvuru Bağlantısı alanlarının doğru görüntülenmesi sağlandı.
 
+### İlan Güncelleme (Upsert) Davranışı
+`JobRepository.upsert_job_detailed` (ve `import-real` / `import-fixture`) mevcut ilanı `source_job_id` ile eşleyip alan düzeyinde karşılaştırır:
+- Aynı ilan için ikinci satır oluşturulmaz; metadata (`ilan_no`, `ilan_turu`, `birim_adi`, `edevlet_url`, `apply_url`), başlık, kurum, başvuru tarihleri ve link değiştiyse (ya da yeni dolduysa) satır güncellenir. Pozisyonlar aynı olsa bile bu alanlar güncellenir.
+- Gelen boş değer, mevcut dolu değerin üzerine yazılmaz.
+- Pozisyonlar `source_position_id` ile eşleşir: değişen pozisyon yerinde güncellenir, yeni pozisyon eklenir, aynı olan pozisyona dokunulmaz (satır kimlikleri sabit kalır).
+- Kaynakta artık görünmeyen pozisyonlar **silinmez**; yalnızca çıktıda `kaynakta yok: N` olarak raporlanır.
+- `updated_at` yalnızca gerçekten bir şey değiştiyse güncellenir.
+- `import-real` çıktısı sonucu açıkça belirtir: `[oluşturuldu]`, `[güncellendi (değişen alanlar: ...)]` veya `[değişiklik yok]`.
+
 Şemayı manuel oluşturmak için:
 ```powershell
 python -c "from kamudan.database import init_db; init_db()"

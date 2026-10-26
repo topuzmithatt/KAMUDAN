@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+from dataclasses import dataclass, field
 import hashlib
 import json
 import logging
@@ -54,6 +55,66 @@ def compute_semantic_hash(
     return hashlib.sha256(encoded).hexdigest()
 
 
+JOB_META_FIELDS = (
+    "title",
+    "institution",
+    "application_start",
+    "application_end",
+    "link",
+    "ilan_no",
+    "ilan_turu",
+    "birim_adi",
+    "edevlet_url",
+    "apply_url",
+)
+
+
+@dataclass
+class UpsertResult:
+    """Outcome of a field-level job upsert."""
+
+    job: Job
+    status: str  # "created" | "updated" | "unchanged" | "quarantined"
+    changed_fields: list[str] = field(default_factory=list)
+    positions_added: int = 0
+    positions_updated: int = 0
+    positions_unchanged: int = 0
+    positions_missing: int = 0
+
+
+def _position_keys(items: Sequence[tuple[str | None, str]]) -> list[tuple[str, int]]:
+    """Stable matching keys: source_position_id (or title fallback) plus occurrence index."""
+    seen: dict[str, int] = {}
+    keys: list[tuple[str, int]] = []
+    for spid, title in items:
+        base = spid if spid else "~" + (title or "")
+        n = seen.get(base, 0)
+        seen[base] = n + 1
+        keys.append((base, n))
+    return keys
+
+
+def _position_payload(pos: JobPosition) -> dict[str, object]:
+    """Comparable column payload of a position (as persisted)."""
+    return {
+        "title": pos.title,
+        "education_level": pos.education_level,
+        "education_condition_tree": json.dumps(pos.education_condition_tree, ensure_ascii=False)
+        if pos.education_condition_tree
+        else None,
+        "kpss_type": pos.kpss_type,
+        "kpss_min_score": pos.kpss_min_score,
+        "kpss_year": pos.kpss_year,
+        "quota": pos.quota,
+        "city": pos.city,
+        "general_conditions": pos.general_conditions,
+        "field_statuses": json.dumps(pos.field_statuses, ensure_ascii=False),
+        "source_evidences": json.dumps([e.to_dict() for e in pos.source_evidences], ensure_ascii=False),
+        "advertisement_title": pos.advertisement_title,
+        "codes": sorted(c.strip() for c in pos.qualification_codes),
+    }
+
+
 class JobRepository:
     """Repository handling job advertisements, sub-positions, and semantic deduplication."""
 
@@ -61,18 +122,24 @@ class JobRepository:
         self.db_path = db_path
 
     def upsert_job(self, job: Job, positions: Sequence[JobPosition]) -> tuple[Job, bool]:
+        """Backward-compatible wrapper. Returns (job, was_written_or_updated)."""
+        result = self.upsert_job_detailed(job, positions)
+        return result.job, result.status != "unchanged"
+
+    def upsert_job_detailed(self, job: Job, positions: Sequence[JobPosition]) -> UpsertResult:
         """
-        Idempotent and semantic upsert for job posting and its positions.
-        - Detects semantic modifications via semantic hash.
-        - Avoids unnecessary writes if unchanged.
+        Field-level upsert for a job posting and its positions.
+        - Job row is matched by source_job_id; never creates a second row for the same ad.
+        - Changed/new metadata fields (title, institution, dates, link, ilan_no, ilan_turu,
+          birim_adi, edevlet_url, apply_url) update the row even if positions are identical.
+        - Blank incoming values never overwrite existing non-blank values.
+        - Positions are matched by source_position_id: changed ones are updated in place,
+          new ones are inserted, identical ones are left untouched.
+        - Positions no longer present in the source are NOT deleted (only counted).
+        - updated_at changes only when something actually changed.
         - Quarantines records if conflicting data with same id but contradictory title/institution arrives.
-        - Does not overwrite existing verified values with empty values.
-        Returns (job, was_written_or_updated: bool).
         """
         now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-        new_semantic_hash = compute_semantic_hash(
-            job.title, job.institution, job.application_end, positions
-        )
 
         with get_db_connection(self.db_path) as conn:
             cursor = conn.cursor()
@@ -88,102 +155,10 @@ class JobRepository:
             )
             existing = cursor.fetchone()
 
-            if existing:
-                existing_id = existing["id"]
-                existing_hash = existing["source_hash"]
-
-                # Detect conflicting duplicate with radically different institution/title
-                if (
-                    existing["institution"].strip().lower() != job.institution.strip().lower()
-                    and existing["title"].strip().lower() != job.title.strip().lower()
-                ):
-                    reason = (
-                        f"ID collision conflict for {job.source_job_id}: "
-                        f"Existing '{existing['institution']} - {existing['title']}' vs "
-                        f"Incoming '{job.institution} - {job.title}'"
-                    )
-                    logger.warning("Quarantining job: %s", reason)
-                    cursor.execute(
-                        """
-                        UPDATE jobs
-                        SET is_quarantined = 1, quarantine_reason = ?, updated_at = ?
-                        WHERE id = ?
-                        """,
-                        (reason, now, existing_id),
-                    )
-                    job.is_quarantined = True
-                    job.quarantine_reason = reason
-                    job.id = existing_id
-                    return job, True
-
-                # Preserve existing verified fields if incoming ones are blank/None
-                if not job.application_start and existing["application_start"]:
-                    job.application_start = existing["application_start"]
-                if not job.application_end and existing["application_end"]:
-                    job.application_end = existing["application_end"]
-                if not job.link and existing["link"]:
-                    job.link = existing["link"]
-                if not job.ilan_no and ("ilan_no" in existing.keys() and existing["ilan_no"]):
-                    job.ilan_no = existing["ilan_no"]
-                if not job.ilan_turu and ("ilan_turu" in existing.keys() and existing["ilan_turu"]):
-                    job.ilan_turu = existing["ilan_turu"]
-                if not job.birim_adi and ("birim_adi" in existing.keys() and existing["birim_adi"]):
-                    job.birim_adi = existing["birim_adi"]
-                if not job.edevlet_url and ("edevlet_url" in existing.keys() and existing["edevlet_url"]):
-                    job.edevlet_url = existing["edevlet_url"]
-                if not job.apply_url and ("apply_url" in existing.keys() and existing["apply_url"]):
-                    job.apply_url = existing["apply_url"]
-
-                # Recompute semantic hash after preserving existing verified values
-                new_semantic_hash = compute_semantic_hash(
+            if existing is None:
+                new_hash = compute_semantic_hash(
                     job.title, job.institution, job.application_end, positions
                 )
-
-                # If semantically identical, skip unnecessary write
-                if existing_hash == new_semantic_hash and not existing["is_quarantined"]:
-                    logger.debug("Job %s unchanged semantically; skipping write.", job.source_job_id)
-                    job.id = existing_id
-                    job.created_at = existing["created_at"]
-                    job.updated_at = existing["updated_at"]
-                    job.positions = list(positions)
-                    return job, False
-
-                eff_app_start = job.application_start
-                eff_app_end = job.application_end
-                eff_link = job.link
-
-                cursor.execute(
-                    """
-                    UPDATE jobs
-                    SET title = ?, institution = ?, application_start = ?, application_end = ?,
-                        link = ?, source_hash = ?, raw_data = ?, is_quarantined = ?,
-                        quarantine_reason = ?, updated_at = ?,
-                        ilan_no = ?, ilan_turu = ?, birim_adi = ?, edevlet_url = ?, apply_url = ?
-                    WHERE id = ?
-                    """,
-                    (
-                        job.title,
-                        job.institution,
-                        eff_app_start,
-                        eff_app_end,
-                        eff_link,
-                        new_semantic_hash,
-                        job.raw_data,
-                        1 if job.is_quarantined else 0,
-                        job.quarantine_reason,
-                        now,
-                        job.ilan_no,
-                        job.ilan_turu,
-                        job.birim_adi,
-                        job.edevlet_url,
-                        job.apply_url,
-                        existing_id,
-                    ),
-                )
-                job_db_id = existing_id
-                job.id = job_db_id
-                job.updated_at = now
-            else:
                 cursor.execute(
                     """
                     INSERT INTO jobs (
@@ -199,7 +174,7 @@ class JobRepository:
                         job.application_start,
                         job.application_end,
                         job.link,
-                        new_semantic_hash,
+                        new_hash,
                         job.raw_data,
                         1 if job.is_quarantined else 0,
                         job.quarantine_reason,
@@ -216,53 +191,229 @@ class JobRepository:
                 job.id = job_db_id
                 job.created_at = now
                 job.updated_at = now
+                keys = _position_keys([(p.source_position_id, p.title) for p in positions])
+                for pos in positions:
+                    self._insert_position(cursor, job_db_id, pos)
+                job.positions = list(positions)
+                return UpsertResult(
+                    job=job,
+                    status="created",
+                    changed_fields=[],
+                    positions_added=len(keys),
+                )
 
-            # Replace positions atomically
-            cursor.execute("DELETE FROM job_positions WHERE job_id = ?", (job_db_id,))
-            for pos in positions:
+            existing_id = existing["id"]
+
+            # Detect conflicting duplicate with radically different institution/title
+            if (
+                existing["institution"].strip().lower() != job.institution.strip().lower()
+                and existing["title"].strip().lower() != job.title.strip().lower()
+            ):
+                reason = (
+                    f"ID collision conflict for {job.source_job_id}: "
+                    f"Existing '{existing['institution']} - {existing['title']}' vs "
+                    f"Incoming '{job.institution} - {job.title}'"
+                )
+                logger.warning("Quarantining job: %s", reason)
                 cursor.execute(
                     """
-                    INSERT INTO job_positions (
-                        job_id, source_position_id, title, education_level,
-                        education_condition_tree, kpss_type, kpss_min_score,
-                        kpss_year, quota, city, general_conditions, field_statuses, source_evidences,
-                        advertisement_title
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    UPDATE jobs
+                    SET is_quarantined = 1, quarantine_reason = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (reason, now, existing_id),
+                )
+                job.is_quarantined = True
+                job.quarantine_reason = reason
+                job.id = existing_id
+                return UpsertResult(job=job, status="quarantined", changed_fields=["is_quarantined"])
+
+            # Preserve existing values if incoming ones are blank/None
+            for fname in JOB_META_FIELDS:
+                if not getattr(job, fname) and existing[fname]:
+                    setattr(job, fname, existing[fname])
+
+            changed_fields = [
+                fname
+                for fname in JOB_META_FIELDS
+                if (getattr(job, fname) or None) != (existing[fname] or None)
+            ]
+            was_quarantined = bool(existing["is_quarantined"])
+            if was_quarantined:
+                changed_fields.append("is_quarantined")
+
+            # Position-level diff (matched by source_position_id)
+            cursor.execute(
+                """
+                SELECT id, source_position_id, title, education_level, education_condition_tree,
+                       kpss_type, kpss_min_score, kpss_year, quota, city, general_conditions,
+                       field_statuses, source_evidences, advertisement_title
+                FROM job_positions
+                WHERE job_id = ?
+                ORDER BY id ASC
+                """,
+                (existing_id,),
+            )
+            ex_rows = cursor.fetchall()
+            ex_keys = _position_keys([(r["source_position_id"], r["title"]) for r in ex_rows])
+            ex_map = dict(zip(ex_keys, ex_rows))
+            in_keys = _position_keys([(p.source_position_id, p.title) for p in positions])
+
+            added = updated = unchanged = 0
+            for key, pos in zip(in_keys, positions):
+                row = ex_map.get(key)
+                if row is None:
+                    self._insert_position(cursor, existing_id, pos)
+                    added += 1
+                    continue
+
+                pos.id = row["id"]
+                pos.job_id = existing_id
+                new_payload = _position_payload(pos)
+                cursor.execute(
+                    "SELECT code FROM job_position_qualifications WHERE position_id = ?",
+                    (row["id"],),
+                )
+                old_codes = sorted(c["code"] for c in cursor.fetchall())
+                old_payload = {k: row[k] for k in new_payload if k != "codes"}
+                old_payload["codes"] = old_codes
+                if new_payload == old_payload:
+                    unchanged += 1
+                    continue
+
+                cursor.execute(
+                    """
+                    UPDATE job_positions
+                    SET title = ?, education_level = ?, education_condition_tree = ?, kpss_type = ?,
+                        kpss_min_score = ?, kpss_year = ?, quota = ?, city = ?, general_conditions = ?,
+                        field_statuses = ?, source_evidences = ?, advertisement_title = ?
+                    WHERE id = ?
                     """,
                     (
-                        job_db_id,
-                        pos.source_position_id,
-                        pos.title,
-                        pos.education_level,
-                        json.dumps(pos.education_condition_tree, ensure_ascii=False)
-                        if pos.education_condition_tree
-                        else None,
-                        pos.kpss_type,
-                        pos.kpss_min_score,
-                        pos.kpss_year,
-                        pos.quota,
-                        pos.city,
-                        pos.general_conditions,
-                        json.dumps(pos.field_statuses, ensure_ascii=False),
-                        json.dumps([e.to_dict() for e in pos.source_evidences], ensure_ascii=False),
-                        pos.advertisement_title,
+                        new_payload["title"],
+                        new_payload["education_level"],
+                        new_payload["education_condition_tree"],
+                        new_payload["kpss_type"],
+                        new_payload["kpss_min_score"],
+                        new_payload["kpss_year"],
+                        new_payload["quota"],
+                        new_payload["city"],
+                        new_payload["general_conditions"],
+                        new_payload["field_statuses"],
+                        new_payload["source_evidences"],
+                        new_payload["advertisement_title"],
+                        row["id"],
                     ),
                 )
-                pos_id = cursor.lastrowid
-                pos.id = pos_id
-                pos.job_id = job_db_id
-
-                for code in pos.qualification_codes:
+                cursor.execute(
+                    "DELETE FROM job_position_qualifications WHERE position_id = ?",
+                    (row["id"],),
+                )
+                for code in new_payload["codes"]:
                     cursor.execute(
-                        """
-                        INSERT INTO job_position_qualifications (position_id, code)
-                        VALUES (?, ?)
-                        """,
-                        (pos_id, code.strip()),
+                        "INSERT INTO job_position_qualifications (position_id, code) VALUES (?, ?)",
+                        (row["id"], code),
                     )
+                updated += 1
 
+            missing = len(set(ex_keys) - set(in_keys))
+            positions_changed = added > 0 or updated > 0
+            if positions_changed:
+                changed_fields.append("pozisyonlar")
+
+            job.id = existing_id
+            job.created_at = existing["created_at"]
             job.positions = list(positions)
-            return job, True
+
+            if not changed_fields:
+                job.updated_at = existing["updated_at"]
+                return UpsertResult(
+                    job=job,
+                    status="unchanged",
+                    changed_fields=[],
+                    positions_unchanged=unchanged,
+                    positions_missing=missing,
+                )
+
+            new_hash = compute_semantic_hash(
+                job.title, job.institution, job.application_end, positions
+            )
+            cursor.execute(
+                """
+                UPDATE jobs
+                SET title = ?, institution = ?, application_start = ?, application_end = ?,
+                    link = ?, source_hash = ?, raw_data = ?, is_quarantined = ?,
+                    quarantine_reason = ?, updated_at = ?,
+                    ilan_no = ?, ilan_turu = ?, birim_adi = ?, edevlet_url = ?, apply_url = ?
+                WHERE id = ?
+                """,
+                (
+                    job.title,
+                    job.institution,
+                    job.application_start,
+                    job.application_end,
+                    job.link,
+                    new_hash,
+                    job.raw_data,
+                    1 if job.is_quarantined else 0,
+                    job.quarantine_reason,
+                    now,
+                    job.ilan_no,
+                    job.ilan_turu,
+                    job.birim_adi,
+                    job.edevlet_url,
+                    job.apply_url,
+                    existing_id,
+                ),
+            )
+            job.updated_at = now
+            return UpsertResult(
+                job=job,
+                status="updated",
+                changed_fields=changed_fields,
+                positions_added=added,
+                positions_updated=updated,
+                positions_unchanged=unchanged,
+                positions_missing=missing,
+            )
+
+    @staticmethod
+    def _insert_position(cursor: sqlite3.Cursor, job_db_id: int, pos: JobPosition) -> None:
+        payload = _position_payload(pos)
+        cursor.execute(
+            """
+            INSERT INTO job_positions (
+                job_id, source_position_id, title, education_level,
+                education_condition_tree, kpss_type, kpss_min_score,
+                kpss_year, quota, city, general_conditions, field_statuses, source_evidences,
+                advertisement_title
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                job_db_id,
+                pos.source_position_id,
+                payload["title"],
+                payload["education_level"],
+                payload["education_condition_tree"],
+                payload["kpss_type"],
+                payload["kpss_min_score"],
+                payload["kpss_year"],
+                payload["quota"],
+                payload["city"],
+                payload["general_conditions"],
+                payload["field_statuses"],
+                payload["source_evidences"],
+                payload["advertisement_title"],
+            ),
+        )
+        pos_id = cursor.lastrowid
+        pos.id = pos_id
+        pos.job_id = job_db_id
+        for code in payload["codes"]:
+            cursor.execute(
+                "INSERT INTO job_position_qualifications (position_id, code) VALUES (?, ?)",
+                (pos_id, code),
+            )
 
     def get_job_by_source_id(self, source_job_id: str) -> Job | None:
         """Fetch complete job and sub-positions by source ID."""
