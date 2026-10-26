@@ -320,6 +320,46 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Yazma yapılacak SQLite test veritabanı yolu (üretim KAMUDAN_DB veritabanı kesinlikle reddedilir)",
     )
 
+    # Subparser: explain
+    explain_parser = subparsers.add_parser(
+        "explain",
+        help="DB'deki tüm pozisyonları kullanıcı profiline göre değerlendirir (salt okunur)",
+    )
+    explain_parser.add_argument(
+        "--db",
+        default=None,
+        help="SQLite veritabanı yolu (salt okunur)",
+    )
+    explain_parser.add_argument(
+        "--telegram-id",
+        type=int,
+        default=None,
+        help="Kayıtlı kullanıcı Telegram ID",
+    )
+    explain_parser.add_argument(
+        "--seviye",
+        choices=["ortaogretim", "onlisans", "lisans", "yukseklisans", "yuksek_lisans", "doktora"],
+        default=None,
+        help="Profil eğitim düzeyi",
+    )
+    explain_parser.add_argument(
+        "--program",
+        default=None,
+        help="Profil program / bölüm adı",
+    )
+    explain_parser.add_argument(
+        "--kpss",
+        action="append",
+        default=None,
+        help="KPSS kaydı (format: YIL:TUR:PUAN örn: 2024:P93:85.63, tekrarlanabilir)",
+    )
+    explain_parser.add_argument(
+        "--genel",
+        choices=["evet", "hayir"],
+        default=None,
+        help="Genel kontenjan (2001/3001/4001) tercihi (evet/hayir)",
+    )
+
     args = parser.parse_args(argv)
 
     if args.command == "status" or not args.command:
@@ -366,6 +406,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             force=args.force,
             write=args.write,
             db_path=args.db,
+        )
+    elif args.command == "explain":
+        return run_explain(
+            db_path=args.db,
+            telegram_id=args.telegram_id,
+            seviye=args.seviye,
+            program=args.program,
+            kpss_list=args.kpss,
+            genel=args.genel,
         )
 
     return 0
@@ -698,6 +747,216 @@ def run_import_real(
     print(f"  - Başlık:       {saved_job.title}")
     print(f"  - Son Başvuru:  {saved_job.application_end or 'belirtilmemiş'}")
     print(f"  - {_format_position_summary(result)}")
+    return 0
+
+
+def get_job_short_name(job: Job) -> str:
+    """Return concise institutional short name for table outputs."""
+    inst = (job.institution or job.title or "İlan").strip()
+    if "İstanbul Teknik" in inst or "İTÜ" in inst:
+        return "İTÜ"
+    if "Doğu Marmara" in inst or "MARKA" in inst:
+        return "MARKA"
+    if "Düzce" in inst:
+        return "Düzce Ünv."
+    return inst
+
+
+def format_explain_reason(res) -> str:
+    """Produce a concise, single-line explanation for CLI explain output."""
+    from kamudan.models import MatchingStatus
+
+    if res.is_general_quota_disallowed:
+        return "Genel ilan tercihi: gizli"
+    if res.status == MatchingStatus.ESLESIYOR:
+        prog_match = next((n for n in res.evidence_notes if n.startswith("program adı eşleşti: ")), None)
+        if prog_match:
+            return f"Profil bilgilerinize göre eşleşiyor ({prog_match})"
+        return "Profil bilgilerinize göre eşleşiyor."
+    if res.status == MatchingStatus.UYUMSUZ:
+        reasons = []
+        if "no_higher_education" in res.conflicted_fields:
+            reasons.append("Yükseköğretim mezunu olmama şartı karşılanmıyor")
+        if "education_level" in res.conflicted_fields:
+            reasons.append("Eğitim düzeyi uyumsuz")
+        if "education" in res.conflicted_fields:
+            if any("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır" in n for n in res.evidence_notes):
+                reasons.append("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır")
+            elif any("Bölümünüz ilandaki program listesinde yok" in n for n in res.evidence_notes):
+                reasons.append("Bölümünüz ilandaki program listesinde yok")
+            else:
+                reasons.append("Öğrenim şartı / nitelik kodu uyuşmuyor")
+        if "kpss" in res.conflicted_fields:
+            kpss_note = next((n for n in res.evidence_notes if "istiyor, kaydınız" in n), None)
+            if kpss_note:
+                reasons.append(f"KPSS yıl/tür uymuyor: {kpss_note.rstrip('.')}")
+            else:
+                reasons.append("KPSS yıl veya puan türü uyuşmuyor")
+        if "kpss_score" in res.conflicted_fields:
+            reasons.append("KPSS puanınız ilanın aradığı en az puanın altında")
+        if "city" in res.conflicted_fields:
+            reasons.append("Şehir tercihleriniz dışındadır")
+        if "allow_general" in res.conflicted_fields:
+            reasons.append("Genel ilan tercihi: gizli")
+        return ", ".join(reasons) if reasons else "Şartlar uyuşmuyor"
+    if res.status in (MatchingStatus.BELIRSIZ, MatchingStatus.INCELEME_GEREKLI):
+        reasons = []
+        if "education" in res.unverified_fields or "education_code" in res.unverified_fields:
+            reasons.append("Öğrenim şartı ilandaki program listesiyle doğrulanamadı")
+        if "education_level" in res.unverified_fields:
+            reasons.append("Eğitim düzeyi farkı")
+        if "kpss" in res.unverified_fields:
+            reasons.append("KPSS kaydı eksik veya puan türü belirsiz")
+        if "kpss_score" in res.unverified_fields:
+            reasons.append("KPSS puanı girilmemiş")
+        if "city" in res.unverified_fields:
+            reasons.append("İl bilgisi belirsiz")
+        return ", ".join(reasons) if reasons else "Belirsiz şartlar var"
+    return "İnceleme gerekli"
+
+
+def run_explain(
+    db_path: str | None = None,
+    telegram_id: int | None = None,
+    seviye: str | None = None,
+    program: str | None = None,
+    kpss_list: list[str] | None = None,
+    genel: str | None = None,
+) -> int:
+    """Evaluate all positions in the database against a user profile (strictly read-only)."""
+    import sqlite3
+    from kamudan.matching import MatchingEngine
+    from kamudan.handlers.ilanlar_handler import clean_display_title
+    from kamudan.models import (
+        Profile,
+        UserCity,
+        UserKPSS,
+        UserProgram,
+        UserQualificationCode,
+    )
+    from kamudan.repositories.user_repository import UserRepository
+
+    target_path = Path(db_path).resolve() if db_path else Path(KAMUDAN_DB).resolve()
+    if not target_path.exists():
+        print(f"HATA: Veritabanı dosyası bulunamadı: {target_path}", file=sys.stderr)
+        return 1
+
+    # Strictly read-only connection to check schema v5 and never run migrations
+    try:
+        conn = sqlite3.connect(f"file:{target_path.as_posix()}?mode=ro", uri=True)
+    except Exception:
+        conn = sqlite3.connect(str(target_path))
+
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations'")
+        if not cur.fetchone():
+            print("HATA: Veritabanı şeması bulunamadı (şema v5 değil).", file=sys.stderr)
+            return 1
+
+        cur.execute("SELECT MAX(version) FROM schema_migrations")
+        ver_row = cur.fetchone()
+        version = ver_row[0] if ver_row else None
+        if version != 5:
+            print(f"HATA: Veritabanı şema sürümü v5 değil (mevcut: v{version if version is not None else 'yok'}).", file=sys.stderr)
+            return 1
+    finally:
+        conn.close()
+
+    # Determine profile: in-memory temporary profile if any override flag is given
+    has_flags = any([seviye is not None, program is not None, kpss_list is not None, genel is not None])
+    uid = telegram_id or 1
+
+    if has_flags or not telegram_id:
+        level = seviye or "lisans"
+        if level == "yukseklisans":
+            level = "yuksek_lisans"
+        allow_gen = (genel != "hayir")
+
+        programs = [UserProgram(user_id=uid, program_name=program)] if program else []
+        q_repo = QualificationRepository(str(target_path))
+        user_codes = []
+        if program:
+            try:
+                found = q_repo.find_codes_by_program(program, level=level)
+                for c in found:
+                    user_codes.append(UserQualificationCode(user_id=uid, code=c.code, source_type="program"))
+            except Exception:
+                pass
+
+        if allow_gen:
+            if level == "ortaogretim":
+                user_codes.append(UserQualificationCode(user_id=uid, code="2001", source_type="general"))
+            elif level == "onlisans":
+                user_codes.append(UserQualificationCode(user_id=uid, code="3001", source_type="general"))
+            elif level == "lisans":
+                user_codes.append(UserQualificationCode(user_id=uid, code="4001", source_type="general"))
+
+        high_school_type = None
+        if level == "ortaogretim":
+            if not program or "duz" in program.lower() or "lise" in program.lower():
+                high_school_type = "duz"
+            else:
+                high_school_type = "meslek"
+
+        kpss_records = []
+        if kpss_list:
+            for k_entry in kpss_list:
+                parts = k_entry.split(":")
+                year = int(parts[0]) if parts[0].isdigit() else 2024
+                k_type = parts[1].strip() if len(parts) > 1 and parts[1].strip() else None
+                score = float(parts[2].strip().replace(",", ".")) if len(parts) > 2 and parts[2].strip() else None
+                kpss_records.append(UserKPSS(user_id=uid, kpss_year=year, kpss_type=k_type, kpss_score=score))
+
+        profile = Profile(
+            user_id=uid,
+            education_level=level,
+            high_school_type=high_school_type,
+            programs=programs,
+            qualification_codes=user_codes,
+            kpss_records=kpss_records,
+            cities=[UserCity(user_id=uid, city_name="TÜMÜ", is_all=True)],
+            allow_general=allow_gen,
+        )
+    else:
+        u_repo = UserRepository(str(target_path))
+        profile = u_repo.get_profile(telegram_id)
+        if not profile:
+            print(f"HATA: Telegram ID {telegram_id} için kayıtlı profil bulunamadı.", file=sys.stderr)
+            return 1
+
+    j_repo = JobRepository(str(target_path))
+    jobs = j_repo.list_all_jobs(include_quarantined=False)
+
+    engine = MatchingEngine()
+    rows = []
+
+    for job in jobs:
+        short_inst = get_job_short_name(job)
+        for pos in job.positions:
+            res = engine.match(profile, pos)
+            display_title = clean_display_title(pos.advertisement_title or pos.title)
+            status_text = "GİZLİ" if res.is_general_quota_disallowed else res.status.value
+            reason_text = format_explain_reason(res)
+            rows.append((short_inst, display_title, status_text, reason_text))
+
+    if not rows:
+        print("Değerlendirilecek pozisyon bulunamadı.")
+        return 0
+
+    col1_w = max(len("İlan Kısa Adı"), max(len(r[0]) for r in rows))
+    col2_w = max(len("Pozisyon Başlığı"), max(len(r[1]) for r in rows))
+    col3_w = max(len("Durum"), max(len(r[2]) for r in rows))
+    col4_w = max(len("Gerekçe"), max(len(r[3]) for r in rows))
+
+    header = f"{'İlan Kısa Adı'.ljust(col1_w)} | {'Pozisyon Başlığı'.ljust(col2_w)} | {'Durum'.ljust(col3_w)} | {'Gerekçe'.ljust(col4_w)}"
+    sep = f"{'-' * col1_w}-+-{'-' * col2_w}-+-{'-' * col3_w}-+-{'-' * col4_w}"
+
+    print(header)
+    print(sep)
+    for r in rows:
+        print(f"{r[0].ljust(col1_w)} | {r[1].ljust(col2_w)} | {r[2].ljust(col3_w)} | {r[3].ljust(col4_w)}")
+
     return 0
 
 
