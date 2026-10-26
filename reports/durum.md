@@ -1,8 +1,8 @@
-﻿# KAMUDAN Telegram Botu - Nihai Durum Raporu
+# KAMUDAN Telegram Botu - Nihai Durum Raporu
 
 **Tarih:** 26 Ekim 2026  
-**Sürüm:** Aşama 8.4 Tamamlandı (Mevcut İlanın Güncellenmesi / Upsert - Çevrimdışı)  
-**Git Sürümü:** Aşama 8.4 entegrasyonu  
+**Sürüm:** Aşama 9 Tamamlandı (Canlı Çekme Komutu - Elle, Salt Okunur, Yavaş)  
+**Git Sürümü:** Aşama 9 entegrasyonu  
 **Genel Üretim Durumu (Production Status):** 🛑 **BLOCKED**
 
 ---
@@ -10,16 +10,29 @@
 ## 🛑 Üretim Durumu: BLOCKED
 
 ### Gerekçe:
-KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (128 test). Ancak:
-> **Sistemde henüz canlı ağ çağrısı yapan otomatik periyodik tarama/kazıma (crawler/scraper) servisi ve arka plan iş kuyruğu bulunmamaktadır.**
-
-Aşama 8, 8.1, 8.2 ve 8.3 ile Kariyer Kapısı'nın herkese açık API uç noktalarına ait veri şeması (`GetIseAlimPage`, `GetAltIlanInfoByIlanIdPublic`, `GetIlanPreviewPublic`) için saf çevrimdışı adaptörler (`parse_list`, `parse_preview`, `parse_positions`, `adapt_real_job`), CLI araçları (`parse-real`, `import-real --ilan-guid`), Türkçe tarih formatlaması, dinamik kaynak bağlantıları, UNRESOLVED iç terim temizliği, tire ile birleşik program adlarının ("İşletme-Maliye") çözümlenmesi, Şema v5 migrasyonu ile ilan ve önizleme metadata alanlarının (`ilan_no`, `ilan_turu`, `birim_adi`, `edevlet_url`, `apply_url`) veritabanına kalıcı kaydedilmesi ve kartların doğrudan SQLite'tan okunan `Job` nesnesi üzerinden doğru link ve alanlarla üretilmesi tamamlanmıştır. Ancak test/CI ortamında ağ çağrısı yasaktır ve canlı veri akışı için arka plan kazıma daemon'u henüz yazılmamıştır. Bu nedenle üretim durumu zorunlu olarak **BLOCKED** olarak kalmaya devam etmektedir.
+KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü, elle çalıştırılan güvenli canlı çekme komutu (`fetch-live`) ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (140 test). Ancak:
+> **Sistemde otomatik periyodik tarama (daemon/cron) ve kullanıcılara kendiliğinden bildirim gönderme (push notification) mekanizmaları kasıtlı olarak kapalıdır / yoktur.** Canlı çekme yalnızca kullanıcının elle çalıştıracağı, nezaket beklemesine sahip kişisel bir CLI komutu (`fetch-live`) olarak sunulmuştur. Otomatik tarayıcı ve üretim dağıtımı onaylanana kadar üretim durumu **BLOCKED** olarak kalmaya devam etmektedir.
 
 ---
 
 ## 📊 Özellik Durum Matrisi
 
 ### 1. Tamamlanan ve Test Edilen Özellikler (Done & Tested)
+- **Canlı Çekme Komutu - Elle, Salt Okunur, Yavaş (Aşama 9):**
+  - **Komut:** `python -m kamudan.cli fetch-live`.
+  - **Ağ Çağrısı Güvenliği:** Ağ çağrısı yapılabilmesi için `--confirm-live` bayrağı zorunludur. Bayrak verilmezse ağ çağrısı yapılmaz, kuru çalışma (dry-run) açıklaması basılır.
+  - **Bağımlılık:** `httpx` kullanıldı (mevcut `python-telegram-bot` bağımlılığı; yeni paket eklenmedi, requirements değişmedi).
+  - **Ardışık ve Nezaketli İstekler:** İstekler ardışıktır (concurrency yok), istekler arası en az 3 saniye beklenir, zaman aşımı 20 saniyedir, otomatik retry yoktur.
+  - **Hata Yönetimi:** HTTP 403, 429 veya 5xx'te hemen durur, o ana kadarki yanıtları kaydeder, Türkçe açık hata basar. HTTP 404 veya boş JSON durumunda yalnızca o ilanı atlar ve özete ekler.
+  - **Dürüst User-Agent:** `"KAMUDAN-personal/0.1 (kisisel kullanim, manuel calistirma)"`.
+  - **Sık Çağrı Koruması:** Son başarılı canlı çekimden bu yana 30 dakikadan az geçtiyse `--force` olmadan çalışmayı reddeder (`data/raw_cache/status.json`).
+  - **Filtreler ve Sınırlar:** Varsayılan olarak "Sözleşmeli Personel İlanları", "A Grubu Memur (Kariyer Meslek)", "B Grubu Memur" ve bitiş tarihi geçmemiş ilanlar seçilir (`--ilan-turleri` ile değiştirilebilir). `--max-ilan N` varsayılan 3, üst sınır 10'dur.
+  - **Ham Yanıt Önbelleği:** `data/raw_cache/<YYYYMMDD-HHMMSS>/` altına `liste.json`, `<guid>_onizleme.json`, `<guid>_altilanlar.json` kaydedilir (`.gitignore`'a eklendi).
+  - **Gizlilik:** Yanıt gövdeleri loglanmaz; yalnızca durum kodu, süre ve bayt sayısı loglanır.
+  - **Özet Tablosu:** Listelenen, seçilen, atlanan (nedenleriyle), ayrıştırılan pozisyonlar, UNRESOLVED pozisyonlar ve hatalar konsol tablosu olarak yazdırılır.
+  - **Veritabanı Güvenliği:** Varsayılan olarak DB'ye yazmaz. `--write --db <yol>` ile yalnızca test DB'ye yazar; üretim DB'sine (`KAMUDAN_DB`) yazmayı kesinlikle reddeder.
+  - **`--from-cache <klasör>` Desteği:** Ham dosyaları ağ çağrısı olmadan aynı hattan geçirir (parse + opsiyonel `--write --db` upsert).
+  - **Test Kapsamı:** `httpx.MockTransport` ile sıfır ağ çağrısı yapılarak tüm senaryolar (kuru çalışma, nezaket beklemesi, 403/429/5xx, 404, 30 dk cooldown ve force, filtreler, max ilan, üretim DB engeli, from-cache upsert) test edildi. Test paketi 140 teste ulaştı.
 - **Mevcut İlanın Güncellenmesi / Upsert (Aşama 8.4):**
   - **Kök neden:** Eski `upsert_job`, değişikliği yalnızca başlık/kurum/bitiş tarihi/pozisyon özetinden üretilen anlamsal özet (hash) ile saptıyordu; yeni metadata alanları (`ilan_no`, `edevlet_url`, `apply_url`, `ilan_turu`, `birim_adi`) bu özette olmadığından, kayıtlı ilan önizlemeyle yeniden içe aktarılınca "değişiklik yok" sayılıp yazılmıyordu.
   - **Çözüm:** Alan düzeyinde karşılaştırma. Metadata, başlık, kurum, başvuru tarihleri ve link değiştiyse (veya yeni dolduysa) aynı satır güncellenir; ikinci satır oluşturulmaz. Gelen boş değer mevcut dolu değeri ezmez.

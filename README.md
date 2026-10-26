@@ -316,6 +316,45 @@ python -m kamudan.cli import-real --liste tests/fixtures/gercek/liste_yaniti.jso
 python -m kamudan.cli import-real --liste tests/fixtures/gercek/liste_yaniti.json --altilanlar tests/fixtures/gercek/altilanlar_duzce.json --ilan-guid 9a12db48-03c8-46f2-8276-adfec8e26efa --onizleme tests/fixtures/gercek/onizleme_duzce.json --db data/demo.sqlite3 --write
 ```
 
+### 7. `fetch-live` (Canlı Çekme Komutu - Elle, Salt Okunur, Yavaş)
+Kariyer Kapısı'nın herkese açık API uç noktalarını (`GetIseAlimPage`, `GetIlanPreviewPublic`, `GetAltIlanInfoByIlanIdPublic`) **ELLE**, kontrollü ve nazik şekilde çağırarak ham yanıtları önbelleğe kaydeden ve ayrıştırıcı + upsert hattından geçiren yönetim aracıdır.
+
+> [!IMPORTANT]
+> **Kullanım Koşulları ve Sorumluluk:**
+> Kariyer Kapısı platformunda `robots.txt` bulunmamakta (HTTP 404) ve görünür bir kullanım koşulları bağlantısı yer almamaktadır. Bu komut **yalnızca kişisel, düşük hacimli ve elle çalıştırma** için tasarlanmıştır. Kullanıcı, ilgili kamu portalının güncel kullanım koşullarını bizzat kontrol etmekle yükümlüdür.
+> 
+> Sistemde **otomatik periyodik tarama (daemon/cron), zamanlayıcı ve kullanıcılara bildirim gönderme mekanizmaları KAPALIDIR / YOKTUR**.
+
+**Güvenli Varsayılanlar:**
+- `--confirm-live` bayrağı verilmedikçe hiçbir ağ çağrısı yapılmaz (kuru çalışma, yapılacakları açıklar).
+- İstekler kesinlikle ardışıktır; her istek arasında **en az 3 saniye** beklenir; zaman aşımı 20 saniyedir; otomatik yeniden deneme yoktur.
+- HTTP 403, 429 veya 5xx durumlarında işlem **hemen durur**, o ana kadar alınanlar önbelleğe kaydedilir. HTTP 404 durumunda yalnızca o ilan atlanır.
+- Dürüst `User-Agent`: `"KAMUDAN-personal/0.1 (kisisel kullanim, manuel calistirma)"`.
+- Son başarılı çekimden sonra **30 dakika** bekleme süresi uygulanır (aşmak için `--force`).
+- Varsayılan filtreler: Yalnızca "Sözleşmeli Personel İlanları", "A Grubu Memur (Kariyer Meslek)", "B Grubu Memur" ve son başvuru tarihi geçmemiş ilanlar seçilir.
+- `--max-ilan N` varsayılan 3, en fazla 10'dur.
+- Ham yanıtlar `data/raw_cache/<YYYYMMDD-HHMMSS>/` altına kaydedilir (`liste.json`, `<guid>_onizleme.json`, `<guid>_altilanlar.json`).
+- Yanıt gövdeleri asla loglanmaz; yalnızca durum kodu, süre ve bayt sayısı loglanır.
+- Varsayılan olarak DB'ye yazmaz; `--write --db <test_db>` ile yalnızca test DB'ye yazar; üretim DB'sine (`KAMUDAN_DB`) yazmayı kesinlikle reddeder.
+- `--from-cache <klasör>` ile önbellekteki dosyalar ağ çağrısı olmaksızın çevrimdışı işlenebilir.
+
+```powershell
+# Kuru çalışma (ağ yok):
+python -m kamudan.cli fetch-live
+
+# Canlı çekme (salt okunur analiz, en çok 3 ilan):
+python -m kamudan.cli fetch-live --confirm-live
+
+# Canlı çekme ve test veritabanına yazma:
+python -m kamudan.cli fetch-live --confirm-live --max-ilan 2 --write --db data/test_live.sqlite3
+
+# 30 dakikalık bekleme süresini aşma:
+python -m kamudan.cli fetch-live --confirm-live --force
+
+# Çevrimdışı önbellekten test veritabanına aktarma:
+python -m kamudan.cli fetch-live --from-cache data/raw_cache/20261026-230000 --write --db data/test_live.sqlite3
+```
+
 ---
 
 ## 🧪 Test Paketi ve Kalite Kontrol
@@ -329,7 +368,7 @@ python -m pytest
 python -m pytest -v
 ```
 
-Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı Düzce ve sentetik pozisyonların eşleşme kurallarını, Türkçe tarih ve link biçimlerini, gerçek önizleme (ILN00002935) entegrasyonunu, UNRESOLVED iç terim temizliğini, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini ve Conflict kapanma senaryolarını denetler (120 test).
+Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı Düzce ve sentetik pozisyonların eşleşme kurallarını, Türkçe tarih ve link biçimlerini, gerçek önizleme (ILN00002935) entegrasyonunu, UNRESOLVED iç terim temizliğini, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini, Conflict kapanma senaryolarını, canlı çekme (fetch-live) güvenlik kontrollerini (kuru çalışma, nezaket gecikmesi, HTTP 403/429/5xx abort, 30 dk cooldown, üretim DB koruması ve çevrimdışı cache upsert) denetler (140 test).
 
 ---
 

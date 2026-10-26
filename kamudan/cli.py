@@ -274,6 +274,52 @@ def main(argv: Sequence[str] | None = None) -> int:
     import_real_parser.add_argument("--db", required=True, help="Hedef SQLite veritabanı yolu (üretim DB kabul edilmez)")
     import_real_parser.add_argument("--write", action="store_true", default=False, help="Veritabanına gerçekten yazar (varsayılan: dry-run)")
 
+    # fetch-live command
+    fetch_live_parser = subparsers.add_parser(
+        "fetch-live",
+        help="Kariyer Kapısı'ndan manuel ve kontrollü şekilde canlı ilan çeker",
+    )
+    fetch_live_parser.add_argument(
+        "--confirm-live",
+        action="store_true",
+        default=False,
+        help="Canlı ağ çağrısı yapılmasını onaylar (verilmezse ağ çağrısı yapılmaz, kuru çalışma açıklaması basılır)",
+    )
+    fetch_live_parser.add_argument(
+        "--from-cache",
+        default=None,
+        help="Ağ çağrısı yapmadan, belirtilen ham önbellek klasöründeki JSON dosyalarını ayrıştırıp işler",
+    )
+    fetch_live_parser.add_argument(
+        "--max-ilan",
+        type=int,
+        default=3,
+        help="Ayrıntıları çekilecek azami ilan sayısı (varsayılan: 3, en fazla: 10)",
+    )
+    fetch_live_parser.add_argument(
+        "--ilan-turleri",
+        nargs="+",
+        default=None,
+        help="Filtrelenecek ilan türleri (varsayılan: Sözleşmeli Personel İlanları, A Grubu Memur (Kariyer Meslek), B Grubu Memur)",
+    )
+    fetch_live_parser.add_argument(
+        "--force",
+        action="store_true",
+        default=False,
+        help="30 dakikalık canlı çekim bekleme süresini (cooldown) yok sayarak zorla çalıştırır",
+    )
+    fetch_live_parser.add_argument(
+        "--write",
+        action="store_true",
+        default=False,
+        help="Veritabanına gerçekten yazar (varsayılan: yazmaz, salt okunur)",
+    )
+    fetch_live_parser.add_argument(
+        "--db",
+        default=None,
+        help="Yazma yapılacak SQLite test veritabanı yolu (üretim KAMUDAN_DB veritabanı kesinlikle reddedilir)",
+    )
+
     args = parser.parse_args(argv)
 
     if args.command == "status" or not args.command:
@@ -309,6 +355,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             onizleme_path=args.onizleme,
             ilan_guid=getattr(args, "ilan_guid", None),
             write=args.write,
+        )
+    elif args.command == "fetch-live":
+        from kamudan.scrapers.live_fetcher import run_live_fetch
+        return run_live_fetch(
+            confirm_live=args.confirm_live,
+            from_cache=args.from_cache,
+            max_ilan=args.max_ilan,
+            ilan_turleri=args.ilan_turleri,
+            force=args.force,
+            write=args.write,
+            db_path=args.db,
         )
 
     return 0
