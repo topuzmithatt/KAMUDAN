@@ -588,7 +588,9 @@ def test_ilanlar_card_shows_advertisement_title():
     )
 
     card = format_position_card(job, pos, res, index_on_page=1)
-    assert "<b>1. 20260309 - KORUMA VE GÜVENLİK GÖREVLİSİ (HASTANE)</b>" in card
+    # Per A7, leading advertisement number is stripped from display title
+    assert "<b>1. KORUMA VE GÜVENLİK GÖREVLİSİ (HASTANE)</b>" in card
+    assert "20260309 - " not in card
 
 
 def test_ilanlar_card_uncontrolled_conditions_bullet_points():

@@ -482,10 +482,10 @@ def test_all_18_positions_advertisement_title_and_uncontrolled_conditions(positi
     uncontrolled_8 = _format_uncontrolled_conditions(pos8)
     uncontrolled_9 = _format_uncontrolled_conditions(pos9)
 
-    assert "Diğer şartlar (ayrıştırılamadı)" in uncontrolled_8
-    assert "5188 sayılı" in uncontrolled_8
-    assert "Diğer şartlar (ayrıştırılamadı)" in uncontrolled_9
-    assert "5188 sayılı" in uncontrolled_9
+    assert "Özel Güvenlik (5188) Şartları" in uncontrolled_8 or "5188 sayılı" in uncontrolled_8
+    assert "Diğer şartlar (ayrıştırılamadı)" not in uncontrolled_8
+    assert "Özel Güvenlik (5188) Şartları" in uncontrolled_9 or "5188 sayılı" in uncontrolled_9
+    assert "Diğer şartlar (ayrıştırılamadı)" not in uncontrolled_9
 
 
 def test_kpss_messages_and_card_formatting(positions: list, engine: MatchingEngine):

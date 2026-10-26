@@ -7,6 +7,7 @@ import html
 import json
 import logging
 import math
+import re
 from typing import Any
 
 from telegram import (
@@ -268,6 +269,13 @@ def _format_uncontrolled_conditions(pos: JobPosition) -> str:
     return "\n".join(items) if items else "ilan metninde tespit edilmedi"
 
 
+def clean_display_title(title: str | None) -> str:
+    """Strip leading announcement number (e.g., '20260308 - ') from display title."""
+    if not title:
+        return ""
+    return re.sub(r"^\d+\s*[-–]\s*", "", title)
+
+
 def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_page: int) -> str:
     """Format an individual position into a clean, informative Telegram card using HTML."""
     matched_str = _format_matched_fields(res)
@@ -278,7 +286,7 @@ def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_
     end_str = format_turkish_date(job.application_end)
     city_str = pos.city if (pos.city and pos.city.strip()) else "belirtilmemiş"
     quota_str = str(pos.quota) if pos.quota is not None else "belirtilmemiş"
-    card_title = pos.advertisement_title or pos.title
+    card_title = clean_display_title(pos.advertisement_title or pos.title)
 
     ilan_sayfasi_url, basvuru_linki, edevlet_url, iln_no = extract_job_links_and_meta(job)
 
@@ -397,7 +405,7 @@ def format_position_detail(job: Job, pos: JobPosition) -> str:
                 uncontrolled_display.append(f"• {c.raw_text}")
     uncontrolled_str = "\n".join(uncontrolled_display) if uncontrolled_display else "ilan metninde tespit edilmedi."
 
-    card_title = pos.advertisement_title or pos.title
+    card_title = clean_display_title(pos.advertisement_title or pos.title)
 
     detail_msg = (
         "🔍 <b>POZİSYON DETAYI</b>\n\n"

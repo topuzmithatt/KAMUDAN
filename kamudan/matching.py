@@ -84,10 +84,11 @@ class MatchingEngine:
         # ---------------- 2. allow_general Check ----------------
         # 2001, 3001, 4001 are general qualification codes ("herhangi bir ... mezunu olmak")
         general_codes = {"2001", "3001", "4001"}
-        pos_codes_set = set(position.qualification_codes)
+        pos_codes_set = set(position.qualification_codes or [])
         if not profile.allow_general and (pos_codes_set & general_codes):
             is_general_quota_disallowed = True
-            evidence_notes.append("Pozisyon genel nitelik kodu içeriyor (allow_general=False).")
+            conflicted_fields.append("allow_general")
+            evidence_notes.append("Genel ilan tercihi: gizli")
 
         # ---------------- 3. KPSS Evaluation ----------------
         self._evaluate_kpss(
@@ -238,6 +239,12 @@ class MatchingEngine:
                     evidence_notes.append("Eğitim koşul ağacında belirsiz dallar var.")
                 else:
                     # eval_res == ConditionEvaluation.NOT_SATISFIED
+                    # If user is Düz Lise (high_school_type == "duz"), they can never satisfy a specific vocational field
+                    if user_level == "ortaogretim" and getattr(profile, "high_school_type", None) == "duz" and "2001" not in (position.qualification_codes or []):
+                        conflicted_fields.append("education")
+                        evidence_notes.append("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır.")
+                        return
+
                     # If position has partially resolved codes, unverified codes, or tree has UNRESOLVED
                     if (
                         tree_node.has_unresolved_nodes()
@@ -259,32 +266,40 @@ class MatchingEngine:
         # Fallback to position.qualification_codes
         pos_codes = position.qualification_codes
         if not pos_codes or getattr(position, "is_education_unresolved", False):
+            if user_level == "ortaogretim" and getattr(profile, "high_school_type", None) == "duz":
+                conflicted_fields.append("education")
+                evidence_notes.append("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır.")
+                return
             uncertain_fields.append("education")
             evidence_notes.append("Pozisyon için nitelik kodu metinden çözülemedi.")
             return
 
         # Check ANY_OF match with position codes
-        # 2001 matches ortaogretim, 3001 matches onlisans, 4001 matches lisans
+        # 2001 matches ortaogretim, 3001 matches onlisans, 4001 matches lisans (if allow_general is True)
         matches = False
         for c in pos_codes:
             if c in user_codes:
                 matches = True
                 break
-            if c == "2001" and user_level == "ortaogretim":
-                matches = True
-                break
-            if c == "3001" and user_level == "onlisans":
-                matches = True
-                break
-            if c == "4001" and user_level == "lisans":
-                matches = True
-                break
+            if profile.allow_general:
+                if c == "2001" and user_level == "ortaogretim":
+                    matches = True
+                    break
+                if c == "3001" and user_level == "onlisans":
+                    matches = True
+                    break
+                if c == "4001" and user_level == "lisans":
+                    matches = True
+                    break
 
         if matches:
             matched_fields.append("education")
             evidence_notes.append("Nitelik kodu eşleşti.")
         else:
-            if (
+            if user_level == "ortaogretim" and getattr(profile, "high_school_type", None) == "duz" and "2001" not in pos_codes:
+                conflicted_fields.append("education")
+                evidence_notes.append("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır.")
+            elif (
                 getattr(position, "is_education_unresolved", False)
                 or position.field_statuses.get("education_code")
                 in (FieldStatus.IN_SOURCE_UNPARSED.value, FieldStatus.UNCERTAIN.value)
@@ -361,7 +376,7 @@ class MatchingEngine:
                 evidence_notes.append(f"İlan en az {pos_min_score} puan istiyor, ancak KPSS puanı girilmemiş (Belirsiz).")
             elif best_rec.kpss_score < pos_min_score:
                 conflicted_fields.append("kpss_score")
-                evidence_notes.append(f"KPSS puanı yetersiz (İlan: {pos_min_score}, Profil: {best_rec.kpss_score}).")
+                evidence_notes.append("KPSS puanınız ilanın aradığı en az puanın altında.")
             else:
                 matched_fields.append("kpss")
                 evidence_notes.append(f"KPSS puanı ve türü sağlandı ({best_rec.kpss_year} {pos_type}: {best_rec.kpss_score} >= {pos_min_score}).")
@@ -519,7 +534,9 @@ class MatchingEngine:
             if "education_level" in conflicted_fields:
                 reasons.append("Eğitim düzeyiniz ilanın istediği düzeyin altında")
             if "education" in conflicted_fields:
-                if any("Bölümünüz ilandaki program listesinde yok" in n for n in (evidence_notes or [])):
+                if any("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır" in n for n in (evidence_notes or [])):
+                    reasons.append("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır")
+                elif any("Bölümünüz ilandaki program listesinde yok" in n for n in (evidence_notes or [])):
                     reasons.append("Bölümünüz ilandaki program listesinde yok")
                 else:
                     reasons.append("Öğrenim şartı / nitelik kodu uyuşmuyor")
@@ -530,9 +547,11 @@ class MatchingEngine:
                 else:
                     reasons.append("KPSS yıl veya puan türü uyuşmuyor")
             if "kpss_score" in conflicted_fields:
-                reasons.append("KPSS asgari puan şartı karşılanmıyor")
+                reasons.append("KPSS puanınız ilanın aradığı en az puanın altında")
             if "city" in conflicted_fields:
                 reasons.append("Şehir tercihleriniz dışındadır")
+            if "allow_general" in conflicted_fields:
+                reasons.append("Genel ilan tercihi: gizli")
             reason_str = ", ".join(reasons) if reasons else ", ".join(conflicted_fields)
             parts.append(f"Profiliniz bu pozisyonun şartlarıyla uyuşmamaktadır ({reason_str}).")
         elif status == MatchingStatus.BELIRSIZ:

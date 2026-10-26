@@ -21,7 +21,19 @@ KPSS_YEAR_TYPE_REGEX = re.compile(
     r"\b(20\d{2})\s*(?:yılı\s*)?(?:kamu personeli seçme sınavı\s*)?(?:\([^\)]+\)\s*)?KPSS\s*(?:\([^\)]+\)\s*)?(?:puanı\s*)?(P\d+)\b",
     re.IGNORECASE,
 )
-KPSS_MIN_SCORE_REGEX = re.compile(r"(?:en az|asgari|taban)\s*(\d+(?:[.,]\d+)?)\s*puan", re.IGNORECASE)
+KPSS_MIN_SCORE_PREFIX_REGEX = re.compile(
+    r"(?:en az|asgari|taban)\s*(\d+(?:[.,]\d+)?)(?:\s*\([^)]*\))?\s*puan",
+    re.IGNORECASE,
+)
+KPSS_MIN_SCORE_POSTFIX_REGEX = re.compile(
+    r"(\d+(?:[.,]\d+)?)\s*(?:ve\s+üzeri|ve\s+uzeri|\+|üzeri|uzeri)\s*puan",
+    re.IGNORECASE,
+)
+KPSS_MIN_SCORE_POSTFIX2_REGEX = re.compile(
+    r"(\d+(?:[.,]\d+)?)\s*puan\s*(?:ve\s+üzeri|ve\s+uzeri)",
+    re.IGNORECASE,
+)
+KPSS_MIN_SCORE_REGEX = KPSS_MIN_SCORE_PREFIX_REGEX
 
 
 @dataclass(slots=True)
@@ -43,6 +55,10 @@ class ParsedJobPosition:
     gender: str | None = None
     no_higher_education: bool = False
     no_formal_student: bool = False
+    age_limit: str | None = None
+    military: str | None = None
+    tattoo: str | None = None
+    security_law_5188: str | None = None
     certificates: list[str] = field(default_factory=list)
     height_weight: str | None = None
     shift_health: list[str] = field(default_factory=list)
@@ -118,21 +134,41 @@ class PositionTextParser:
         # 3. Parse lines of text for education, KPSS, and general conditions
         self._parse_condition_lines(lines, parsed, position_index)
 
-        # Build uncontrolled conditions summary list for user transparency
+        # Check gender in title / ilanBaslik if not extracted from text (A6)
+        if not parsed.gender:
+            title_to_check = f"{raw_position.get('ilanBaslik', '')} {raw_position.get('unvan', '')}"
+            m_erkek = re.search(r"(?:^|[\s\(\-\–\_\/])erkek(?:[\s\)\-\–\_\/\,\.]|$)", title_to_check, re.IGNORECASE)
+            m_kadin = re.search(r"(?:^|[\s\(\-\–\_\/])(kadın|kadin)(?:[\s\)\-\–\_\/\,\.]|$)", title_to_check, re.IGNORECASE)
+            if m_erkek and not m_kadin:
+                parsed.gender = "ERKEK"
+                parsed.field_statuses["gender"] = FieldStatus.VERIFIED.value
+            elif m_kadin and not m_erkek:
+                parsed.gender = "KADIN"
+                parsed.field_statuses["gender"] = FieldStatus.VERIFIED.value
+
+        # Build uncontrolled conditions summary list for user transparency (A3)
         uncontrolled: list[str] = []
         if parsed.gender:
             uncontrolled.append(f"Cinsiyet: {parsed.gender}")
+        if parsed.age_limit:
+            uncontrolled.append(f"Yaş Şartı ({parsed.age_limit})")
         if parsed.height_weight:
             uncontrolled.append("Boy-Kilo Şartı")
+        if parsed.military:
+            uncontrolled.append("Askerlik Şartı")
+        if parsed.tattoo:
+            uncontrolled.append("Dövme Şartı")
+        if parsed.security_law_5188:
+            uncontrolled.append("Özel Güvenlik (5188) Şartları")
         if parsed.certificates:
             uncontrolled.append(f"Belge/Sertifika: {', '.join(parsed.certificates)}")
-        if parsed.other_conditions:
-            for cond in parsed.other_conditions:
-                uncontrolled.append(f"Diğer şartlar (ayrıştırılamadı): {cond}")
         if parsed.shift_health:
             uncontrolled.append("Vardiya / Sağlık Koşulları")
         if parsed.no_formal_student:
             uncontrolled.append("Örgün Öğrenci Olmama Şartı")
+        if parsed.other_conditions:
+            for cond in parsed.other_conditions:
+                uncontrolled.append(f"Diğer şartlar (ayrıştırılamadı): {cond}")
         parsed.uncontrolled_conditions = uncontrolled
 
         return parsed
@@ -204,10 +240,25 @@ class PositionTextParser:
         position_index: int,
     ) -> None:
         edu_lines: list[str] = []
+        in_job_description = False
 
         for idx, line in enumerate(lines):
             norm_line = normalize_tr(line)
             line_categorized = False
+
+            # A5: Exclude Görev Tanımı / Görevler from conditions
+            if (
+                any(h in norm_line for h in ("görev tanımı", "gorev tanimi", "görevleri:", "gorevleri:", "görevler:", "gorevler:"))
+                or norm_line.startswith("görev tanımı")
+                or norm_line.startswith("gorev tanimi")
+                or norm_line in ("görevler", "gorevler")
+            ):
+                in_job_description = True
+
+            if in_job_description:
+                if "vardiya" in norm_line:
+                    parsed.shift_health.append(line)
+                continue
 
             # KPSS condition check (if not already marked sınavsız)
             if parsed.kpss_required:
@@ -238,17 +289,24 @@ class PositionTextParser:
                                 snippet=line,
                             )
                         )
-                        # Check min score in same line
-                        min_m = KPSS_MIN_SCORE_REGEX.search(line)
-                        if min_m:
-                            score_val = float(min_m.group(1).replace(",", "."))
-                            parsed.kpss_min_score = score_val
-                            parsed.field_statuses["kpss_min_score"] = FieldStatus.VERIFIED.value
                         line_categorized = True
+
+            # A4: KPSS min score check (both prefix and postfix formats)
+            if parsed.kpss_min_score is None:
+                min_m = (
+                    KPSS_MIN_SCORE_PREFIX_REGEX.search(line)
+                    or KPSS_MIN_SCORE_POSTFIX_REGEX.search(line)
+                    or KPSS_MIN_SCORE_POSTFIX2_REGEX.search(line)
+                )
+                if min_m and ("kpss" in norm_line or "puan" in norm_line):
+                    score_val = float(min_m.group(1).replace(",", "."))
+                    parsed.kpss_min_score = score_val
+                    parsed.field_statuses["kpss_min_score"] = FieldStatus.VERIFIED.value
+                    line_categorized = True
 
             # "Yükseköğretim mezunu olmamak" condition
             if "yükseköğretim kurumlarının herhangi bir programından mezun olmamak" in norm_line or (
-                "yükseköğretim" in norm_line and "mezun olmamak" in norm_line
+                "yükseköğretim" in norm_line and ("mezun olmamak" in norm_line or "mezuniyeti bulunmamak" in norm_line)
             ):
                 parsed.no_higher_education = True
                 parsed.field_statuses["no_higher_education"] = FieldStatus.VERIFIED.value
@@ -262,10 +320,32 @@ class PositionTextParser:
                 )
                 continue
 
-            # "Örgün öğretim öğrencisi olmamak"
-            if "örgün öğretim öğrencisi" in norm_line and "kaydı bulunmamak" in norm_line:
+            # A3: "Örgün öğretim öğrencisi olmamak"
+            if ("örgün öğretim" in norm_line or "örgün öğretime" in norm_line) and any(k in norm_line for k in ("öğrenci olmamak", "öğrencisi olmamak", "kaydı bulunmamak")):
                 parsed.no_formal_student = True
+                line_categorized = True
                 continue
+
+            # A3: Yaş Şartı
+            age_m = re.search(r"(\d{2})\s*yaşını\s*(?:doldurmamış|bitirmemiş)\s*olmak", norm_line) or re.search(r"(?:en fazla|en çok)\s*(\d{2})\s*yaş", norm_line)
+            if age_m:
+                parsed.age_limit = f"en fazla {age_m.group(1)} yaş"
+                line_categorized = True
+
+            # A3: Askerlik Şartı
+            if "askerlik" in norm_line and any(k in norm_line for k in ("ilişiği bulunmamak", "ilişiği olmamak", "muvazzaf", "askerlik çağı", "askerlikle ilgisi")):
+                parsed.military = line
+                line_categorized = True
+
+            # A3: Dövme Şartı
+            if "dövme" in norm_line or "dovme" in norm_line:
+                parsed.tattoo = line
+                line_categorized = True
+
+            # A3: Özel Güvenlik (5188) Şartları
+            if "5188" in norm_line:
+                parsed.security_law_5188 = line
+                line_categorized = True
 
             # Gender condition
             if "cinsiyeti erkek olmak" in norm_line or "erkek olmak" in norm_line:
@@ -287,8 +367,8 @@ class PositionTextParser:
                 parsed.certificates.append(line)
                 line_categorized = True
 
-            # Shift & Health
-            if any(k in norm_line for k in ("vardiyalı", "tehlikeli ve çok tehlikeli", "sağlık problemi bulunmamak", "sağlık durumu bulunmamak", "seyahate ve arazide")):
+            # A3: Shift & Health
+            if any(k in norm_line for k in ("vardiyalı", "vardiya", "tehlikeli ve çok tehlikeli", "sağlık ve benzeri engelleri bulunmamak", "akıl hastalığı", "sağlık kurulu raporu", "sağlık problemi", "sağlık durumu", "seyahate ve arazide")):
                 parsed.shift_health.append(line)
                 line_categorized = True
 
@@ -335,22 +415,48 @@ class PositionTextParser:
             FieldStatus.VERIFIED.value if parsed.education_level else FieldStatus.UNCERTAIN.value
         )
 
+        clean_edu = re.sub(r"^[a-zçğıöşü\d]+[\)\.]\s*", "", primary_edu_line, flags=re.IGNORECASE).strip()
+        norm_edu = normalize_tr(clean_edu)
+        without_parens = re.sub(r"\([^)]*\)", "", norm_edu).strip()
+
+        has_specific_field = any(
+            k in without_parens
+            for k in (
+                "alanı", "alani", "dalları", "dallari",
+                "alanından", "alanindan", "alanlarından", "alanlarindan",
+                "dalından", "dalindan", "dallarından", "dallarindan",
+                "bölümü", "bolumu", "bölümünden", "bolumunden",
+                "programı", "programi", "programından", "programindan",
+                "meslek lisesi",
+            )
+        )
+
         # 2. Check special rules:
-        # Rule a: "Herhangi bir ortaöğretim" -> 2001
-        if any(
-            p in norm_line
+        # Rule a: "Herhangi bir ortaöğretim" / "Lise veya dengi" -> 2001 (A1 & A2)
+        is_general_lise = any(
+            p in norm_edu
             for p in (
                 "herhangi bir ortaöğretim",
+                "herhangi bir ortaogretim",
                 "ortaöğretim kurumlarının herhangi bir",
+                "ortaogretim kurumlarinin herhangi bir",
                 "herhangi bir lise",
+                "lise veya dengi okul",
+                "lise ve dengi okul",
+                "lise veya dengi",
+                "lise ve dengi",
+                "lise mezunu",
+                "ortaöğretim mezunu",
+                "ortaogretim mezunu",
             )
-        ):
+        )
+        if is_general_lise and not has_specific_field:
             parsed.qualification_codes = ["2001"]
             parsed.education_condition_tree = ConditionNode(
                 node_id=f"pos_{position_index}_n1",
                 node_type=ConditionNodeType.QUALIFICATION_CODE,
                 value="2001",
-                description="Herhangi bir ortaöğretim mezunu olmak (2001)",
+                description="Ortaöğretim (Lise veya dengi) mezunu olmak (2001)",
             ).to_dict()
             parsed.field_statuses["education_code"] = FieldStatus.VERIFIED.value
             return
@@ -444,6 +550,8 @@ class PositionTextParser:
 
         # 2. Normalize and strip prefixes/suffixes to extract candidate programs
         norm = normalize_tr(raw_text)
+        norm = re.sub(r"^[a-zçğıöşü0-9]+\s*[\)\.\-]\s*", "", norm).strip()
+        norm = re.sub(r"\(\s*lise\s+(?:ve|veya)\s+dengi\s*\)", "", norm).strip()
         norm_clean = re.sub(r"^(?:yükseköğretim|ortaöğretim)\s+kurumlar[iı]n[iı]n\s+", "", norm)
         norm_clean = (
             norm_clean.replace("ön lisans", "önlisans")
