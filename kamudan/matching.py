@@ -32,6 +32,14 @@ EDUCATION_HIERARCHY: dict[str, int] = {
     "doktora": 5,
 }
 
+LEVEL_LABELS: dict[str, str] = {
+    "ortaogretim": "ortaöğretim",
+    "onlisans": "ön lisans",
+    "lisans": "lisans",
+    "yuksek_lisans": "yüksek lisans",
+    "doktora": "doktora",
+}
+
 
 class MatchingEngine:
     """Evaluates suitability of job positions for a user profile based on strict specification rules."""
@@ -173,7 +181,9 @@ class MatchingEngine:
             pos_rank = EDUCATION_HIERARCHY.get(pos_level, 0)
             if user_rank < pos_rank:
                 conflicted_fields.append("education_level")
-                evidence_notes.append("Eğitim düzeyiniz ilanın istediği düzeyin altında.")
+                pos_lbl = LEVEL_LABELS.get(pos_level, pos_level)
+                user_lbl = LEVEL_LABELS.get(user_level, user_level)
+                evidence_notes.append(f"İlan {pos_lbl} düzeyi istiyor, profiliniz {user_lbl}")
                 return
             else:
                 uncertain_fields.append("education_level")
@@ -217,7 +227,12 @@ class MatchingEngine:
 
         if getattr(position, "is_education_unresolved", False):
             uncertain_fields.append("education")
-            evidence_notes.append("Pozisyon eğitim şartı çözümlenememiştir.")
+            unres_progs = self._extract_unresolved_programs(position)
+            if unres_progs:
+                sample = ", ".join(unres_progs[:3])
+                evidence_notes.append(f"İlan program listesi nitelik tablosuyla eşleştirilemedi (örn: {sample})")
+            else:
+                evidence_notes.append("Pozisyon eğitim şartı çözümlenememiştir.")
             return
 
         # User has no confirmed qualification codes (e.g. skip code, master's/doctorate without codes)
@@ -237,7 +252,12 @@ class MatchingEngine:
                     evidence_notes.append("Eğitim koşul ağacı sağlandı.")
                 elif eval_res == ConditionEvaluation.UNCERTAIN:
                     uncertain_fields.append("education")
-                    evidence_notes.append("Eğitim koşul ağacında belirsiz dallar var.")
+                    unres_progs = self._extract_unresolved_programs(position)
+                    if unres_progs:
+                        sample = ", ".join(unres_progs[:3])
+                        evidence_notes.append(f"İlan program listesi nitelik tablosuyla eşleştirilemedi (örn: {sample})")
+                    else:
+                        evidence_notes.append("Eğitim koşul ağacında belirsiz dallar var.")
                 else:
                     # eval_res == ConditionEvaluation.NOT_SATISFIED
                     # If user is Düz Lise (high_school_type == "duz"), they can never satisfy a specific vocational field
@@ -254,7 +274,12 @@ class MatchingEngine:
                         in (FieldStatus.IN_SOURCE_UNPARSED.value, FieldStatus.UNCERTAIN.value)
                     ):
                         uncertain_fields.append("education")
-                        evidence_notes.append("Pozisyon kodları tam çözülmediği için kod uyuşmazlığı belirsiz kabul edildi.")
+                        unres_progs = self._extract_unresolved_programs(position)
+                        if unres_progs:
+                            sample = ", ".join(unres_progs[:3])
+                            evidence_notes.append(f"İlan program listesi nitelik tablosuyla eşleştirilemedi (örn: {sample})")
+                        else:
+                            evidence_notes.append("Pozisyon kodları tam çözülmediği için kod uyuşmazlığı belirsiz kabul edildi.")
                     else:
                         conflicted_fields.append("education")
                         evidence_notes.append("Eğitim koşul ağacı sağlanmadı.")
@@ -272,7 +297,12 @@ class MatchingEngine:
                 evidence_notes.append("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır.")
                 return
             uncertain_fields.append("education")
-            evidence_notes.append("Pozisyon için nitelik kodu metinden çözülemedi.")
+            unres_progs = self._extract_unresolved_programs(position)
+            if unres_progs:
+                sample = ", ".join(unres_progs[:3])
+                evidence_notes.append(f"İlan program listesi nitelik tablosuyla eşleştirilemedi (örn: {sample})")
+            else:
+                evidence_notes.append("Pozisyon için nitelik kodu metinden çözülemedi.")
             return
 
         # Check ANY_OF match with position codes
@@ -440,6 +470,37 @@ class MatchingEngine:
         # Rule: "Tüm kritik alanlar EŞLEŞİR ise EŞLEŞİYOR"
         return MatchingStatus.ESLESIYOR
 
+    def _extract_unresolved_programs(self, position: JobPosition) -> list[str]:
+        """Extract unresolved program names from position education condition tree or position."""
+        tree = position.education_condition_tree
+        if not tree:
+            return []
+        if isinstance(tree, str):
+            try:
+                tree = json.loads(tree)
+            except (json.JSONDecodeError, TypeError):
+                return []
+        if not isinstance(tree, dict):
+            return []
+
+        unres: list[str] = []
+        def walk(node: Any) -> None:
+            if not isinstance(node, dict):
+                return
+            if node.get("node_type") == "UNRESOLVED":
+                val = node.get("value")
+                if isinstance(val, list):
+                    unres.extend(v.strip() for v in val if isinstance(v, str) and v.strip())
+                elif isinstance(val, str) and val.strip():
+                    unres.append(val.strip())
+            for ch in node.get("children", []):
+                walk(ch)
+
+        walk(tree)
+        if not unres and tree.get("programs"):
+            unres.extend(p.strip() for p in tree["programs"] if isinstance(p, str) and p.strip())
+        return unres
+
     def _extract_position_programs(self, position: JobPosition) -> list[str]:
         """Extract candidate or resolved program names from position education condition tree."""
         tree = position.education_condition_tree
@@ -534,7 +595,11 @@ class MatchingEngine:
             if "no_higher_education" in conflicted_fields:
                 reasons.append("Yükseköğretim mezunu olmama şartı karşılanmıyor")
             if "education_level" in conflicted_fields:
-                reasons.append("Eğitim düzeyiniz ilanın istediği düzeyin altında")
+                level_note = next((n for n in (evidence_notes or []) if "düzeyi istiyor, profiliniz" in n), None)
+                if level_note:
+                    reasons.append(f"Eğitim düzeyiniz ilanın istediği düzeyin altında ({level_note})")
+                else:
+                    reasons.append("Eğitim düzeyiniz ilanın istediği düzeyin altında")
             if "education" in conflicted_fields:
                 if any("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır" in n for n in (evidence_notes or [])):
                     reasons.append("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır")
@@ -559,7 +624,11 @@ class MatchingEngine:
         elif status == MatchingStatus.BELIRSIZ:
             reasons = []
             if "education" in uncertain_fields or "education_code" in uncertain_fields:
-                reasons.append("Öğrenim şartı ilandaki program listesiyle doğrulanamadı")
+                unres_note = next((n for n in (evidence_notes or []) if "nitelik tablosuyla eşleştirilemedi" in n), None)
+                if unres_note:
+                    reasons.append(unres_note)
+                else:
+                    reasons.append("Öğrenim şartı ilandaki program listesiyle doğrulanamadı")
             if "education_level" in uncertain_fields:
                 reasons.append("Eğitim düzeyi farkı")
             if "kpss" in uncertain_fields:

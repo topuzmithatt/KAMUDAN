@@ -788,7 +788,11 @@ def format_explain_reason(res) -> str:
         if "no_higher_education" in res.conflicted_fields:
             reasons.append("Yükseköğretim mezunu olmama şartı karşılanmıyor")
         if "education_level" in res.conflicted_fields:
-            reasons.append("Eğitim düzeyi uyumsuz")
+            level_note = next((n for n in res.evidence_notes if "düzeyi istiyor, profiliniz" in n), None)
+            if level_note:
+                reasons.append(level_note)
+            else:
+                reasons.append("Eğitim düzeyi uyumsuz")
         if "education" in res.conflicted_fields:
             if any("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır" in n for n in res.evidence_notes):
                 reasons.append("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır")
@@ -812,7 +816,11 @@ def format_explain_reason(res) -> str:
     elif res.status in (MatchingStatus.BELIRSIZ, MatchingStatus.INCELEME_GEREKLI):
         reasons = []
         if "education" in res.unverified_fields or "education_code" in res.unverified_fields:
-            reasons.append("Öğrenim şartı ilandaki program listesiyle doğrulanamadı")
+            unres_note = next((n for n in res.evidence_notes if "nitelik tablosuyla eşleştirilemedi" in n), None)
+            if unres_note:
+                reasons.append(unres_note)
+            else:
+                reasons.append("Öğrenim şartı ilandaki program listesiyle doğrulanamadı")
         if "education_level" in res.unverified_fields:
             reasons.append("Eğitim düzeyi farkı")
         if "kpss" in res.unverified_fields:

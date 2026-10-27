@@ -128,6 +128,7 @@ class KariyerKapisiAdapter:
         self,
         data: list[dict[str, Any]] | dict[str, Any],
         ilan_guid: str = "KK-ANON",
+        preview_data: dict[str, Any] | None = None,
     ) -> list[JobPosition]:
         """
         Parse array of sub-positions from GetAltIlanInfoByIlanIdPublic into typed JobPosition domain entities.
@@ -140,10 +141,14 @@ class KariyerKapisiAdapter:
         else:
             raw_positions = []
 
+        preview_text = clean_bbcode(preview_data.get("ilanMetni") or "") if preview_data else None
+
         positions: list[JobPosition] = []
         for idx, pos_dict in enumerate(raw_positions):
             pos_id = generate_position_id(ilan_guid, pos_dict, idx)
-            parsed = self.parser.parse(pos_dict, position_index=idx, source_job_id=ilan_guid)
+            parsed = self.parser.parse(
+                pos_dict, position_index=idx, source_job_id=ilan_guid, preview_text=preview_text
+            )
 
             structured_gen_conditions = {
                 "gender": parsed.gender,
@@ -229,7 +234,7 @@ class KariyerKapisiAdapter:
         ilan_no = str(parsed_preview.get("ilN_NO") or "").strip() or None
         edevlet_url = str(parsed_preview.get("edevlet_url") or "").strip() or None
 
-        positions = self.parse_positions(positions_data, ilan_guid=guid)
+        positions = self.parse_positions(positions_data, ilan_guid=guid, preview_data=preview_data)
 
         meta_payload = {
             "ilanTuru": ilan_turu,
