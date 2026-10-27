@@ -571,8 +571,8 @@ class JobRepository:
                             kpss_req = bool(gc_dict["kpss_required"])
                         if "uncontrolled_conditions" in gc_dict:
                             uncontrolled = gc_dict["uncontrolled_conditions"]
-                except Exception:
-                    pass
+                except (json.JSONDecodeError, TypeError, KeyError) as exc:
+                    logger.warning("general_conditions JSON ayrıştırılamadı: %s", type(exc).__name__)
 
             is_unresolved = (fs.get("education_code") == FieldStatus.IN_SOURCE_UNPARSED.value)
 

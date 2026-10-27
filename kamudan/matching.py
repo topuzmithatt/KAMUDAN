@@ -61,7 +61,8 @@ class MatchingEngine:
         if position.general_conditions:
             try:
                 gen_conds = json.loads(position.general_conditions)
-            except Exception:
+            except (json.JSONDecodeError, TypeError) as exc:
+                logger.warning("general_conditions parse hatası: %s", type(exc).__name__)
                 gen_conds = {}
 
         uncontrolled_conditions = list(
@@ -259,7 +260,7 @@ class MatchingEngine:
                         evidence_notes.append("Eğitim koşul ağacı sağlanmadı.")
                 return
             except Exception as exc:
-                logger.error("Condition tree evaluation error: %s", exc)
+                logger.error("Condition tree evaluation error: %s", type(exc).__name__)
                 uncertain_fields.append("education")
                 return
 
@@ -447,7 +448,8 @@ class MatchingEngine:
         if isinstance(tree, str):
             try:
                 tree = json.loads(tree)
-            except Exception:
+            except (json.JSONDecodeError, TypeError) as exc:
+                logger.warning("education_condition_tree parse hatası: %s", type(exc).__name__)
                 return []
         if not isinstance(tree, dict):
             return []

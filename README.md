@@ -357,12 +357,18 @@ python -m kamudan.cli fetch-live --from-cache data/raw_cache/20261026-230000 --w
 
 ### 8. `explain` (Salt Okunur Pozisyon Eşleştirme Açıklayıcısı)
 Veritabanındaki tüm pozisyonları, kayıtlı veya geçici bir kullanıcı profiline göre değerlendirerek konsolda UTF-8 düz metin tablosu halinde listeler.
+- **Kayıtlı Profil Yükleme:** Botun `/ilanlar` işleyicisinin kullandığı repository yöntemi (`UserRepository.get_profile`) ile birebir aynı yoldan profili eksiksiz yükler (öğrenim seviyesi, programlar, nitelik kodları, KPSS kayıtları, şehir ve genel ilan tercihleri). Veritabanında tek kullanıcı varsa `--telegram-id` belirtilmeden bayraksız çalıştırıldığında o profil otomatik seçilir; birden fazla kullanıcı varsa kullanıcılar listelenerek `--telegram-id` istenir; kullanıcı yoksa açık bir hata verilir.
+- **Profil Başlığı:** Tablo çıktısından önce kullanılan profilin tüm parametrelerini ve kaynağını (`kayıtlı: telegram-id X` veya `bayraklardan`) özetleyen net bir başlık bloğu dökülür.
+- **Sessiz Hata Politikası:** Kod tabanında programlama hatalarını yutan `except Exception: pass` blokları kaldırılmıştır; beklenmeyen hatalar yutulmaz, `logger.warning` ile PII/token içermeksizin hata tipi kaydedilir ve açık Türkçe hata mesajıyla sonlandırılır.
 - **Parametreler:** `--db <yol>` (zorunlu), `--telegram-id / --id <id>` (DB'den profil seçimi) veya geçici profil geçersiz kılma bayrakları: `--seviye` (ortaogretim/onlisans/lisans), `--program "Bölüm Adı"`, `--kpss YIL:TUR:PUAN` (tekrarlanabilir), `--genel evet|hayir`.
 - **Bot Tutarlılığı:** Geçici profili botun kayıt akışıyla birebir aynı mantık ve fonksiyonlarla (`build_profile_from_specs`) kurar; program adından nitelik kodlarını çözer, genel nitelik kodunu (2001/3001/4001) otomatik atar ve şehir tercihini tümü yapar.
 - **Salt Okunur ve Güvenli:** Veritabanını kesinlikle salt okunur (`mode=ro`) açar; şema migrasyonu çalıştırmaz; şema v5 değilse açık bir Türkçe mesajla işlemi reddeder; DB'ye profil yazmaz.
 - **Çıktı Sütunları:** `İlan Kısa Adı | Pozisyon Başlığı | Durum | Gerekçe`. Pozisyon başlığı sütunu terminal okunabilirliği için en fazla 70 karakterle sınırlandırılır (`...` ile kesilir). Genel ilan tercihi yüzünden gizlenen pozisyonlarda durum sütununda gerçek durum (`EŞLEŞİYOR`/`BELİRSİZ`/`UYUMSUZ`) gösterilirken gerekçenin başına `[gizli: genel ilan tercihi]` öneki eklenir.
 ```powershell
-# Kayıtlı Telegram profili ile değerlendirme:
+# Tek kayıtlı profil bulunan veritabanında doğrudan (bayraksız):
+python -m kamudan.cli explain --db data/test_live.sqlite3
+
+# Kayıtlı Telegram profili belirterek:
 python -m kamudan.cli explain --db data/test.sqlite3 --telegram-id 12345678
 
 # Geçici profil bayrakları ile değerlendirme:

@@ -211,6 +211,24 @@ class UserRepository:
                 updated_at=prof_row["updated_at"],
             )
 
+    def list_registered_users_summary(self) -> list[dict[str, Any]]:
+        """List summary of all registered user profiles (user_id, education_level, programs)."""
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT user_id, education_level FROM user_profiles ORDER BY user_id ASC")
+            rows = cursor.fetchall()
+            summaries: list[dict[str, Any]] = []
+            for r in rows:
+                uid = r["user_id"]
+                cursor.execute("SELECT program_name FROM user_programs WHERE user_id = ?", (uid,))
+                progs = [p_row["program_name"] for p_row in cursor.fetchall() if p_row["program_name"]]
+                summaries.append({
+                    "user_id": uid,
+                    "education_level": r["education_level"],
+                    "programs": progs,
+                })
+            return summaries
+
     def save_profile(self, profile: Profile) -> None:
         """Atomically save or update a user profile and all child relational records."""
         now = datetime.datetime.now(datetime.timezone.utc).isoformat()

@@ -126,7 +126,8 @@ def format_turkish_date(raw_date: str | None) -> str:
             if len(parts) == 3:
                 day, month, year = int(parts[0]), int(parts[1]), int(parts[2])
                 dt = datetime.datetime(year, month, day)
-    except Exception:
+    except (ValueError, TypeError, IndexError):
+        # Bilinçli: Tanınmayan veya geçersiz tarih formatında None döner ve ham string gösterilir
         dt = None
 
     if dt is not None:
@@ -177,8 +178,8 @@ def extract_job_links_and_meta(job: Job) -> tuple[str, str | None, str | None, s
                     ed_url = prev.get("eDevletServisURL") or prev.get("edevlet_url") or raw_meta.get("edevlet_url")
                     if ed_url and str(ed_url).strip():
                         edevlet_url = str(ed_url).strip()
-        except Exception:
-            pass
+        except (json.JSONDecodeError, TypeError, AttributeError) as exc:
+            logger.warning("Job raw_data ayrıştırılamadı: %s", type(exc).__name__)
 
     if job.link and job.link.strip():
         l_str = job.link.strip()
@@ -251,8 +252,8 @@ def _format_uncontrolled_conditions(pos: JobPosition) -> str:
             gc = json.loads(pos.general_conditions)
             if isinstance(gc, dict) and gc.get("uncontrolled_conditions"):
                 raw_list = gc["uncontrolled_conditions"]
-        except Exception:
-            pass
+        except (json.JSONDecodeError, TypeError) as exc:
+            logger.warning("pos.general_conditions ayrıştırılamadı: %s", type(exc).__name__)
 
     if not raw_list:
         return "ilan metninde tespit edilmedi"
@@ -324,7 +325,8 @@ def format_card_uncontrolled_summary(pos: JobPosition) -> str:
             gc = json.loads(pos.general_conditions)
             if isinstance(gc, dict) and gc.get("uncontrolled_conditions"):
                 raw_list = gc["uncontrolled_conditions"]
-        except Exception:
+        except (json.JSONDecodeError, TypeError) as exc:
+            logger.warning("pos.general_conditions ayrıştırılamadı: %s", type(exc).__name__)
             raw_list = []
 
     if not raw_list:
@@ -464,8 +466,8 @@ def format_position_detail(job: Job, pos: JobPosition) -> str:
             gc = json.loads(pos.general_conditions)
             if isinstance(gc, dict) and gc.get("raw_cleaned_text"):
                 raw_lines = [line.strip() for line in gc["raw_cleaned_text"].split("\n") if line.strip()]
-        except Exception:
-            pass
+        except (json.JSONDecodeError, TypeError) as exc:
+            logger.warning("pos.general_conditions ayrıştırılamadı: %s", type(exc).__name__)
 
     if not raw_lines and pos.source_evidences:
         for ev in pos.source_evidences:
@@ -484,8 +486,8 @@ def format_position_detail(job: Job, pos: JobPosition) -> str:
             gc = json.loads(pos.general_conditions)
             if isinstance(gc, dict) and gc.get("uncontrolled_conditions"):
                 raw_uncontrolled = gc["uncontrolled_conditions"]
-        except Exception:
-            pass
+        except (json.JSONDecodeError, TypeError) as exc:
+            logger.warning("pos.general_conditions ayrıştırılamadı: %s", type(exc).__name__)
 
     if raw_uncontrolled:
         for c in raw_uncontrolled:
@@ -526,7 +528,8 @@ def is_job_expired(application_end: str | None) -> bool:
         end_clean = application_end.strip()[:10]
         end_date = datetime.date.fromisoformat(end_clean)
         return end_date < now_date
-    except Exception:
+    except (ValueError, TypeError):
+        # Bilinçli: Tanınmayan veya hatalı tarih formatında süresi dolmamış kabul edilir
         return False
 
 
@@ -728,7 +731,8 @@ async def render_ilanlar_page(
                     gc = json.loads(pos.general_conditions)
                     if isinstance(gc, dict):
                         raw_uncontrolled = gc.get("uncontrolled_conditions")
-                except Exception:
+                except (json.JSONDecodeError, TypeError) as exc:
+                    logger.warning("pos.general_conditions ayrıştırılamadı: %s", type(exc).__name__)
                     raw_uncontrolled = []
 
             if raw_uncontrolled:
@@ -806,7 +810,7 @@ async def render_ilanlar_page(
                         chunk, parse_mode="HTML", disable_web_page_preview=True
                     )
         except Exception as exc:
-            logger.warning("Failed to edit message in ilanlar page: %s", exc)
+            logger.warning("Failed to edit message in ilanlar page: %s", type(exc).__name__)
             # Fallback to new message
             for chunk in chunks[:-1]:
                 await update.callback_query.message.reply_text(
@@ -853,7 +857,8 @@ def format_all_conditions_message(job: Job, pos: JobPosition) -> str:
             gc = json.loads(pos.general_conditions)
             if isinstance(gc, dict) and gc.get("uncontrolled_conditions"):
                 raw_list = gc["uncontrolled_conditions"]
-        except Exception:
+        except (json.JSONDecodeError, TypeError) as exc:
+            logger.warning("pos.general_conditions ayrıştırılamadı: %s", type(exc).__name__)
             raw_list = []
 
     categorized: dict[str, list[str]] = {}
@@ -917,7 +922,7 @@ async def sartlarin_tamami_callback_handler(update: Update, context: ContextType
             if job:
                 break
     except Exception as exc:
-        logger.warning("Error fetching position for sart callback: %s", exc)
+        logger.warning("Error fetching position for sart callback: %s", type(exc).__name__)
 
     if not job or not pos:
         if query.message:
@@ -1046,7 +1051,7 @@ async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT
                     disable_web_page_preview=True,
                 )
         except Exception as exc:
-            logger.warning("Error rendering detail view: %s", exc)
+            logger.warning("Error rendering detail view: %s", type(exc).__name__)
 
 
 async def start_profil_callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

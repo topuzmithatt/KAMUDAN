@@ -42,9 +42,9 @@ def resolve_db_path(raw_path: str | None = None) -> Path:
     # Validate parent directory can be created/accessed
     try:
         candidate.parent.mkdir(parents=True, exist_ok=True)
-    except Exception as exc:
+    except (OSError, PermissionError) as exc:
         raise ValueError(
-            f"Invalid database directory in path '{candidate}': {exc}"
+            f"Invalid database directory in path '{candidate}': {type(exc).__name__}"
         ) from exc
 
     # Ensure it's not pointing directly to a directory

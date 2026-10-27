@@ -166,8 +166,8 @@ def test_cli_explain_e2e_with_flags(stage10_4_db: str, capsys):
 
     captured = capsys.readouterr()
     all_lines = [l for l in captured.out.splitlines() if l.strip()]
-    # 1 header line + 1 separator line + 25 rows = 27 lines
-    data_lines = [l for l in all_lines if not l.startswith("---") and not l.startswith("İlan Kısa Adı")]
+    # 25 position data rows (rows contain ' | ' and exclude table column header)
+    data_lines = [l for l in all_lines if " | " in l and not l.startswith("İlan Kısa Adı")]
     assert len(data_lines) == 25
 
     # Check each line's position title length <= 70
@@ -226,7 +226,7 @@ def test_cli_explain_e2e_with_registered_profile(stage10_4_db: str, capsys):
 
     captured = capsys.readouterr()
     all_lines = [l for l in captured.out.splitlines() if l.strip()]
-    data_lines = [l for l in all_lines if not l.startswith("---") and not l.startswith("İlan Kısa Adı")]
+    data_lines = [l for l in all_lines if " | " in l and not l.startswith("İlan Kısa Adı")]
     assert len(data_lines) == 25
 
     # DP-1 must be EŞLEŞİYOR

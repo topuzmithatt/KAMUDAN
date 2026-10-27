@@ -111,7 +111,8 @@ KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, determinis
   - Sayfalama (5 kart / sayfa) ve sayfa değiştiğinde dinamik detay butonları.
   - Uyumsuz ilanları varsayılan gizleme ve "Uyumsuzları da göster" butonuyla açma.
 - **Hafif Yönetim CLI (`kamudan-cli`):**
-  - `status`, `parse-real`, `import-real`, `import-fixture`, `show-fixture`, `import-qualifications`, `fetch-live`, `explain` (salt okunur pozisyon eşleştirme tablosu, botla özdeş `build_profile_from_specs` profil yolu, 70 karakter başlık kuralı, `[gizli: genel ilan tercihi]` öneki).
+  - `status`, `parse-real`, `import-real`, `import-fixture`, `show-fixture`, `import-qualifications`, `fetch-live`.
+  - `explain`: Salt okunur pozisyon eşleştirme tablosu. Kayıtlı profili botun `/ilanlar` işleyicisiyle birebir aynı `UserRepository.get_profile` yoluyla eksiksiz yükler (tek kayıtlı profilde bayraksız otomatik seçim). Çıktı, kullanılan profili ve kaynağını özetleyen profil başlığıyla başlar. Kod tabanında programlama hatalarını yutan `except Exception: pass` blokları kaldırılmış, sessiz hata engelleme kuralı getirilmiştir. 70 karakter başlık kuralı ve `[gizli: genel ilan tercihi]` öneki korunur.
 - **Güvenlik ve Çakışma Yönetimi:**
   - `telegram.error.Conflict` hatasında temiz Türkçe uyarı ve 3 tekrarda kapanma.
   - `SensitiveDataFilter` ile loglarda Bot Token maskeleme (`[REDACTED_BOT_TOKEN]`).

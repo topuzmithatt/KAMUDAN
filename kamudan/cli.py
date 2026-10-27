@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import io
 from pathlib import Path
+import sqlite3
 import sys
 from typing import Sequence
 
@@ -32,10 +34,10 @@ def show_db_status(db_path: str | None = None) -> None:
         print("Toplam Pozisyon: 0")
         return
 
-    import sqlite3
     try:
         conn = sqlite3.connect(f"file:{target_path.as_posix()}?mode=ro", uri=True)
-    except Exception:
+    except sqlite3.Error:
+        # Bilinçli: URI mode=ro bağlantısı başarısız olursa standart connect dene
         conn = sqlite3.connect(str(target_path))
 
     try:
@@ -218,7 +220,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if sys.stdout and hasattr(sys.stdout, "reconfigure"):
         try:
             sys.stdout.reconfigure(encoding="utf-8")
-        except Exception:
+        except (AttributeError, io.UnsupportedOperation, ValueError):
+            # Bilinçli: Bazı stream/IDE ortamlarında stdout.reconfigure desteklenmez
             pass
     setup_logging()
     parser = argparse.ArgumentParser(
@@ -829,6 +832,41 @@ def clean_display_title(title: str | None) -> str:
     return re.sub(r"^\d+\s*[-–]\s*", "", title)
 
 
+def format_profile_header(profile, source_desc: str) -> str:
+    """Format profile metadata summary header for explain command output."""
+    prog_str = ", ".join(p.program_name for p in profile.programs if p.program_name) or "Yok"
+    codes_str = ", ".join(sorted(profile.all_codes)) or "Yok"
+    kpss_items = []
+    for k in profile.kpss_records:
+        score_str = f"{k.kpss_score:.2f}".rstrip("0").rstrip(".") if k.kpss_score is not None else ""
+        type_str = k.kpss_type or ""
+        if score_str:
+            kpss_items.append(f"{k.kpss_year}:{type_str}:{score_str}")
+        elif type_str:
+            kpss_items.append(f"{k.kpss_year}:{type_str}")
+        else:
+            kpss_items.append(f"{k.kpss_year}")
+    kpss_str = ", ".join(kpss_items) or "Yok"
+    gen_str = "Evet" if profile.allow_general else "Hayır"
+    if not profile.cities or any(c.is_all for c in profile.cities) or len(profile.cities) >= 81:
+        city_str = "Tümü"
+    else:
+        city_str = ", ".join(c.city_name for c in profile.cities)
+
+    header_lines = [
+        "Kullanılan Profil:",
+        f"• Kaynak: {source_desc}",
+        f"• Seviye: {profile.education_level}",
+        f"• Program: {prog_str}",
+        f"• Nitelik Kodları: {codes_str}",
+        f"• KPSS Kayıtları: {kpss_str}",
+        f"• Genel İlan Tercihi: {gen_str}",
+        f"• Şehir Tercihi: {city_str}",
+        "",
+    ]
+    return "\n".join(header_lines)
+
+
 def run_explain(
     db_path: str | None = None,
     telegram_id: int | None = None,
@@ -857,7 +895,8 @@ def run_explain(
     # Strictly read-only connection to check schema v5 and never run migrations
     try:
         conn = sqlite3.connect(f"file:{target_path.as_posix()}?mode=ro", uri=True)
-    except Exception:
+    except sqlite3.Error:
+        # Bilinçli: URI mode=ro bağlantısı başarısız olursa standart connect dene
         conn = sqlite3.connect(str(target_path))
 
     try:
@@ -873,17 +912,20 @@ def run_explain(
         if version != 5:
             print(f"HATA: Veritabanı şema sürümü v5 değil (mevcut: v{version if version is not None else 'yok'}).", file=sys.stderr)
             return 1
+    except sqlite3.Error as exc:
+        print(f"HATA: Veritabanı okunamadı ({type(exc).__name__}): {exc}", file=sys.stderr)
+        return 1
     finally:
         conn.close()
 
     # Determine profile: in-memory temporary profile if any override flag is given
     has_flags = any([seviye is not None, program is not None, kpss_list is not None, genel is not None])
-    uid = telegram_id or 1
 
-    if has_flags or not telegram_id:
+    if has_flags:
         from kamudan.repositories.user_repository import build_profile_from_specs
 
         allow_gen = (genel != "hayir")
+        uid = telegram_id or 1
         profile = build_profile_from_specs(
             level=seviye,
             program=program,
@@ -892,12 +934,44 @@ def run_explain(
             user_id=uid,
             db_path=str(target_path),
         )
+        source_desc = f"bayraklardan (telegram-id: {telegram_id})" if telegram_id else "bayraklardan"
     else:
         u_repo = UserRepository(str(target_path))
-        profile = u_repo.get_profile(telegram_id)
-        if not profile:
-            print(f"HATA: Telegram ID {telegram_id} için kayıtlı profil bulunamadı.", file=sys.stderr)
-            return 1
+        if telegram_id is not None:
+            profile = u_repo.get_profile(telegram_id)
+            if not profile:
+                print(f"HATA: Telegram ID {telegram_id} için kayıtlı profil bulunamadı.", file=sys.stderr)
+                return 1
+            source_desc = f"kayıtlı: telegram-id {telegram_id}"
+        else:
+            summaries = u_repo.list_registered_users_summary()
+            if not summaries:
+                print(
+                    "HATA: Veritabanında kayıtlı kullanıcı profili bulunamadı. "
+                    "Lütfen --telegram-id ile bir profil belirtin veya --seviye, --program bayraklarıyla geçici profil oluşturun.",
+                    file=sys.stderr,
+                )
+                return 1
+            elif len(summaries) == 1:
+                target_uid = summaries[0]["user_id"]
+                profile = u_repo.get_profile(target_uid)
+                if not profile:
+                    print(f"HATA: Telegram ID {target_uid} için kayıtlı profil bulunamadı.", file=sys.stderr)
+                    return 1
+                source_desc = f"kayıtlı: telegram-id {target_uid}"
+            else:
+                user_list_lines = []
+                for s in summaries:
+                    progs_str = ", ".join(s["programs"]) if s["programs"] else "Belirtilmemiş"
+                    user_list_lines.append(f"  • Telegram ID: {s['user_id']} | Seviye: {s['education_level']} | Program: {progs_str}")
+                user_list_txt = "\n".join(user_list_lines)
+                print(
+                    f"HATA: Veritabanında birden fazla kayıtlı profil bulundu. Lütfen --telegram-id <id> bayrağı ile bir profil seçin:\n{user_list_txt}",
+                    file=sys.stderr,
+                )
+                return 1
+
+    print(format_profile_header(profile, source_desc))
 
     j_repo = JobRepository(str(target_path))
     jobs = j_repo.list_all_jobs(include_quarantined=False)

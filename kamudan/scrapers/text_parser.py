@@ -654,8 +654,8 @@ class PositionTextParser:
                         db_core = re.sub(r"\s+mezun\s+olmak.*", "", db_core).strip(" \t\r\n,;.")
                         if cand_norm == db_core:
                             cand_matches[cand].add(code)
-        except Exception as exc:
-            logger.error("DB match error: %s", exc)
+        except sqlite3.Error as exc:
+            logger.warning("DB match error: %s", type(exc).__name__)
 
         # 4. Analyze candidate match results:
         # If any candidate name was NOT found in the table, do NOT reduce to a single code.

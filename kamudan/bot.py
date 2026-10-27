@@ -64,8 +64,9 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> N
             await update.effective_message.reply_text(
                 "⚠️ Bir hata oluştu. Lütfen tekrar deneyin veya /iptal yazarak işlemi sıfırlayın."
             )
-        except Exception:
-            logger.error("Hata bildirimi kullanıcıya iletilemedi.")
+        except Exception as exc:
+            # Bilinçli: Kullanıcıya Telegram mesajı iletilemezse (engellemiş/ağ kopuk) logla
+            logger.warning("Hata bildirimi kullanıcıya iletilemedi: %s", type(exc).__name__)
 
 
 def build_application(token: str | None = None) -> Application:

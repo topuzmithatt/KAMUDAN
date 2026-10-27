@@ -71,7 +71,8 @@ def is_deadline_active(bit_tarih_str: str | None, now: datetime.datetime | None 
         elif dt.tzinfo is None and ref.tzinfo is not None:
             dt = dt.astimezone(ref.tzinfo)
         return dt >= ref
-    except Exception:
+    except (ValueError, TypeError):
+        # Bilinçli: Ayrıştırılamayan tarih formatında aktif kabul et
         return True
 
 
@@ -116,8 +117,9 @@ def check_cooldown(
             else:
                 return True, f"--force kullanıldı ({minutes_passed} dk önce çekilmişti)."
         return True, "Bekleme süresi dolmuş."
-    except Exception as exc:
-        return True, f"Durum dosyası okunamadı ({exc}), devam ediliyor."
+    except (json.JSONDecodeError, OSError, ValueError) as exc:
+        # Bilinçli: Bozuk/okunamayan durum dosyasında çekime izin verilir
+        return True, f"Durum dosyası okunamadı ({type(exc).__name__}), devam ediliyor."
 
 
 def update_cooldown(cache_dir: Path, now: datetime.datetime | None = None) -> None:
@@ -200,8 +202,8 @@ class LiveFetcher:
             if data is None or (isinstance(data, (dict, list)) and len(data) == 0):
                 raise NonFatalJobError(f"Boş JSON yanıtı: {url}")
             return data
-        except Exception as exc:
-            raise NonFatalJobError(f"Geçersiz JSON yanıtı: {exc}") from exc
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise NonFatalJobError(f"Geçersiz JSON yanıtı: {type(exc).__name__}") from exc
 
     def fetch_listings(self) -> dict[str, Any]:
         """Fetch primary recruitment listings page."""

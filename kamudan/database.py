@@ -171,6 +171,7 @@ def get_db_connection(db_path: Path | str | None = None) -> Generator[sqlite3.Co
         yield conn
         conn.commit()
     except Exception:
+        # Bilinçli: İşlem hatasında veritabanı rollback yapılıp hata yukarı fırlatılır
         conn.rollback()
         raise
     finally:
