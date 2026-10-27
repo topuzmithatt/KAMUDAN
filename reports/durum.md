@@ -17,7 +17,9 @@ KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, determinis
 
 ## 📊 Özellik Durum Matrisi
 
-### 1. Tamamlanan ve Test Edilen Özellikler (Done & Tested)
+- **Sıralama Formüllü İlanlar ve BDDK (c) Bendi (Aşama 11.5):**
+  - **Sıralama Formüllü İlanlarda KPSS (Sorun A):** BDDK, TAK Bilişim ve Galatasaray ilanlarında KPSS elenme şartı olmayıp sıralama kriteri (KPSS yoksa 70 sayılır) olduğundan KPSS kontrollerinin uyumsuzluk/belirsizlik üretmesi engellendi; kontrol edilmeyen şartlara "Sıralama puanı: KPSS P3 %70 + YDS %30 (KPSS yoksa 70 sayılır)" eklendi.
+  - **BDDK ve Galatasaray (c) Bendi (Sorun B):** Dört yıllık fakültelerin diğer mühendislik ve bilişim/istatistik/matematik/fizik bölümlerini kapsayan açık uçlu (c) bendi uyarınca (b) listesinde olmayan lisans adayları UYUMSUZ yerine BELİRSİZ yapıldı ("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun"). Ön lisans adayları için lisans düzeyi uyumsuzluğu aynen korundu. Test sayısı 176'ya yükseldi.
 - **10 Gerçek İlan: Önbellek Modu, Yeni Fixture'lar ve Ayrıştırıcı İyileştirmesi (Aşama 11):**
   - **Önbellek Modu (`--from-cache`):** `--max-ilan` varsayılan sınırı (3) önbellek modunda kaldırıldı; açıkça verilmedikçe klasördeki tüm ilanlar işlenir ve dürüst sayaçlar basılır ("Önbellekte N ilan, M işlendi").
   - **Explain İyileştirmeleri:** Çıktı sonuna özet sayaç satırı eklendi (`Toplam: N | EŞLEŞİYOR a | BELİRSİZ b | UYUMSUZ c`); büyük/küçük harf duyarsız `--durum EŞLEŞİYOR,BELİRSİZ` filtresi getirildi.

@@ -467,6 +467,8 @@ python -m kamudan.bot
    İlandaki program listesi resmi nitelik tablosuyla eşleştirilemese dahi, ilanın aradığı asgari öğrenim düzeyi (ortaöğretim < önlisans < lisans < yüksek lisans) ayrıştırılır. Adayın öğrenim düzeyi ilanın asgari düzeyinin altındaysa pozisyon doğrudan `UYUMSUZ` yapılır ("İlan lisans düzeyi istiyor, profiliniz ön lisans").
 9. **Yeni Kontrol Edilmeyen Şart Kategorileri (Deneyim, Yabancı Dil, ALES, Sertifika):**
    İlan metnindeki tecrübe/deneyim ("en az N yıl mesleki tecrübe"), yabancı dil (YDS/e-YDS puanı), ALES gereksinimleri ve güvenlik soruşturması şartları ayrıştırılır. Bu şartlar adayın profilinde henüz bulunmadığından eşleşme durumunu değiştirmez; ancak özet kartta (`📋 Kontrol edilmeyen`, `⚠️ Başvurmadan önce kendiniz kontrol edin`) ve "Şartların tamamı" detay görünümünde adayın dikkatine açıkça sunulur.
+10. **Sıralama Formüllü İlanlar ve BDDK (c) Bendi (Aşama 11.5):**
+    Sözleşmeli bilişim personeli alımlarında (BDDK, TAK Bilişim, Galatasaray) KPSS puanı olmayanların puanı 70 kabul edildiğinden KPSS elenme şartı değil sıralama ölçütüdür; bu pozisyonlarda KPSS uyumsuzluk üretmez, sıralama kuralı kontrol edilmeyen listesine eklenir. BDDK ve Galatasaray ilanlarındaki geniş kapsamlı (c) bendi uyarınca (b) listesinde olmayan lisans adayları UYUMSUZ değil, `BELİRSİZ` ("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun") değerlendirilir. Ön lisans adayları için lisans şartı nedeniyle UYUMSUZ kararı değişmez.
 
 ---
 
