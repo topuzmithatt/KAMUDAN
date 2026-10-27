@@ -159,6 +159,9 @@ class KariyerKapisiAdapter:
                 "shift_health": parsed.shift_health,
                 "uncontrolled_conditions": parsed.uncontrolled_conditions,
                 "raw_cleaned_text": clean_bbcode(pos_dict.get("ilanMetni") or ""),
+                "kpss_years": parsed.kpss_years,
+                "kpss_types": parsed.kpss_types,
+                "has_weighted_kpss_formula": parsed.has_weighted_kpss_formula,
             }
 
             advertisement_title = (

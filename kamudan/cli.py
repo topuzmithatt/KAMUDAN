@@ -824,7 +824,10 @@ def format_explain_reason(res) -> str:
         if "education_level" in res.unverified_fields:
             reasons.append("Eğitim düzeyi farkı")
         if "kpss" in res.unverified_fields:
-            reasons.append("KPSS kaydı eksik veya puan türü belirsiz")
+            if any("puan formülü kontrol edilemedi" in n for n in res.evidence_notes):
+                reasons.append("Ağırlıklı puan formülü kontrol edilemedi")
+            else:
+                reasons.append("KPSS kaydı eksik veya puan türü belirsiz")
         if "kpss_score" in res.unverified_fields:
             reasons.append("KPSS puanı girilmemiş")
         if "city" in res.unverified_fields:

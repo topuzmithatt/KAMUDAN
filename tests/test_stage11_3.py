@@ -103,33 +103,103 @@ def test_real_user_profile_on_all_10_announcements(
             assert any("İlan lisans düzeyi istiyor, profiliniz ön lisans" in n for n in res.evidence_notes)
 
 
-def test_lisans_bilgisayar_muhendisligi_matches_contracted_it(
+def test_lisans_bilgisayar_muhendisligi_contracted_it_status(
     test_db_path: str,
     all_10_real_positions: list[tuple[str, JobPosition, Job]],
 ):
     """
-    Lisans Bilgisayar Mühendisliği (2026 P3) profile:
-    - Matches IT positions in TAK Bilişim and Galatasaray.
+    Lisans Bilgisayar Mühendisliği profile on contracted IT positions (TAK Bilişim, Galatasaray, BDDK):
+    - With 2026 P3: education matches, year/type matches; weighted ranking formula yields BELİRSİZ ('puan formülü kontrol edilemedi').
+    - With 2025 P3: TAK Bilişim and Galatasaray are UYUMSUZ (require 2026); BDDK matches year/type (2025 or 2026) but yields BELİRSİZ (weighted formula).
+    - With 2024 P3: all are UYUMSUZ (require 2025/2026 or 2026).
     """
-    profile = build_profile_from_specs(
+    engine = MatchingEngine()
+
+    # 1. Profile with 2026:P3:85.0
+    prof_2026 = build_profile_from_specs(
         level="lisans",
         program="Bilgisayar Mühendisliği",
         kpss_list=["2026:P3:85.0"],
         allow_general=True,
         db_path=test_db_path,
     )
-    engine = MatchingEngine()
-
-    matched_it_titles = []
     for name, pos, _ in all_10_real_positions:
         if name in ("TAK Bilişim", "Galatasaray"):
-            res = engine.match(profile, pos)
-            if res.status == MatchingStatus.ESLESIYOR:
-                matched_it_titles.append(f"{name} - {pos.title}")
+            res = engine.match(prof_2026, pos)
+            assert res.status == MatchingStatus.BELIRSIZ
+            assert any("puan formülü kontrol edilemedi" in n for n in res.evidence_notes)
 
-    assert "TAK Bilişim - Siber Güvenlik Uzmanı" in matched_it_titles
-    assert "TAK Bilişim - Sistem ve Ağ Uzmanı" in matched_it_titles
-    assert "Galatasaray - Yazılım Geliştirme Uzmanı" in matched_it_titles
+    # 2. Profile with 2025:P3:85.0
+    prof_2025 = build_profile_from_specs(
+        level="lisans",
+        program="Bilgisayar Mühendisliği",
+        kpss_list=["2025:P3:85.0"],
+        allow_general=True,
+        db_path=test_db_path,
+    )
+    for name, pos, _ in all_10_real_positions:
+        if name in ("TAK Bilişim", "Galatasaray"):
+            res = engine.match(prof_2025, pos)
+            assert res.status == MatchingStatus.UYUMSUZ
+            assert "kpss" in res.conflicted_fields
+            assert any("2026" in n for n in res.evidence_notes)
+        elif name == "BDDK":
+            res = engine.match(prof_2025, pos)
+            assert res.status == MatchingStatus.BELIRSIZ
+            assert any("puan formülü kontrol edilemedi" in n for n in res.evidence_notes)
+
+    # 3. Profile with 2024:P3:85.0
+    prof_2024 = build_profile_from_specs(
+        level="lisans",
+        program="Bilgisayar Mühendisliği",
+        kpss_list=["2024:P3:85.0"],
+        allow_general=True,
+        db_path=test_db_path,
+    )
+    for name, pos, _ in all_10_real_positions:
+        if name in ("TAK Bilişim", "Galatasaray", "BDDK"):
+            res = engine.match(prof_2024, pos)
+            assert res.status == MatchingStatus.UYUMSUZ
+            assert "kpss" in res.conflicted_fields
+
+
+def test_kpss_year_and_type_alternatives_tsf_and_kgk(
+    test_db_path: str,
+    all_10_real_positions: list[tuple[str, JobPosition, Job]],
+):
+    """
+    Test multiple KPSS year and type alternatives for TSF Fon Avukatı and KGK:
+    - TSF Fon Avukatı (2026 P3 >= 70): 2026 P3 85 matches; 2024 P3 is incompatible.
+    - KGK (2025 veya 2026, P1..P48 >= 75): 2025 P1 85 matches; 2026 P1 85 matches; 2024 P1 is incompatible.
+    """
+    engine = MatchingEngine()
+
+    tsf_avukat_pos = next(pos for name, pos, _ in all_10_real_positions if name == "TSF" and "AVUKAT" in pos.title)
+    kgk_pos = next(pos for name, pos, _ in all_10_real_positions if name == "KGK")
+
+    # TSF Fon Avukatı with Law degree:
+    prof_hukuk_2026 = build_profile_from_specs("lisans", "Hukuk", ["2026:P3:85.0"], True, test_db_path)
+    res_tsf_2026 = engine.match(prof_hukuk_2026, tsf_avukat_pos)
+    assert "kpss" in res_tsf_2026.matched_fields
+    assert res_tsf_2026.status == MatchingStatus.BELIRSIZ  # Education condition is in 17 unresolved positions
+
+    prof_hukuk_2024 = build_profile_from_specs("lisans", "Hukuk", ["2024:P3:85.0"], True, test_db_path)
+    res_tsf_2024 = engine.match(prof_hukuk_2024, tsf_avukat_pos)
+    assert res_tsf_2024.status == MatchingStatus.UYUMSUZ
+    assert "kpss" in res_tsf_2024.conflicted_fields
+
+    # KGK with Law degree (P1):
+    prof_kgk_2025 = build_profile_from_specs("lisans", "Hukuk", ["2025:P1:80.0"], True, test_db_path)
+    res_kgk_2025 = engine.match(prof_kgk_2025, kgk_pos)
+    assert "kpss" in res_kgk_2025.matched_fields
+
+    prof_kgk_2026 = build_profile_from_specs("lisans", "Hukuk", ["2026:P1:80.0"], True, test_db_path)
+    res_kgk_2026 = engine.match(prof_kgk_2026, kgk_pos)
+    assert "kpss" in res_kgk_2026.matched_fields
+
+    prof_kgk_2024 = build_profile_from_specs("lisans", "Hukuk", ["2024:P1:80.0"], True, test_db_path)
+    res_kgk_2024 = engine.match(prof_kgk_2024, kgk_pos)
+    assert "kpss" in res_kgk_2024.conflicted_fields
 
 
 def test_3_old_announcements_remain_consistent(

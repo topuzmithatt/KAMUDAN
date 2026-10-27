@@ -352,7 +352,7 @@ class MatchingEngine:
         evidence_notes: list[str],
     ) -> None:
         # Check if job requires KPSS
-        if not getattr(position, "kpss_required", True) or (position.kpss_type is None and position.kpss_year is None):
+        if not getattr(position, "kpss_required", True) or (position.kpss_type is None and position.kpss_year is None and not gen_conds.get("kpss_years")):
             evidence_notes.append("İlanda KPSS şartı aranmamaktadır (KPSS: aranmıyor).")
             return
 
@@ -360,19 +360,26 @@ class MatchingEngine:
         pos_type = position.kpss_type.upper() if position.kpss_type else None
         pos_min_score = position.kpss_min_score
 
+        allowed_years: list[int] = gen_conds.get("kpss_years") or ([pos_year] if pos_year else [])
+        allowed_types: list[str] = [t.upper() for t in (gen_conds.get("kpss_types") or ([pos_type] if pos_type else []))]
+        has_weighted_formula: bool = gen_conds.get("has_weighted_kpss_formula", False)
+
         # Check user's KPSS records
         if not profile.kpss_records:
             uncertain_fields.append("kpss")
             evidence_notes.append("KPSS kaydınız yok, /profil veya /durum ile ekleyin.")
             return
 
-        # Look for matching record
+        # Look for matching record: ANY user record matching ANY accepted (year, type)
         matching_records = []
         has_type_null_record = False
 
         for rec in profile.kpss_records:
             # Year check
-            year_ok = (rec.kpss_year == pos_year) if self.kpss_strict_year_match else (rec.kpss_year >= (pos_year or 0))
+            if allowed_years:
+                year_ok = (rec.kpss_year in allowed_years) if self.kpss_strict_year_match else (rec.kpss_year >= min(allowed_years))
+            else:
+                year_ok = True
             if not year_ok:
                 continue
 
@@ -381,7 +388,8 @@ class MatchingEngine:
                 has_type_null_record = True
                 continue
 
-            if rec.kpss_type.upper() == pos_type:
+            rec_type = rec.kpss_type.upper()
+            if not allowed_types or rec_type in allowed_types:
                 matching_records.append(rec)
 
         if not matching_records:
@@ -392,14 +400,22 @@ class MatchingEngine:
                 evidence_notes.append("KPSS puan türünüz kayıtlı değil, /durum ile ekleyin.")
             else:
                 # Has records, but none match (year, type) -> INCOMPATIBLE
-                pos_str = f"{pos_year or ''} {pos_type or ''}".strip()
+                years_str = " veya ".join(str(y) for y in sorted(allowed_years)) if allowed_years else ""
+                types_str = ", ".join(allowed_types) if allowed_types else ""
+                req_str = f"{years_str} {types_str}".strip()
                 user_records_list = [f"{r.kpss_year} {r.kpss_type}" for r in profile.kpss_records if r.kpss_type]
                 user_str = ", ".join(user_records_list) if user_records_list else ", ".join(str(r.kpss_year) for r in profile.kpss_records)
                 conflicted_fields.append("kpss")
-                evidence_notes.append(f"İlan {pos_str} istiyor, kaydınız {user_str}.")
+                evidence_notes.append(f"İlan {req_str} istiyor, kaydınız {user_str}.")
             return
 
         # We have matching record(s) for (year, type)
+        # Check weighted formula rule (Rule 2c)
+        if has_weighted_formula:
+            uncertain_fields.append("kpss")
+            evidence_notes.append("İlanda bileşik/ağırlıklı puan formülü uygulanmaktadır, puan formülü kontrol edilemedi (Belirsiz).")
+            return
+
         best_rec = max(matching_records, key=lambda r: r.kpss_score if r.kpss_score is not None else -1)
         if pos_min_score is not None:
             if best_rec.kpss_score is None:
@@ -410,10 +426,10 @@ class MatchingEngine:
                 evidence_notes.append("KPSS puanınız ilanın aradığı en az puanın altında.")
             else:
                 matched_fields.append("kpss")
-                evidence_notes.append(f"KPSS puanı ve türü sağlandı ({best_rec.kpss_year} {pos_type}: {best_rec.kpss_score} >= {pos_min_score}).")
+                evidence_notes.append(f"KPSS puanı ve türü sağlandı ({best_rec.kpss_year} {best_rec.kpss_type}: {best_rec.kpss_score} >= {pos_min_score}).")
         else:
             matched_fields.append("kpss")
-            evidence_notes.append(f"KPSS yıl ve türü sağlandı ({best_rec.kpss_year} {pos_type}).")
+            evidence_notes.append(f"KPSS yıl ve türü sağlandı ({best_rec.kpss_year} {best_rec.kpss_type}).")
 
     def _evaluate_city(
         self,

@@ -7,6 +7,7 @@ import hashlib
 import json
 import logging
 import re
+import sqlite3
 from typing import Any
 
 from kamudan.database import get_db_connection
@@ -49,6 +50,10 @@ class ParsedJobPosition:
     kpss_type: str | None = None
     kpss_min_score: float | None = None
     kpss_required: bool = True
+    kpss_years: list[int] = field(default_factory=list)
+    kpss_types: list[str] = field(default_factory=list)
+    has_weighted_kpss_formula: bool = False
+    kpss_formula_desc: str | None = None
     quota: int | None = None
     city: str | None = None
     district: str | None = None
@@ -70,6 +75,18 @@ class ParsedJobPosition:
     field_statuses: dict[str, str] = field(default_factory=dict)
     source_evidences: list[SourceEvidence] = field(default_factory=list)
     uncontrolled_conditions: list[str] = field(default_factory=list)
+
+
+WEIGHTED_KPSS_FORMULA_REGEX = re.compile(
+    r"(?:(?:kpss|kpssp\d+)[^\.\n;]{1,80}(?:yüzde yetmiş|yuzde yetmis|% ?70)|(?:yüzde yetmiş|yuzde yetmis|% ?70)[^\.\n;]{1,80}(?:kpss|kpssp\d+))",
+    re.IGNORECASE,
+)
+
+
+def is_weighted_kpss_formula(text: str) -> bool:
+    """Check if text specifies a composite weighted formula (e.g. 70% KPSS + 30% YDS)."""
+    norm = normalize_tr(text)
+    return bool(WEIGHTED_KPSS_FORMULA_REGEX.search(norm))
 
 
 def is_informative_line(norm_line: str) -> bool:
@@ -279,6 +296,7 @@ class PositionTextParser:
                 continue
 
             # KPSS condition check (if not already marked sınavsız)
+            # KPSS condition check (if not already marked sınavsız)
             if parsed.kpss_required:
                 if "kpss şartı aranmamaktadır" in norm_line or "kpss aranmaz" in norm_line:
                     parsed.kpss_required = False
@@ -292,36 +310,50 @@ class PositionTextParser:
                         )
                     )
                     line_categorized = True
-                else:
-                    kpss_m = KPSS_YEAR_TYPE_REGEX.search(line)
-                    if kpss_m:
-                        parsed.kpss_year = int(kpss_m.group(1))
-                        parsed.kpss_type = kpss_m.group(2).upper()
-                        parsed.field_statuses["kpss_year"] = FieldStatus.VERIFIED.value
-                        parsed.field_statuses["kpss_type"] = FieldStatus.VERIFIED.value
-                        parsed.source_evidences.append(
-                            SourceEvidence(
-                                field_name="kpss",
-                                text_ref=f"line_{idx}",
-                                hash=compute_text_hash(line),
-                                snippet=line,
-                            )
-                        )
+                elif "kpss" in norm_line or "sınav" in norm_line or "puan" in norm_line:
+                    # Check for weighted formula
+                    if is_weighted_kpss_formula(line):
+                        parsed.has_weighted_kpss_formula = True
+                        parsed.kpss_formula_desc = "%70 KPSS + %30 Yabancı Dil ağırlıklı sıralama"
+                        parsed.kpss_min_score = None
+                        line_categorized = True
+
+                    # Extract multi-year or single year
+                    multi_year_m = re.search(r"\b(202[4-6])\s*(?:veya|ve|,|/)\s*(202[4-6])\b", line, re.IGNORECASE)
+                    if multi_year_m and "kpss" in norm_line:
+                        for y in (int(multi_year_m.group(1)), int(multi_year_m.group(2))):
+                            if y not in parsed.kpss_years:
+                                parsed.kpss_years.append(y)
+                        parsed.kpss_years.sort()
+                        if parsed.kpss_year is None:
+                            parsed.kpss_year = parsed.kpss_years[0]
+                            parsed.field_statuses["kpss_year"] = FieldStatus.VERIFIED.value
                         line_categorized = True
                     else:
-                        type_m = re.search(r"\bKPSS\s*(?:puan\s*türü\s*:?\s*)?(?:KPSS\s*)?(P\d+)\b", line, re.IGNORECASE)
-                        if type_m:
-                            parsed.kpss_type = type_m.group(1).upper()
-                            parsed.field_statuses["kpss_type"] = FieldStatus.VERIFIED.value
-                            line_categorized = True
-                        year_m = re.search(r"\b(20\d{2})\s*(?:veya|ve|,)?\s*(?:20\d{2})?\s*(?:yılı|yıllarında)?.*KPSS", line, re.IGNORECASE)
-                        if year_m and parsed.kpss_year is None:
-                            parsed.kpss_year = int(year_m.group(1))
-                            parsed.field_statuses["kpss_year"] = FieldStatus.VERIFIED.value
+                        single_year_m = re.search(r"\b(202[4-6])\s*(?:yılı|yıllarında)?.*kpss|\bkpss.*\b(202[4-6])\b", line, re.IGNORECASE)
+                        if single_year_m:
+                            y_val = int(single_year_m.group(1) or single_year_m.group(2))
+                            if y_val not in parsed.kpss_years:
+                                parsed.kpss_years.append(y_val)
+                            if parsed.kpss_year is None:
+                                parsed.kpss_year = y_val
+                                parsed.field_statuses["kpss_year"] = FieldStatus.VERIFIED.value
                             line_categorized = True
 
+                    # Extract KPSS types
+                    types_found = re.findall(r"\b(?:KPSS\s*|\b)(P\d{1,3})\b", line, re.IGNORECASE)
+                    if types_found and "kpss" in norm_line:
+                        for t in types_found:
+                            tu = t.upper()
+                            if tu not in parsed.kpss_types:
+                                parsed.kpss_types.append(tu)
+                        if parsed.kpss_type is None and parsed.kpss_types:
+                            parsed.kpss_type = parsed.kpss_types[0]
+                            parsed.field_statuses["kpss_type"] = FieldStatus.VERIFIED.value
+                        line_categorized = True
+
             # KPSS min score check (both prefix and postfix formats and "Asgari KPSS Puanı: 70")
-            if parsed.kpss_min_score is None:
+            if not parsed.has_weighted_kpss_formula and parsed.kpss_min_score is None:
                 asgari_m = re.search(r"(?:asgari\s*kpss\s*puanı|kpss\s*taban\s*puanı)\s*:\s*(\d+(?:[.,]\d+)?)", line, re.IGNORECASE)
                 min_m = (
                     asgari_m
@@ -444,6 +476,7 @@ class PositionTextParser:
 
         # Supplement from preview_text if not present in sub-position
         if preview_text:
+            prev_norm = normalize_tr(preview_text)
             if not parsed.foreign_lang:
                 yds_m = re.search(r"\b(?:YDS|e-YDS|Yabancı Dil Bilgisi Seviye Tespit Sınavı)[^\n\r\.]+", preview_text, re.IGNORECASE)
                 if yds_m:
@@ -452,16 +485,45 @@ class PositionTextParser:
                 exp_m = re.search(r"en az\s+\d+\s+yıl\s+mesleki\s+tecrübeye\s+sahip\s+bulunmak", preview_text, re.IGNORECASE)
                 if exp_m:
                     parsed.experience.append(exp_m.group(0).strip())
-            if not parsed.kpss_type:
-                type_m = re.search(r"\bKPSS\s*(?:puan\s*türü\s*:?\s*)?(?:KPSS\s*)?(P\d+)\b", preview_text, re.IGNORECASE)
-                if type_m:
-                    parsed.kpss_type = type_m.group(1).upper()
-                    parsed.field_statuses["kpss_type"] = FieldStatus.VERIFIED.value
-            if not parsed.kpss_year:
-                year_m = re.search(r"\b(20\d{2})\s*(?:veya|ve|,)?\s*(?:20\d{2})?\s*(?:yılı|yıllarında)?.*KPSS", preview_text, re.IGNORECASE)
-                if year_m:
-                    parsed.kpss_year = int(year_m.group(1))
-                    parsed.field_statuses["kpss_year"] = FieldStatus.VERIFIED.value
+
+            # Check for weighted formula in preview
+            if not parsed.has_weighted_kpss_formula:
+                if is_weighted_kpss_formula(preview_text):
+                    parsed.has_weighted_kpss_formula = True
+                    parsed.kpss_formula_desc = "%70 KPSS + %30 Yabancı Dil ağırlıklı sıralama"
+                    parsed.kpss_min_score = None
+
+            # Multi-year or single year in preview
+            if not parsed.kpss_years:
+                multi_year_m = re.search(r"\b(202[4-6])\s*(?:veya|ve|,|/)\s*(202[4-6])\b", preview_text, re.IGNORECASE)
+                if multi_year_m and "kpss" in prev_norm:
+                    for y in (int(multi_year_m.group(1)), int(multi_year_m.group(2))):
+                        if y not in parsed.kpss_years:
+                            parsed.kpss_years.append(y)
+                    parsed.kpss_years.sort()
+                    if parsed.kpss_year is None:
+                        parsed.kpss_year = parsed.kpss_years[0]
+                        parsed.field_statuses["kpss_year"] = FieldStatus.VERIFIED.value
+                else:
+                    single_year_m = re.search(r"\b(202[4-6])\s*(?:yılı|yıllarında)?.*kpss|\bkpss.*\b(202[4-6])\b", preview_text, re.IGNORECASE)
+                    if single_year_m:
+                        y_val = int(single_year_m.group(1) or single_year_m.group(2))
+                        parsed.kpss_years = [y_val]
+                        if parsed.kpss_year is None:
+                            parsed.kpss_year = y_val
+                            parsed.field_statuses["kpss_year"] = FieldStatus.VERIFIED.value
+
+            # Types in preview
+            if not parsed.kpss_types:
+                types_found = re.findall(r"\b(?:KPSS\s*|\b)(P\d{1,3})\b", preview_text, re.IGNORECASE)
+                if types_found and "kpss" in prev_norm:
+                    for t in types_found:
+                        tu = t.upper()
+                        if tu not in parsed.kpss_types:
+                            parsed.kpss_types.append(tu)
+                    if parsed.kpss_type is None and parsed.kpss_types:
+                        parsed.kpss_type = parsed.kpss_types[0]
+                        parsed.field_statuses["kpss_type"] = FieldStatus.VERIFIED.value
 
         # Resolve educational requirements from collected candidate lines
         self._resolve_education(edu_lines, parsed, position_index, preview_text=preview_text)
