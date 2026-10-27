@@ -280,6 +280,9 @@ CRITICAL_CATEGORIES = [
     "Özel Güvenlik 5188",
     "Askerlik",
     "Dövme",
+    "Deneyim",
+    "Yabancı Dil",
+    "ALES",
 ]
 
 
@@ -298,8 +301,21 @@ def categorize_uncontrolled_item(item_text: str) -> tuple[str, str]:
         return "Askerlik", item_text
     if "dövme" in low or "dovme" in low:
         return "Dövme", item_text
+    if "deneyim" in low or "tecrübe" in low or "tecrube" in low:
+        clean = re.sub(r"^deneyim\s*:\s*", "", item_text, flags=re.I).strip()
+        return "Deneyim", clean
+    if "yabancı dil" in low or "yabanci dil" in low or "yds" in low or "e-yds" in low or "dil puanı" in low:
+        clean = re.sub(r"^yabancı\s+dil\s*:\s*", "", item_text, flags=re.I).strip()
+        return "Yabancı Dil", clean
+    if "ales" in low:
+        clean = re.sub(r"^ales\s*:\s*", "", item_text, flags=re.I).strip()
+        return "ALES", clean
+    if "güvenlik soruşturması" in low or "guvenlik sorusturmasi" in low or "arşiv araştırması" in low or "arsiv arastirmasi" in low:
+        clean = re.sub(r"^güvenlik\s+soruşturması\s*:\s*", "", item_text, flags=re.I).strip()
+        return "Güvenlik Soruşturması", clean
     if any(k in low for k in ["sertifika", "belge", "ehliyet", "sürücü"]):
-        return "Belge/Sertifika", item_text
+        clean = re.sub(r"^belge/sertifika\s*:\s*", "", item_text, flags=re.I).strip()
+        return "Belge/Sertifika", clean
     if "örgün" in low or "orgun" in low:
         return "Örgün Öğrenci", item_text
     if any(k in low for k in ["sağlık", "saglik", "vardiya", "engelleri", "akıl hastalığı"]):
@@ -489,13 +505,21 @@ def format_position_detail(job: Job, pos: JobPosition) -> str:
         except (json.JSONDecodeError, TypeError) as exc:
             logger.warning("pos.general_conditions ayrıştırılamadı: %s", type(exc).__name__)
 
+    grouped_uncontrolled: dict[str, list[str]] = {}
     if raw_uncontrolled:
         for c in raw_uncontrolled:
-            if isinstance(c, str):
-                uncontrolled_display.append(f"• {c}")
-            elif hasattr(c, "raw_text") and c.raw_text:
-                uncontrolled_display.append(f"• {c.raw_text}")
-    uncontrolled_str = "\n".join(uncontrolled_display) if uncontrolled_display else "ilan metninde tespit edilmedi."
+            txt = c if isinstance(c, str) else getattr(c, "raw_text", str(c))
+            cat, clean_txt = categorize_uncontrolled_item(txt)
+            grouped_uncontrolled.setdefault(cat, []).append(clean_txt)
+
+    if grouped_uncontrolled:
+        sections = []
+        for cat, items in grouped_uncontrolled.items():
+            items_str = "\n".join(f"  • {html.escape(it)}" for it in items)
+            sections.append(f"🔸 <b>{html.escape(cat)}:</b>\n{items_str}")
+        uncontrolled_str = "\n\n".join(sections)
+    else:
+        uncontrolled_str = "ilan metninde tespit edilmedi."
 
     card_title = clean_display_title(pos.advertisement_title or pos.title)
 
@@ -511,7 +535,7 @@ def format_position_detail(job: Job, pos: JobPosition) -> str:
         "📄 <b>İlanın Ham Koşul Satırları:</b>\n"
         f"{html.escape(raw_text_display)}\n\n"
         "📋 <b>Kontrol Edilmeyen Şartların Tam Listesi:</b>\n"
-        f"{html.escape(uncontrolled_str)}\n\n"
+        f"{uncontrolled_str}\n\n"
         "⚠️ <b>Önemli Hatırlatma:</b> Bu şartlar bot tarafından otomatik denetlenememektedir; başvuru yapmadan önce resmî ilan metnini mutlaka kendiniz inceleyiniz."
     )
     return detail_msg
