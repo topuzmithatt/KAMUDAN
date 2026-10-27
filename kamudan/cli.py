@@ -320,7 +320,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     fetch_live_parser.add_argument(
         "--db",
         default=None,
-        help="Yazma yapılacak SQLite test veritabanı yolu (üretim KAMUDAN_DB veritabanı kesinlikle reddedilir)",
+        help="Yazma yapılacak SQLite veritabanı yolu (üretim DB için --allow-production zorunludur)",
+    )
+    fetch_live_parser.add_argument(
+        "--allow-production",
+        action="store_true",
+        default=False,
+        help="Hedef veritabanı üretim DB ise (KAMUDAN_DB veya kamudan.sqlite3) kontrollü aktarıma izin verir (yedekleme, v5 şema kontrolü ve onay gerektirir)",
+    )
+    fetch_live_parser.add_argument(
+        "--yes",
+        "-y",
+        action="store_true",
+        default=False,
+        help="Etkileşimli onay istemini atlar ve işlemi doğrudan onaylar",
     )
 
     # Subparser: explain
@@ -415,6 +428,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             force=args.force,
             write=args.write,
             db_path=args.db,
+            allow_production=args.allow_production,
+            yes=args.yes,
         )
     elif args.command == "explain":
         return run_explain(

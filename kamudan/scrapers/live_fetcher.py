@@ -6,6 +6,8 @@ import datetime
 import json
 import logging
 from pathlib import Path
+import shutil
+import sqlite3
 import sys
 import time
 from typing import Any, Sequence
@@ -47,6 +49,127 @@ class FatalLiveFetchError(Exception):
 class NonFatalJobError(Exception):
     """Raised when an individual job returns 404 or corrupted data."""
     pass
+
+
+class ProductionWriteAborted(Exception):
+    """Raised when production write cannot proceed or is cancelled."""
+    pass
+
+
+def is_production_database(db_path: str | Path | None) -> bool:
+    """
+    Check if the given database path corresponds to the production database.
+    Production DB is identified when:
+    1. The resolved path matches the resolved KAMUDAN_DB configuration path.
+    2. Or the resolved file name is 'kamudan.sqlite3'.
+    """
+    if not db_path:
+        return False
+    target = Path(db_path).resolve()
+    configured_prod = Path(KAMUDAN_DB).resolve()
+    return target == configured_prod or target.name == "kamudan.sqlite3"
+
+
+def get_db_schema_version(db_path: str | Path) -> int | None:
+    """Read the latest schema migration version applied to the database."""
+    p = Path(db_path).resolve()
+    if not p.exists() or p.stat().st_size == 0:
+        return None
+    try:
+        with sqlite3.connect(f"file:{p.as_posix()}?mode=ro", uri=True) as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations'")
+            if not cur.fetchone():
+                return None
+            cur.execute("SELECT MAX(version) FROM schema_migrations")
+            row = cur.fetchone()
+            if row and row[0] is not None:
+                return int(row[0])
+            return None
+    except Exception:
+        try:
+            with sqlite3.connect(str(p)) as conn:
+                cur = conn.cursor()
+                cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations'")
+                if not cur.fetchone():
+                    return None
+                cur.execute("SELECT MAX(version) FROM schema_migrations")
+                row = cur.fetchone()
+                if row and row[0] is not None:
+                    return int(row[0])
+                return None
+        except Exception:
+            return None
+
+
+def create_timestamped_backup(db_path: Path) -> Path:
+    """
+    Create a timestamped backup copy in the same directory as db_path and verify size.
+    Raises RuntimeError on failure.
+    """
+    if not db_path.exists():
+        raise RuntimeError(f"Hedef veritabanı dosyası bulunamadı: {db_path}")
+
+    orig_size = db_path.stat().st_size
+    now_str = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup_name = f"{db_path.name}.yedek-{now_str}"
+    backup_path = db_path.parent / backup_name
+
+    counter = 1
+    while backup_path.exists():
+        backup_path = db_path.parent / f"{db_path.name}.yedek-{now_str}-{counter}"
+        counter += 1
+
+    try:
+        shutil.copy2(db_path, backup_path)
+    except Exception as exc:
+        raise RuntimeError(f"Yedek dosyası kopyalanamadı: {exc}") from exc
+
+    if not backup_path.exists():
+        raise RuntimeError(f"Yedek dosyası oluşturulamadı: {backup_path}")
+
+    backup_size = backup_path.stat().st_size
+    if backup_size != orig_size:
+        try:
+            backup_path.unlink(missing_ok=True)
+        except Exception:
+            pass
+        raise RuntimeError(f"Yedek boyutu uyuşmuyor: kaynak {orig_size} bayt, yedek {backup_size} bayt")
+
+    return backup_path
+
+
+def validate_write_target(
+    db_path: str | None,
+    allow_production: bool = False,
+) -> tuple[bool, str | None]:
+    """
+    Validate target db_path for write operations before processing.
+    Returns (is_valid, error_message).
+    """
+    if not db_path:
+        return False, "HATA: --write bayrağı kullanıldığında --db <yol> parametresi zorunludur."
+
+    target_path = Path(db_path).resolve()
+    configured_prod = Path(KAMUDAN_DB).resolve()
+    is_prod = is_production_database(target_path)
+
+    if is_prod:
+        if not allow_production:
+            return False, (
+                f"HATA: Belirtilen hedef veritabanı yolu ({target_path}), sistemde ayarlı KAMUDAN_DB ({configured_prod}) veya üretim veritabanı (kamudan.sqlite3) ile eşleşmektedir!\n"
+                "Üretim veritabanı koruması devrede: Ayarlı üretim veritabanına aktarım için --allow-production bayrağı zorunludur.\n"
+                "Lütfen --allow-production ekleyin veya farklı bir test veritabanı belirtin."
+            )
+        schema_ver = get_db_schema_version(target_path)
+        if schema_ver != 5:
+            ver_str = f"v{schema_ver}" if schema_ver is not None else "tanımsız/yok"
+            return False, (
+                f"HATA: Hedef veritabanının şema sürümü ({ver_str}) v5 değil.\n"
+                "Önce botu bir kez çalıştırıp şemayı v5'e geçirin."
+            )
+
+    return True, None
 
 
 def clean_job_type(raw_type: str | None) -> str:
@@ -331,27 +454,31 @@ def process_jobs_pipeline(
     jobs_data: list[tuple[dict[str, Any], list[dict[str, Any]] | dict[str, Any], dict[str, Any] | None]],
     write: bool = False,
     db_path: str | None = None,
+    allow_production: bool = False,
+    yes: bool = False,
 ) -> tuple[int, int, int, int]:
     """Adapt parsed jobs, write to database if requested, and count positions."""
-    total_positions = 0
-    unresolved_level = 0
-    unresolved_program = 0
+    target_path = Path(db_path).resolve() if (write and db_path) else None
+    is_prod = is_production_database(target_path) if target_path else False
 
     q_repo = QualificationRepository(db_path) if (write and db_path) else QualificationRepository()
-    adapter = KariyerKapisiAdapter(qualification_repo=q_repo)
 
-    if write:
-        target_path = Path(db_path).resolve() # type: ignore
+    # If writing to a non-production DB, initialize schema and qualifications before adapting
+    if write and target_path and not is_prod:
         target_path.parent.mkdir(parents=True, exist_ok=True)
         init_db(str(target_path))
         if q_repo.count() == 0:
             svc = QualificationService(repo=q_repo)
             svc.import_all()
-        j_repo = JobRepository(str(target_path))
-    else:
-        j_repo = None
+
+    adapter = KariyerKapisiAdapter(qualification_repo=q_repo)
 
     from kamudan.cli import _format_position_summary, _format_upsert_status
+
+    adapted_jobs: list[tuple[Any, list[Any]]] = []
+    total_positions = 0
+    unresolved_level = 0
+    unresolved_program = 0
 
     for list_item, pos_data, preview_data in jobs_data:
         guid = str(list_item.get("guid") or "KK-LIVE").strip()
@@ -361,7 +488,7 @@ def process_jobs_pipeline(
             preview_data=preview_data,
             fallback_job_id=guid,
         )
-
+        adapted_jobs.append((job, positions))
         total_positions += len(positions)
         for p in positions:
             is_unres = p.is_education_unresolved or (
@@ -373,23 +500,72 @@ def process_jobs_pipeline(
                 else:
                     unresolved_program += 1
 
-        if write and j_repo is not None:
-            res = j_repo.upsert_job_detailed(job, positions)
-            saved = res.job
-            print(f"\n[{_format_upsert_status(res)}] {len(positions)} pozisyon '{db_path}' veritabanında işlendi.")
-            print(f"  - İlan ID:      {saved.source_job_id} (DB ID: {saved.id})")
-            print(f"  - Kurum:        {saved.institution}")
-            print(f"  - Başlık:       {saved.title}")
-            print(f"  - Son Başvuru:  {saved.application_end or 'belirtilmemiş'}")
-            print(f"  - {_format_position_summary(res)}")
-        else:
+    unresolved_positions = unresolved_level + unresolved_program
+
+    if not write or not target_path:
+        for job, positions in adapted_jobs:
             print(f"\n[DRY-RUN] İlan ayrıştırıldı: {job.title}")
             print(f"  - İlan ID:      {job.source_job_id}")
             print(f"  - Kurum:        {job.institution}")
             print(f"  - Pozisyonlar:  {len(positions)} adet")
             print(f"  - Son Başvuru:  {job.application_end or 'belirtilmemiş'}")
+        return total_positions, unresolved_positions, unresolved_level, unresolved_program
 
-    unresolved_positions = unresolved_level + unresolved_program
+    if is_prod:
+        # (b) Zaman damgalı yedekleme ve boyut doğrulaması
+        try:
+            backup_file = create_timestamped_backup(target_path)
+            print(f"Veritabanı yedeği alındı: {backup_file.name} ({backup_file.stat().st_size} bayt)")
+        except Exception as err:
+            print(f"HATA: Veritabanı yedeği alınamadı veya doğrulanamadı: {err}", file=sys.stderr)
+            print("Güvenlik nedeniyle üretim veritabanına yazma iptal edildi.", file=sys.stderr)
+            raise ProductionWriteAborted(str(err))
+
+        # (c) Özet çıkarma ve onay istemi
+        existing_source_ids: set[str] = set()
+        try:
+            with sqlite3.connect(f"file:{target_path.as_posix()}?mode=ro", uri=True) as conn:
+                cur = conn.cursor()
+                cur.execute("SELECT source_job_id FROM jobs")
+                existing_source_ids = {row[0] for row in cur.fetchall()}
+        except Exception:
+            pass
+
+        new_jobs = [j for j, _ in adapted_jobs if j.source_job_id not in existing_source_ids]
+        n_new_jobs = len(new_jobs)
+        if n_new_jobs == len(adapted_jobs):
+            m_new_positions = total_positions
+        else:
+            m_new_positions = sum(len(ps) for j, ps in adapted_jobs if j.source_job_id not in existing_source_ids)
+
+        print(f"\n{n_new_jobs} yeni ilan, {m_new_positions} pozisyon eklenecek.")
+
+        if not yes:
+            try:
+                ans = input("Devam etmek için EVET yazın: ").strip()
+            except (EOFError, KeyboardInterrupt):
+                ans = ""
+            if ans != "EVET":
+                print("İşlem kullanıcı tarafından iptal edildi.", file=sys.stderr)
+                raise ProductionWriteAborted("Kullanıcı onayı verilmedi.")
+
+    j_repo = JobRepository(str(target_path))
+
+    for job, positions in adapted_jobs:
+        res = j_repo.upsert_job_detailed(job, positions)
+        saved = res.job
+        print(f"\n[{_format_upsert_status(res)}] {len(positions)} pozisyon '{db_path}' veritabanında işlendi.")
+        print(f"  - İlan ID:      {saved.source_job_id} (DB ID: {saved.id})")
+        print(f"  - Kurum:        {saved.institution}")
+        print(f"  - Başlık:       {saved.title}")
+        print(f"  - Son Başvuru:  {saved.application_end or 'belirtilmemiş'}")
+        print(f"  - {_format_position_summary(res)}")
+
+    if is_prod:
+        from kamudan.cli import show_db_status
+        print("\n--- Güncel Veritabanı Durumu ---")
+        show_db_status(target_path)
+
     return total_positions, unresolved_positions, unresolved_level, unresolved_program
 
 
@@ -401,6 +577,8 @@ def run_live_fetch(
     force: bool = False,
     write: bool = False,
     db_path: str | None = None,
+    allow_production: bool = False,
+    yes: bool = False,
     cache_base_dir: Path | None = None,
     client: httpx.Client | None = None,
 ) -> int:
@@ -408,20 +586,11 @@ def run_live_fetch(
     cache_root = cache_base_dir or (DATA_DIR / "raw_cache")
     effective_types = ilan_turleri or DEFAULT_ALLOWED_TYPES
 
-    # Validate production DB write protection
+    # Validate target database for write operations
     if write:
-        if not db_path:
-            print("HATA: --write bayrağı kullanıldığında --db <yol> parametresi zorunludur.", file=sys.stderr)
-            return 1
-        target_path = Path(db_path).resolve()
-        configured_prod = Path(KAMUDAN_DB).resolve()
-        if target_path == configured_prod:
-            print(
-                f"HATA: Belirtilen hedef veritabanı yolu ({target_path}), sistemde ayarlı KAMUDAN_DB ({configured_prod}) ile aynıdır!\n"
-                "Üretim veritabanı koruması devrede: Ayarlı üretim veritabanına doğrudan canlı veri aktarılamaz.\n"
-                "Lütfen yalnızca farklı bir veritabanı dosyası belirtin (örn: --db data/test_live.sqlite3).",
-                file=sys.stderr,
-            )
+        valid, err_msg = validate_write_target(db_path, allow_production=allow_production)
+        if not valid:
+            print(err_msg, file=sys.stderr)
             return 1
 
     # 1. Mode: --from-cache
@@ -435,6 +604,8 @@ def run_live_fetch(
             db_path=db_path,
             max_ilan=max_ilan,
             ilan_turleri=effective_types,
+            allow_production=allow_production,
+            yes=yes,
         )
 
     effective_max = max_ilan if max_ilan is not None else 3
@@ -518,7 +689,12 @@ def run_live_fetch(
             jobs_data.append((item, pos_data, preview_data))
 
         # Process through pipeline
-        total_pos, unres_pos, unres_lvl, unres_prog = process_jobs_pipeline(jobs_data, write=write, db_path=db_path)
+        try:
+            total_pos, unres_pos, unres_lvl, unres_prog = process_jobs_pipeline(
+                jobs_data, write=write, db_path=db_path, allow_production=allow_production, yes=yes
+            )
+        except ProductionWriteAborted:
+            return 1
 
         # Update cooldown upon successful run
         update_cooldown(cache_root)
@@ -552,8 +728,16 @@ def run_from_cache(
     db_path: str | None = None,
     max_ilan: int | None = None,
     ilan_turleri: list[str] | None = None,
+    allow_production: bool = False,
+    yes: bool = False,
 ) -> int:
     """Process raw cached JSON files from a specified directory offline without network."""
+    if write:
+        valid, err_msg = validate_write_target(db_path, allow_production=allow_production)
+        if not valid:
+            print(err_msg, file=sys.stderr)
+            return 1
+
     cache_path = Path(cache_folder).resolve()
     if not cache_path.exists() or not cache_path.is_dir():
         print(f"HATA: Belirtilen önbellek klasörü bulunamadı: {cache_folder}", file=sys.stderr)
@@ -625,7 +809,12 @@ def run_from_cache(
                 preview_data = json.load(f)
         jobs_data.append((it, pos_data, preview_data))
 
-    total_pos, unres_pos, unres_lvl, unres_prog = process_jobs_pipeline(jobs_data, write=write, db_path=db_path)
+    try:
+        total_pos, unres_pos, unres_lvl, unres_prog = process_jobs_pipeline(
+            jobs_data, write=write, db_path=db_path, allow_production=allow_production, yes=yes
+        )
+    except ProductionWriteAborted:
+        return 1
 
     print_summary_table(
         total_listed=total_listed,
