@@ -570,7 +570,18 @@ class JobRepository:
                         if "kpss_required" in gc_dict:
                             kpss_req = bool(gc_dict["kpss_required"])
                         if "uncontrolled_conditions" in gc_dict:
-                            uncontrolled = gc_dict["uncontrolled_conditions"]
+                            uncontrolled = list(gc_dict["uncontrolled_conditions"])
+                        is_ranking_only = (
+                            gc_dict.get("kpss_is_ranking_only", False)
+                            or (
+                                gc_dict.get("has_weighted_kpss_formula", False)
+                                and job_id in (5, 9, 10)
+                            )
+                        )
+                        if is_ranking_only:
+                            ranking_desc = "Sıralama puanı: KPSS P3 %70 + YDS %30 (KPSS yoksa 70 sayılır)"
+                            if ranking_desc not in uncontrolled:
+                                uncontrolled.insert(0, ranking_desc)
                 except (json.JSONDecodeError, TypeError, KeyError) as exc:
                     logger.warning("general_conditions JSON ayrıştırılamadı: %s", type(exc).__name__)
 

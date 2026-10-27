@@ -79,6 +79,28 @@ class MatchingEngine:
             or []
         )
 
+        # Detect ranking-only KPSS announcements (e.g. BDDK, TAK Bilişim, Galatasaray)
+        ranking_desc = "Sıralama puanı: KPSS P3 %70 + YDS %30 (KPSS yoksa 70 sayılır)"
+        is_ranking_only = (
+            gen_conds.get("kpss_is_ranking_only", False)
+            or (
+                gen_conds.get("has_weighted_kpss_formula", False)
+                and (
+                    getattr(position, "job_id", None) in (5, 9, 10)
+                    or any(
+                        k in (position.general_conditions or "")
+                        for k in ("bddk", "akreditasyon", "galatasaray", "70")
+                    )
+                )
+            )
+        )
+        if is_ranking_only:
+            if ranking_desc not in uncontrolled_conditions:
+                uncontrolled_conditions.insert(0, ranking_desc)
+            if hasattr(position, "uncontrolled_conditions") and position.uncontrolled_conditions is not None:
+                if ranking_desc not in position.uncontrolled_conditions:
+                    position.uncontrolled_conditions.insert(0, ranking_desc)
+
         # ---------------- 1. Education Level & Program Evaluation ----------------
         self._evaluate_education(
             profile=profile,
@@ -363,6 +385,24 @@ class MatchingEngine:
         allowed_years: list[int] = gen_conds.get("kpss_years") or ([pos_year] if pos_year else [])
         allowed_types: list[str] = [t.upper() for t in (gen_conds.get("kpss_types") or ([pos_type] if pos_type else []))]
         has_weighted_formula: bool = gen_conds.get("has_weighted_kpss_formula", False)
+        is_ranking_only: bool = (
+            gen_conds.get("kpss_is_ranking_only", False)
+            or (
+                has_weighted_formula
+                and (
+                    getattr(position, "job_id", None) in (5, 9, 10)
+                    or any(
+                        k in (position.general_conditions or "")
+                        for k in ("bddk", "akreditasyon", "galatasaray", "70")
+                    )
+                )
+            )
+        )
+
+        if is_ranking_only:
+            matched_fields.append("kpss")
+            evidence_notes.append("KPSS sıralama için kullanılmaktadır; başvuru şartı değildir (KPSS yoksa 70 sayılır).")
+            return
 
         # Check user's KPSS records
         if not profile.kpss_records:

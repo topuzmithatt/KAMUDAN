@@ -162,6 +162,8 @@ class KariyerKapisiAdapter:
                 "kpss_years": parsed.kpss_years,
                 "kpss_types": parsed.kpss_types,
                 "has_weighted_kpss_formula": parsed.has_weighted_kpss_formula,
+                "kpss_is_ranking_only": parsed.kpss_is_ranking_only,
+                "kpss_ranking_desc": parsed.kpss_ranking_desc,
             }
 
             advertisement_title = (

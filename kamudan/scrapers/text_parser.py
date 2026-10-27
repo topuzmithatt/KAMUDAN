@@ -54,6 +54,8 @@ class ParsedJobPosition:
     kpss_types: list[str] = field(default_factory=list)
     has_weighted_kpss_formula: bool = False
     kpss_formula_desc: str | None = None
+    kpss_is_ranking_only: bool = False
+    kpss_ranking_desc: str | None = None
     quota: int | None = None
     city: str | None = None
     district: str | None = None
@@ -81,12 +83,24 @@ WEIGHTED_KPSS_FORMULA_REGEX = re.compile(
     r"(?:(?:kpss|kpssp\d+)[^\.\n;]{1,80}(?:yüzde yetmiş|yuzde yetmis|% ?70)|(?:yüzde yetmiş|yuzde yetmis|% ?70)[^\.\n;]{1,80}(?:kpss|kpssp\d+))",
     re.IGNORECASE,
 )
+RANKING_ONLY_KPSS_REGEX = re.compile(
+    r"(?:kpss[^\.\n;]{0,80}(?:olmayan|mevcut\s+değil|mevcut\s+degil|ibraz\s+etmeyen)[^\.\n;]{0,80}70"
+    r"|(?:olmayan|mevcut\s+değil|mevcut\s+degil|ibraz\s+etmeyen)[^\.\n;]{0,80}kpss[^\.\n;]{0,80}70"
+    r"|belge\s+ibraz\s+etmeyenlerin\s+kpssp?3\s+puanı\s+70)",
+    re.IGNORECASE,
+)
 
 
 def is_weighted_kpss_formula(text: str) -> bool:
     """Check if text specifies a composite weighted formula (e.g. 70% KPSS + 30% YDS)."""
     norm = normalize_tr(text)
     return bool(WEIGHTED_KPSS_FORMULA_REGEX.search(norm))
+
+
+def is_ranking_only_kpss(text: str) -> bool:
+    """Check if text specifies ranking-only KPSS where candidates without KPSS score are evaluated as 70."""
+    norm = normalize_tr(text)
+    return bool(RANKING_ONLY_KPSS_REGEX.search(norm))
 
 
 def is_informative_line(norm_line: str) -> bool:
@@ -170,6 +184,8 @@ class PositionTextParser:
 
         # Build uncontrolled conditions summary list for user transparency (A3 & Stage 11)
         uncontrolled: list[str] = []
+        if parsed.kpss_is_ranking_only and parsed.kpss_ranking_desc:
+            uncontrolled.append(parsed.kpss_ranking_desc)
         if parsed.gender:
             uncontrolled.append(f"Cinsiyet: {parsed.gender}")
         if parsed.age_limit:
@@ -492,6 +508,13 @@ class PositionTextParser:
                     parsed.has_weighted_kpss_formula = True
                     parsed.kpss_formula_desc = "%70 KPSS + %30 Yabancı Dil ağırlıklı sıralama"
                     parsed.kpss_min_score = None
+
+            full_to_check = (preview_text or "") + " " + " ".join(lines)
+            if parsed.has_weighted_kpss_formula and is_ranking_only_kpss(full_to_check):
+                parsed.kpss_is_ranking_only = True
+                parsed.kpss_ranking_desc = "Sıralama puanı: KPSS P3 %70 + YDS %30 (KPSS yoksa 70 sayılır)"
+                if parsed.kpss_ranking_desc not in parsed.uncontrolled_conditions:
+                    parsed.uncontrolled_conditions.insert(0, parsed.kpss_ranking_desc)
 
             # Multi-year or single year in preview
             if not parsed.kpss_years:

@@ -289,6 +289,8 @@ CRITICAL_CATEGORIES = [
 def categorize_uncontrolled_item(item_text: str) -> tuple[str, str]:
     """Return (category_label, clean_text) for an uncontrolled condition."""
     low = item_text.lower()
+    if "sıralama" in low or "siralama" in low:
+        return "Sıralama Puanı", item_text
     if "cinsiyet" in low:
         return "Cinsiyet", item_text
     if "yaş" in low or "yas" in low:

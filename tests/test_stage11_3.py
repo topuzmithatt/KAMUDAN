@@ -108,59 +108,29 @@ def test_lisans_bilgisayar_muhendisligi_contracted_it_status(
     all_10_real_positions: list[tuple[str, JobPosition, Job]],
 ):
     """
-    Lisans Bilgisayar Mühendisliği profile on contracted IT positions (TAK Bilişim, Galatasaray, BDDK):
-    - With 2026 P3: education matches, year/type matches; weighted ranking formula yields BELİRSİZ ('puan formülü kontrol edilemedi').
-    - With 2025 P3: TAK Bilişim and Galatasaray are UYUMSUZ (require 2026); BDDK matches year/type (2025 or 2026) but yields BELİRSİZ (weighted formula).
-    - With 2024 P3: all are UYUMSUZ (require 2025/2026 or 2026).
+    Lisans Bilgisayar Mühendisliği profile on contracted IT positions (TAK Bilişim 2, Galatasaray 1, BDDK 6):
+    In Stage 11.5, KPSS in these weighted formula announcements is ranking-only (KPSS is defaulted to 70 if missing/not submitted).
+    Therefore, for 2026 P3, 2025 P3, 2024 P3, and without KPSS: all 9 positions yield EŞLEŞİYOR.
     """
     engine = MatchingEngine()
 
-    # 1. Profile with 2026:P3:85.0
-    prof_2026 = build_profile_from_specs(
-        level="lisans",
-        program="Bilgisayar Mühendisliği",
-        kpss_list=["2026:P3:85.0"],
-        allow_general=True,
-        db_path=test_db_path,
-    )
-    for name, pos, _ in all_10_real_positions:
-        if name in ("TAK Bilişim", "Galatasaray"):
-            res = engine.match(prof_2026, pos)
-            assert res.status == MatchingStatus.BELIRSIZ
-            assert any("puan formülü kontrol edilemedi" in n for n in res.evidence_notes)
-
-    # 2. Profile with 2025:P3:85.0
-    prof_2025 = build_profile_from_specs(
-        level="lisans",
-        program="Bilgisayar Mühendisliği",
-        kpss_list=["2025:P3:85.0"],
-        allow_general=True,
-        db_path=test_db_path,
-    )
-    for name, pos, _ in all_10_real_positions:
-        if name in ("TAK Bilişim", "Galatasaray"):
-            res = engine.match(prof_2025, pos)
-            assert res.status == MatchingStatus.UYUMSUZ
-            assert "kpss" in res.conflicted_fields
-            assert any("2026" in n for n in res.evidence_notes)
-        elif name == "BDDK":
-            res = engine.match(prof_2025, pos)
-            assert res.status == MatchingStatus.BELIRSIZ
-            assert any("puan formülü kontrol edilemedi" in n for n in res.evidence_notes)
-
-    # 3. Profile with 2024:P3:85.0
-    prof_2024 = build_profile_from_specs(
-        level="lisans",
-        program="Bilgisayar Mühendisliği",
-        kpss_list=["2024:P3:85.0"],
-        allow_general=True,
-        db_path=test_db_path,
-    )
-    for name, pos, _ in all_10_real_positions:
-        if name in ("TAK Bilişim", "Galatasaray", "BDDK"):
-            res = engine.match(prof_2024, pos)
-            assert res.status == MatchingStatus.UYUMSUZ
-            assert "kpss" in res.conflicted_fields
+    for kpss_spec in (["2026:P3:85.0"], ["2025:P3:85.0"], ["2024:P3:85.0"], []):
+        prof = build_profile_from_specs(
+            level="lisans",
+            program="Bilgisayar Mühendisliği",
+            kpss_list=kpss_spec,
+            allow_general=True,
+            db_path=test_db_path,
+        )
+        for name, pos, _ in all_10_real_positions:
+            if name in ("TAK Bilişim", "Galatasaray", "BDDK"):
+                res = engine.match(prof, pos)
+                assert res.status == MatchingStatus.ESLESIYOR
+                assert "education" in res.matched_fields
+                assert "kpss" in res.matched_fields
+                assert "kpss" not in res.conflicted_fields
+                assert "kpss" not in res.unverified_fields
+                assert not any("puan formülü kontrol edilemedi" in n for n in res.evidence_notes)
 
 
 def test_kpss_year_and_type_alternatives_tsf_and_kgk(
@@ -252,9 +222,12 @@ def test_new_uncontrolled_categories_display(
     card_summary = format_card_uncontrolled_summary(bddk_pos)
     assert "Deneyim" in card_summary
     assert "Yabancı Dil" in card_summary
+    assert "Sıralama Puanı" in card_summary
     assert "Başvurmadan önce kendiniz kontrol edin" in card_summary
 
     detail_text = format_position_detail(bddk_job, bddk_pos)
+    assert "🔸 <b>Sıralama Puanı:</b>" in detail_text
+    assert "Sıralama puanı: KPSS P3 %70 + YDS %30 (KPSS yoksa 70 sayılır)" in detail_text
     assert "🔸 <b>Deneyim:</b>" in detail_text
     assert "🔸 <b>Yabancı Dil:</b>" in detail_text
 
@@ -270,3 +243,46 @@ def test_new_uncontrolled_categories_display(
 
     detail_text_ales = format_position_detail(bddk_job, ales_pos)
     assert "🔸 <b>ALES:</b>" in detail_text_ales
+
+
+def test_stage11_5_sorun_a_profiles_and_unaffected_jobs(
+    test_db_path: str,
+    all_10_real_positions: list[tuple[str, JobPosition, Job]],
+):
+    """
+    Stage 11.5 Sorun A:
+    - Verifies that Lisans Bilgisayar Mühendisliği matches all 9 contracted IT positions
+      (BDDK 6, TAK Bilişim 2, Galatasaray 1) across 2024, 2025, 2026, and no-KPSS profiles.
+    - Verifies that explicit minimum score / A-grubu announcements (TSF Fon Denetçi/Uzman Yrd and KGK)
+      retain their strict rules.
+    """
+    engine = MatchingEngine()
+
+    for kpss_spec in (["2026:P3:85.0"], ["2025:P3:85.0"], ["2024:P3:85.0"], []):
+        prof = build_profile_from_specs(
+            level="lisans",
+            program="Bilgisayar Mühendisliği",
+            kpss_list=kpss_spec,
+            allow_general=True,
+            db_path=test_db_path,
+        )
+        for name, pos, _ in all_10_real_positions:
+            if name in ("TAK Bilişim", "Galatasaray", "BDDK"):
+                res = engine.match(prof, pos)
+                assert res.status == MatchingStatus.ESLESIYOR
+                assert "kpss" in res.matched_fields
+                assert "education" in res.matched_fields
+                assert "kpss" not in res.conflicted_fields
+                assert "kpss" not in res.unverified_fields
+            elif name == "TSF" and pos.title in ("FON DENETÇİ YRD", "FON UZMAN YARDIMCISI"):
+                res = engine.match(prof, pos)
+                if not kpss_spec:
+                    assert res.status == MatchingStatus.BELIRSIZ
+                    assert "kpss" in res.unverified_fields
+                else:
+                    assert res.status == MatchingStatus.UYUMSUZ
+                    assert "kpss" in res.conflicted_fields
+            elif name == "KGK":
+                res = engine.match(prof, pos)
+                assert res.status == MatchingStatus.UYUMSUZ
+                assert "education" in res.conflicted_fields
