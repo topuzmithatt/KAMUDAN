@@ -412,3 +412,56 @@ class UserRepository:
                 (now, user_id),
             )
             return True
+
+
+def build_profile_from_specs(
+    level: str | None = None,
+    program: str | None = None,
+    kpss_list: list[str] | None = None,
+    allow_general: bool = True,
+    user_id: int = 1,
+    db_path: Path | str | None = None,
+) -> Profile:
+    """Build a complete Profile object using bot-identical resolution logic."""
+    from kamudan.repositories.qualification_repository import QualificationRepository
+
+    ed_level = (level or "lisans").strip().lower()
+    if ed_level == "yukseklisans":
+        ed_level = "yuksek_lisans"
+
+    high_school_type = None
+    if ed_level == "ortaogretim":
+        if not program or "duz" in program.lower() or "lise" in program.lower():
+            high_school_type = "duz"
+        else:
+            high_school_type = "meslek"
+
+    q_repo = QualificationRepository(db_path)
+    programs, codes = q_repo.resolve_qualification_codes(
+        level=ed_level,
+        program=program,
+        high_school_type=high_school_type,
+        user_id=user_id,
+    )
+
+    kpss_records: list[UserKPSS] = []
+    if kpss_list:
+        for k_entry in kpss_list:
+            parts = k_entry.split(":")
+            year = int(parts[0]) if parts[0].isdigit() else 2024
+            k_type = parts[1].strip() if len(parts) > 1 and parts[1].strip() else None
+            score = float(parts[2].strip().replace(",", ".")) if len(parts) > 2 and parts[2].strip() else None
+            kpss_records.append(UserKPSS(user_id=user_id, kpss_year=year, kpss_type=k_type, kpss_score=score))
+
+    cities = [UserCity(user_id=user_id, city_name="TÜMÜ", is_all=True)]
+
+    return Profile(
+        user_id=user_id,
+        education_level=ed_level,
+        high_school_type=high_school_type,
+        programs=programs,
+        qualification_codes=codes,
+        kpss_records=kpss_records,
+        cities=cities,
+        allow_general=allow_general,
+    )

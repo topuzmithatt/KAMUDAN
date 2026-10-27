@@ -357,9 +357,10 @@ python -m kamudan.cli fetch-live --from-cache data/raw_cache/20261026-230000 --w
 
 ### 8. `explain` (Salt Okunur Pozisyon Eşleştirme Açıklayıcısı)
 Veritabanındaki tüm pozisyonları, kayıtlı veya geçici bir kullanıcı profiline göre değerlendirerek konsolda UTF-8 düz metin tablosu halinde listeler.
-- **Parametreler:** `--db <yol>` (zorunlu), `--telegram-id <id>` (DB'den profil seçimi) veya geçici profil geçersiz kılma bayrakları: `--seviye` (ortaogretim/onlisans/lisans), `--program "Bölüm Adı"`, `--kpss YIL:TUR:PUAN` (tekrarlanabilir), `--genel evet|hayir`.
+- **Parametreler:** `--db <yol>` (zorunlu), `--telegram-id / --id <id>` (DB'den profil seçimi) veya geçici profil geçersiz kılma bayrakları: `--seviye` (ortaogretim/onlisans/lisans), `--program "Bölüm Adı"`, `--kpss YIL:TUR:PUAN` (tekrarlanabilir), `--genel evet|hayir`.
+- **Bot Tutarlılığı:** Geçici profili botun kayıt akışıyla birebir aynı mantık ve fonksiyonlarla (`build_profile_from_specs`) kurar; program adından nitelik kodlarını çözer, genel nitelik kodunu (2001/3001/4001) otomatik atar ve şehir tercihini tümü yapar.
 - **Salt Okunur ve Güvenli:** Veritabanını kesinlikle salt okunur (`mode=ro`) açar; şema migrasyonu çalıştırmaz; şema v5 değilse açık bir Türkçe mesajla işlemi reddeder; DB'ye profil yazmaz.
-- **Çıktı Sütunları:** `İlan Kısa Adı | Pozisyon Başlığı | Durum | Gerekçe` (genel ilan tercihi nedeniyle gizlenenler de `GİZLİ` durumuyla gösterilir).
+- **Çıktı Sütunları:** `İlan Kısa Adı | Pozisyon Başlığı | Durum | Gerekçe`. Pozisyon başlığı sütunu terminal okunabilirliği için en fazla 70 karakterle sınırlandırılır (`...` ile kesilir). Genel ilan tercihi yüzünden gizlenen pozisyonlarda durum sütununda gerçek durum (`EŞLEŞİYOR`/`BELİRSİZ`/`UYUMSUZ`) gösterilirken gerekçenin başına `[gizli: genel ilan tercihi]` öneki eklenir.
 ```powershell
 # Kayıtlı Telegram profili ile değerlendirme:
 python -m kamudan.cli explain --db data/test.sqlite3 --telegram-id 12345678
@@ -381,7 +382,7 @@ python -m pytest
 python -m pytest -v
 ```
 
-Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı (Düzce, İTÜ, MARKA) ve sentetik pozisyonların eşleşme kurallarını, Türkçe tarih ve link biçimlerini, gerçek önizleme entegrasyonunu, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini (`status`, `fetch-live`, `explain`), kart başlığı numara temizliğini, tek satır kontrol edilmeyen şartlar özetini, inline "Şartların tamamı" detay dökümünü ve KPSS min puan eşiklerini denetler (158 test).
+Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı (Düzce, İTÜ, MARKA) ve sentetik pozisyonların eşleşme kurallarını, Türkçe tarih ve link biçimlerini, gerçek önizleme entegrasyonunu, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini (`status`, `fetch-live`, `explain`), bot-explain tutarlılığını, kart başlığı numara temizliğini, tek satır kontrol edilmeyen şartlar özetini, inline "Şartların tamamı" detay dökümünü ve KPSS min puan eşiklerini denetler (161 test).
 
 ---
 

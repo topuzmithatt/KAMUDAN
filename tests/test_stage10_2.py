@@ -62,6 +62,11 @@ def tmp_real_db(tmp_path: Path):
     )
     job_repo.upsert_job_detailed(job_m, pos_m)
 
+    from kamudan.services.qualification_service import QualificationService
+    from kamudan.repositories.qualification_repository import QualificationRepository
+    q_service = QualificationService(data_dir=Path("data"), repo=QualificationRepository(str(db_file)))
+    q_service.import_all()
+
     assert job_repo.count_positions() == 25
     return str(db_file)
 
@@ -134,8 +139,8 @@ def test_explain_profile_c_hidden_general_quotas(tmp_real_db, capsys):
     assert anestezi_line is not None
     assert "EŞLEŞİYOR" in anestezi_line
 
-    # General positions like KGG-1 must be GİZLİ
+    # General positions like KGG-1 must show real status (UYUMSUZ) and [gizli: genel ilan tercihi] prefix
     kgg_line = next((l for l in lines if "KGG-1" in l), None)
     assert kgg_line is not None
-    assert "GİZLİ" in kgg_line
-    assert "Genel ilan tercihi: gizli" in kgg_line
+    assert "UYUMSUZ" in kgg_line
+    assert "[gizli: genel ilan tercihi]" in kgg_line

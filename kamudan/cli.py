@@ -332,6 +332,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     explain_parser.add_argument(
         "--telegram-id",
+        "--id",
         type=int,
         default=None,
         help="Kayıtlı kullanıcı Telegram ID",
@@ -766,14 +767,14 @@ def format_explain_reason(res) -> str:
     """Produce a concise, single-line explanation for CLI explain output."""
     from kamudan.models import MatchingStatus
 
-    if res.is_general_quota_disallowed:
-        return "Genel ilan tercihi: gizli"
+    reasons = []
     if res.status == MatchingStatus.ESLESIYOR:
         prog_match = next((n for n in res.evidence_notes if n.startswith("program adı eşleşti: ")), None)
         if prog_match:
-            return f"Profil bilgilerinize göre eşleşiyor ({prog_match})"
-        return "Profil bilgilerinize göre eşleşiyor."
-    if res.status == MatchingStatus.UYUMSUZ:
+            base_reason = f"Profil bilgilerinize göre eşleşiyor ({prog_match})"
+        else:
+            base_reason = "Profil bilgilerinize göre eşleşiyor."
+    elif res.status == MatchingStatus.UYUMSUZ:
         reasons = []
         if "no_higher_education" in res.conflicted_fields:
             reasons.append("Yükseköğretim mezunu olmama şartı karşılanmıyor")
@@ -796,10 +797,10 @@ def format_explain_reason(res) -> str:
             reasons.append("KPSS puanınız ilanın aradığı en az puanın altında")
         if "city" in res.conflicted_fields:
             reasons.append("Şehir tercihleriniz dışındadır")
-        if "allow_general" in res.conflicted_fields:
-            reasons.append("Genel ilan tercihi: gizli")
-        return ", ".join(reasons) if reasons else "Şartlar uyuşmuyor"
-    if res.status in (MatchingStatus.BELIRSIZ, MatchingStatus.INCELEME_GEREKLI):
+        if "allow_general" in res.conflicted_fields and not reasons:
+            reasons.append("Genel kontenjan başvurusu kapalı")
+        base_reason = ", ".join(reasons) if reasons else "Şartlar uyuşmuyor"
+    elif res.status in (MatchingStatus.BELIRSIZ, MatchingStatus.INCELEME_GEREKLI):
         reasons = []
         if "education" in res.unverified_fields or "education_code" in res.unverified_fields:
             reasons.append("Öğrenim şartı ilandaki program listesiyle doğrulanamadı")
@@ -811,8 +812,21 @@ def format_explain_reason(res) -> str:
             reasons.append("KPSS puanı girilmemiş")
         if "city" in res.unverified_fields:
             reasons.append("İl bilgisi belirsiz")
-        return ", ".join(reasons) if reasons else "Belirsiz şartlar var"
-    return "İnceleme gerekli"
+        base_reason = ", ".join(reasons) if reasons else "Belirsiz şartlar var"
+    else:
+        base_reason = "İnceleme gerekli"
+
+    if res.is_general_quota_disallowed:
+        return f"[gizli: genel ilan tercihi] {base_reason}"
+    return base_reason
+
+
+def clean_display_title(title: str | None) -> str:
+    """Clean leading index digits from position title (e.g. '20260312 - ' -> '')."""
+    import re
+    if not title:
+        return ""
+    return re.sub(r"^\d+\s*[-–]\s*", "", title)
 
 
 def run_explain(
@@ -825,13 +839,7 @@ def run_explain(
 ) -> int:
     """Evaluate all positions in the database against a user profile (strictly read-only)."""
     import sqlite3
-    import re
     from kamudan.matching import MatchingEngine
-
-    def clean_display_title(title: str | None) -> str:
-        if not title:
-            return ""
-        return re.sub(r"^\d+\s*[-–]\s*", "", title)
     from kamudan.models import (
         Profile,
         UserCity,
@@ -873,55 +881,16 @@ def run_explain(
     uid = telegram_id or 1
 
     if has_flags or not telegram_id:
-        level = seviye or "lisans"
-        if level == "yukseklisans":
-            level = "yuksek_lisans"
+        from kamudan.repositories.user_repository import build_profile_from_specs
+
         allow_gen = (genel != "hayir")
-
-        programs = [UserProgram(user_id=uid, program_name=program)] if program else []
-        q_repo = QualificationRepository(str(target_path))
-        user_codes = []
-        if program:
-            try:
-                found = q_repo.find_codes_by_program(program, level=level)
-                for c in found:
-                    user_codes.append(UserQualificationCode(user_id=uid, code=c.code, source_type="program"))
-            except Exception:
-                pass
-
-        if allow_gen:
-            if level == "ortaogretim":
-                user_codes.append(UserQualificationCode(user_id=uid, code="2001", source_type="general"))
-            elif level == "onlisans":
-                user_codes.append(UserQualificationCode(user_id=uid, code="3001", source_type="general"))
-            elif level == "lisans":
-                user_codes.append(UserQualificationCode(user_id=uid, code="4001", source_type="general"))
-
-        high_school_type = None
-        if level == "ortaogretim":
-            if not program or "duz" in program.lower() or "lise" in program.lower():
-                high_school_type = "duz"
-            else:
-                high_school_type = "meslek"
-
-        kpss_records = []
-        if kpss_list:
-            for k_entry in kpss_list:
-                parts = k_entry.split(":")
-                year = int(parts[0]) if parts[0].isdigit() else 2024
-                k_type = parts[1].strip() if len(parts) > 1 and parts[1].strip() else None
-                score = float(parts[2].strip().replace(",", ".")) if len(parts) > 2 and parts[2].strip() else None
-                kpss_records.append(UserKPSS(user_id=uid, kpss_year=year, kpss_type=k_type, kpss_score=score))
-
-        profile = Profile(
-            user_id=uid,
-            education_level=level,
-            high_school_type=high_school_type,
-            programs=programs,
-            qualification_codes=user_codes,
-            kpss_records=kpss_records,
-            cities=[UserCity(user_id=uid, city_name="TÜMÜ", is_all=True)],
+        profile = build_profile_from_specs(
+            level=seviye,
+            program=program,
+            kpss_list=kpss_list,
             allow_general=allow_gen,
+            user_id=uid,
+            db_path=str(target_path),
         )
     else:
         u_repo = UserRepository(str(target_path))
@@ -941,7 +910,9 @@ def run_explain(
         for pos in job.positions:
             res = engine.match(profile, pos)
             display_title = clean_display_title(pos.advertisement_title or pos.title)
-            status_text = "GİZLİ" if res.is_general_quota_disallowed else res.status.value
+            if len(display_title) > 70:
+                display_title = display_title[:67] + "..."
+            status_text = res.status.value
             reason_text = format_explain_reason(res)
             rows.append((short_inst, display_title, status_text, reason_text))
 

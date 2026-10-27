@@ -10,7 +10,7 @@ import sqlite3
 from typing import Sequence
 
 from kamudan.database import get_db_connection
-from kamudan.models import Qualification
+from kamudan.models import Qualification, UserProgram, UserQualificationCode
 
 
 def normalize_tr(text: str) -> str:
@@ -219,3 +219,69 @@ class QualificationRepository:
             graduate_field_codes=json.loads(row["graduate_field_codes"] or "[]"),
             source_version=row["source_version"],
         )
+
+    def find_codes_by_program(self, program: str, level: str | None = None) -> list[Qualification]:
+        """Lookup qualifications matching a program name."""
+        norm_prog = normalize_tr(program)
+        with get_db_connection(self.db_path) as conn:
+            cursor = conn.cursor()
+            if level:
+                cursor.execute(
+                    "SELECT id, level, code, education_condition_raw, field_code, branch_no, field_branch_name, program_names_derived, graduate_field_codes, source_version FROM qualifications WHERE level = ?",
+                    (level,),
+                )
+            else:
+                cursor.execute(
+                    "SELECT id, level, code, education_condition_raw, field_code, branch_no, field_branch_name, program_names_derived, graduate_field_codes, source_version FROM qualifications"
+                )
+            results = []
+            for row in cursor.fetchall():
+                progs = json.loads(row["program_names_derived"] or "[]")
+                if any(norm_prog == normalize_tr(p) or norm_prog in normalize_tr(p) for p in progs):
+                    results.append(self._row_to_model(row))
+            return results
+
+    def resolve_qualification_codes(
+        self,
+        level: str,
+        program: str | None = None,
+        high_school_type: str | None = None,
+        user_id: int = 1,
+    ) -> tuple[list[UserProgram], list[UserQualificationCode]]:
+        """Resolve program and qualification codes matching bot profile creation logic."""
+        programs: list[UserProgram] = []
+        codes: list[UserQualificationCode] = []
+
+        if level == "ortaogretim":
+            is_duz = False
+            if high_school_type == "duz":
+                is_duz = True
+            elif not program or "duz" in program.lower() or "lise" in program.lower():
+                is_duz = True
+
+            if is_duz:
+                programs.append(UserProgram(user_id=user_id, program_name=program or "Düz Lise", status="confirmed"))
+                codes.append(UserQualificationCode(user_id=user_id, code="2001", source_type="general_2001_3001_4001"))
+            else:
+                meslek_name = program or "Meslek Lisesi"
+                programs.append(UserProgram(user_id=user_id, program_name=meslek_name, status="confirmed"))
+                matches = self.search_vocational_field(meslek_name)
+                matched_codes = sorted({q.code for q in matches})
+                for c in matched_codes:
+                    codes.append(UserQualificationCode(user_id=user_id, code=c, source_type="high_school"))
+                codes.append(UserQualificationCode(user_id=user_id, code="2001", source_type="general_2001_3001_4001"))
+        else:
+            if program:
+                results = self.search_programs(level, program)
+                if results:
+                    matched_name, code, _ = results[0]
+                    programs.append(UserProgram(user_id=user_id, program_name=matched_name, status="confirmed"))
+                    codes.append(UserQualificationCode(user_id=user_id, code=code, source_type="program"))
+                else:
+                    programs.append(UserProgram(user_id=user_id, program_name=program, status="unresolved"))
+
+            gen_code = "3001" if level == "onlisans" else ("4001" if level == "lisans" else None)
+            if gen_code:
+                codes.append(UserQualificationCode(user_id=user_id, code=gen_code, source_type="general_2001_3001_4001"))
+
+        return programs, codes
