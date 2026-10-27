@@ -253,6 +253,8 @@ def print_summary_table(
     errors: list[tuple[str, str]],
     is_cache: bool = False,
     cached_total: int | None = None,
+    unresolved_level: int = 0,
+    unresolved_program: int = 0,
 ) -> None:
     """Display final summary table of the fetch-live run."""
     print("\n" + "=" * 55)
@@ -276,6 +278,8 @@ def print_summary_table(
 
     print("-" * 55)
     print(f"Ayrıştırılan Toplam Pozisyon:          {total_positions}")
+    print(f"  - Düzey Belirlenemeyen:              {unresolved_level}")
+    print(f"  - Program Listesi Çözülemeyen (Düzey Belirli): {unresolved_program}")
     print(f"Öğrenim Koşulu Çözülemeyen (UNRESOLVED): {unresolved_positions}")
     print("-" * 55)
 
@@ -327,10 +331,11 @@ def process_jobs_pipeline(
     jobs_data: list[tuple[dict[str, Any], list[dict[str, Any]] | dict[str, Any], dict[str, Any] | None]],
     write: bool = False,
     db_path: str | None = None,
-) -> tuple[int, int]:
+) -> tuple[int, int, int, int]:
     """Adapt parsed jobs, write to database if requested, and count positions."""
     total_positions = 0
-    unresolved_positions = 0
+    unresolved_level = 0
+    unresolved_program = 0
 
     q_repo = QualificationRepository(db_path) if (write and db_path) else QualificationRepository()
     adapter = KariyerKapisiAdapter(qualification_repo=q_repo)
@@ -359,10 +364,14 @@ def process_jobs_pipeline(
 
         total_positions += len(positions)
         for p in positions:
-            if p.is_education_unresolved or (
+            is_unres = p.is_education_unresolved or (
                 p.education_condition_tree and p.education_condition_tree.get("node_type") == "UNRESOLVED"
-            ):
-                unresolved_positions += 1
+            )
+            if is_unres:
+                if not p.education_level:
+                    unresolved_level += 1
+                else:
+                    unresolved_program += 1
 
         if write and j_repo is not None:
             res = j_repo.upsert_job_detailed(job, positions)
@@ -380,7 +389,8 @@ def process_jobs_pipeline(
             print(f"  - Pozisyonlar:  {len(positions)} adet")
             print(f"  - Son Başvuru:  {job.application_end or 'belirtilmemiş'}")
 
-    return total_positions, unresolved_positions
+    unresolved_positions = unresolved_level + unresolved_program
+    return total_positions, unresolved_positions, unresolved_level, unresolved_program
 
 
 def run_live_fetch(
@@ -508,7 +518,7 @@ def run_live_fetch(
             jobs_data.append((item, pos_data, preview_data))
 
         # Process through pipeline
-        total_pos, unres_pos = process_jobs_pipeline(jobs_data, write=write, db_path=db_path)
+        total_pos, unres_pos, unres_lvl, unres_prog = process_jobs_pipeline(jobs_data, write=write, db_path=db_path)
 
         # Update cooldown upon successful run
         update_cooldown(cache_root)
@@ -520,6 +530,8 @@ def run_live_fetch(
             skipped_counts=skipped_counts,
             total_positions=total_pos,
             unresolved_positions=unres_pos,
+            unresolved_level=unres_lvl,
+            unresolved_program=unres_prog,
             errors=errors,
         )
         print(f"\nHam yanıtlar önbelleğe kaydedildi: {session_dir}")
@@ -613,7 +625,7 @@ def run_from_cache(
                 preview_data = json.load(f)
         jobs_data.append((it, pos_data, preview_data))
 
-    total_pos, unres_pos = process_jobs_pipeline(jobs_data, write=write, db_path=db_path)
+    total_pos, unres_pos, unres_lvl, unres_prog = process_jobs_pipeline(jobs_data, write=write, db_path=db_path)
 
     print_summary_table(
         total_listed=total_listed,
@@ -621,6 +633,8 @@ def run_from_cache(
         skipped_counts=skipped_counts,
         total_positions=total_pos,
         unresolved_positions=unres_pos,
+        unresolved_level=unres_lvl,
+        unresolved_program=unres_prog,
         errors=errors,
         is_cache=True,
         cached_total=cached_total,
