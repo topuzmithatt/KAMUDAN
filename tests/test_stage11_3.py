@@ -11,6 +11,7 @@ from kamudan.handlers.ilanlar_handler import (
 )
 from kamudan.matching import MatchingEngine, MatchingStatus
 from kamudan.models import Job, JobPosition
+from kamudan.repositories.job_repository import JobRepository
 from kamudan.repositories.qualification_repository import QualificationRepository
 from kamudan.repositories.user_repository import build_profile_from_specs
 from kamudan.scrapers.kariyer_kapisi_adapter import KariyerKapisiAdapter
@@ -322,9 +323,13 @@ def test_stage11_5_sorun_b_c_clause_evaluation(
         reason = format_explain_reason(res)
         if name == "BDDK":
             bddk_count += 1
-            assert res.status == MatchingStatus.BELIRSIZ
-            assert any("İlanın (c) bendi kapsamında olabilir" in n for n in res.evidence_notes)
-            assert "İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun" in reason
+            if "3 Kat" in (pos.advertisement_title or ""):
+                assert res.status == MatchingStatus.UYUMSUZ
+                assert "Bu pozisyon yalnızca (b) bendindeki bölüm mezunlarına açık (3 kat tavan)" in reason
+            else:
+                assert res.status == MatchingStatus.BELIRSIZ
+                assert any("İlanın (c) bendi kapsamında olabilir" in n for n in res.evidence_notes)
+                assert "İlanın (c) bendi kapsamında olabilir (2 kat tavan); ilan metnini okuyun" in reason
         elif name == "Galatasaray":
             gs_count += 1
             assert res.status == MatchingStatus.BELIRSIZ
@@ -355,3 +360,65 @@ def test_stage11_5_sorun_b_c_clause_evaluation(
             res = engine.match(p_onlisans, pos)
             assert res.status == MatchingStatus.UYUMSUZ
             assert "education_level" in res.conflicted_fields
+
+
+def test_stage12_1_bddk_wage_ceiling_distinction(
+    test_db_path: str,
+    all_10_real_positions: list[tuple[str, JobPosition, Job]],
+):
+    """
+    Stage 12.1 BDDK 2 kat / 3 kat wage ceiling distinction:
+    - Lisans Makine Mühendisliği -> Kıdemli Siber (3 kat) and Kıdemli Yazılım (3 kat) UYUMSUZ, 4 others BELİRSİZ.
+    - Lisans Bilgisayar Mühendisliği -> All 6 EŞLEŞİYOR.
+    - Ön lisans Bilgisayar Programcılığı -> All 6 UYUMSUZ.
+    """
+    engine = MatchingEngine()
+    bddk_positions = [pos for name, pos, _ in all_10_real_positions if name == "BDDK"]
+    assert len(bddk_positions) == 6
+
+    p_makine = build_profile_from_specs(
+        level="lisans",
+        program="Makine Mühendisliği",
+        kpss_list=["2026:P3:85.0"],
+        allow_general=True,
+        db_path=test_db_path,
+    )
+    p_bilgisayar = build_profile_from_specs(
+        level="lisans",
+        program="Bilgisayar Mühendisliği",
+        kpss_list=["2026:P3:85.0"],
+        allow_general=True,
+        db_path=test_db_path,
+    )
+    p_onlisans = build_profile_from_specs(
+        level="onlisans",
+        program="Bilgisayar Programcılığı",
+        kpss_list=["2024:P93:85.63"],
+        allow_general=True,
+        db_path=test_db_path,
+    )
+
+    makine_uyumsuz = []
+    makine_belirsiz = []
+    for pos in bddk_positions:
+        res_m = engine.match(p_makine, pos)
+        if res_m.status == MatchingStatus.UYUMSUZ:
+            makine_uyumsuz.append(pos)
+            assert any("yalnızca (b) bendindeki" in n for n in res_m.evidence_notes)
+        elif res_m.status == MatchingStatus.BELIRSIZ:
+            makine_belirsiz.append(pos)
+            assert any("İlanın (c) bendi kapsamında olabilir (2 kat tavan)" in n for n in res_m.evidence_notes)
+
+        res_b = engine.match(p_bilgisayar, pos)
+        assert res_b.status == MatchingStatus.ESLESIYOR
+
+        res_o = engine.match(p_onlisans, pos)
+        assert res_o.status == MatchingStatus.UYUMSUZ
+        assert "education_level" in res_o.conflicted_fields
+
+    assert len(makine_uyumsuz) == 2
+    assert len(makine_belirsiz) == 4
+    uyumsuz_titles = [p.title.upper() for p in makine_uyumsuz]
+    assert any("SİBER" in t or "SIBER" in t for t in uyumsuz_titles)
+    assert any("YAZILIM" in t for t in uyumsuz_titles)
+

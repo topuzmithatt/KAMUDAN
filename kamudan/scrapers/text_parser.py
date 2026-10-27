@@ -57,6 +57,7 @@ class ParsedJobPosition:
     kpss_is_ranking_only: bool = False
     kpss_ranking_desc: str | None = None
     has_c_clause: bool = False
+    has_c_clause_2x_limit: bool = False
     quota: int | None = None
     city: str | None = None
     district: str | None = None
@@ -114,6 +115,18 @@ def has_c_clause_education(text: str) -> bool:
     """Check if announcement text specifies broad clause (c) education scope."""
     norm = normalize_tr(text)
     return bool(C_CLAUSE_REGEX.search(norm))
+
+
+C_CLAUSE_2X_REGEX = re.compile(
+    r"tavan[ıi]n[ıi]n\s*2\s*kat[ıi]\s*i[çc]in\s*ba[şs]vuru\s*yapabilirler",
+    re.IGNORECASE,
+)
+
+
+def has_c_clause_2x_limit_check(text: str) -> bool:
+    """Check if announcement restricts clause (c) graduates specifically to 2x wage ceiling."""
+    norm = normalize_tr(text)
+    return bool(C_CLAUSE_2X_REGEX.search(norm))
 
 
 def is_informative_line(norm_line: str) -> bool:
@@ -531,6 +544,9 @@ class PositionTextParser:
 
             if has_c_clause_education(full_to_check):
                 parsed.has_c_clause = True
+
+            if has_c_clause_2x_limit_check(full_to_check):
+                parsed.has_c_clause_2x_limit = True
 
             # Multi-year or single year in preview
             if not parsed.kpss_years:

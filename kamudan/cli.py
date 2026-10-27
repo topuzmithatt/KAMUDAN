@@ -794,7 +794,10 @@ def format_explain_reason(res) -> str:
             else:
                 reasons.append("Eğitim düzeyi uyumsuz")
         if "education" in res.conflicted_fields:
-            if any("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır" in n for n in res.evidence_notes):
+            b_only_note = next((n for n in res.evidence_notes if "yalnızca (b) bendindeki" in n), None)
+            if b_only_note:
+                reasons.append(b_only_note.rstrip("."))
+            elif any("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır" in n for n in res.evidence_notes):
                 reasons.append("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır")
             elif any("Bölümünüz ilandaki program listesinde yok" in n for n in res.evidence_notes):
                 reasons.append("Bölümünüz ilandaki program listesinde yok")
@@ -819,7 +822,7 @@ def format_explain_reason(res) -> str:
             c_clause_note = next((n for n in res.evidence_notes if "İlanın (c) bendi kapsamında olabilir" in n), None)
             unres_note = next((n for n in res.evidence_notes if "nitelik tablosuyla eşleştirilemedi" in n), None)
             if c_clause_note:
-                reasons.append("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun")
+                reasons.append(c_clause_note.rstrip("."))
             elif unres_note:
                 reasons.append(unres_note)
             else:

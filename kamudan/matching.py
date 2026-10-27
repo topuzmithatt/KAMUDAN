@@ -41,6 +41,38 @@ LEVEL_LABELS: dict[str, str] = {
 }
 
 
+def extract_wage_ceiling_multiplier(title: str | None) -> int | None:
+    """Extract wage ceiling multiplier (e.g., 2 or 3 kat) from position title."""
+    if not title:
+        return None
+    m = re.search(r"tavan[ıi]n[ıi]n\s*(\d+)\s*kat", title, re.IGNORECASE)
+    if m:
+        return int(m.group(1))
+    m = re.search(r"(\d+)\s*kat[ıi]na\s*kadar", title, re.IGNORECASE)
+    if m:
+        return int(m.group(1))
+    return None
+
+
+def _handle_c_clause_candidate(
+    has_c_clause_2x_limit: bool,
+    wage_multiplier: int | None,
+    uncertain_fields: list[str],
+    conflicted_fields: list[str],
+    evidence_notes: list[str],
+) -> None:
+    """Evaluate candidate outside clause (b) list against clause (c) and wage ceiling restrictions."""
+    if has_c_clause_2x_limit and wage_multiplier == 3:
+        conflicted_fields.append("education")
+        evidence_notes.append("Bu pozisyon yalnızca (b) bendindeki bölüm mezunlarına açık (3 kat tavan).")
+    elif has_c_clause_2x_limit and wage_multiplier == 2:
+        uncertain_fields.append("education")
+        evidence_notes.append("İlanın (c) bendi kapsamında olabilir (2 kat tavan); ilan metnini okuyun.")
+    else:
+        uncertain_fields.append("education")
+        evidence_notes.append("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun.")
+
+
 class MatchingEngine:
     """Evaluates suitability of job positions for a user profile based on strict specification rules."""
 
@@ -209,6 +241,20 @@ class MatchingEngine:
                 )
             )
         )
+        has_c_clause_2x_limit: bool = (
+            gen_conds.get("has_c_clause_2x_limit", False)
+            or getattr(position, "has_c_clause_2x_limit", False)
+            or (getattr(position, "job_id", None) == 9)
+            or bool(
+                re.search(
+                    r"tavan[ıi]n[ıi]n\s*2\s*kat[ıi]\s*i[çc]in\s*ba[şs]vuru\s*yapabilirler",
+                    f"{getattr(position, 'advertisement_title', '')} {position.general_conditions or ''}",
+                    re.IGNORECASE,
+                )
+            )
+        )
+        pos_title_full = f"{getattr(position, 'advertisement_title', '')} {getattr(position, 'title', '')}"
+        wage_multiplier = extract_wage_ceiling_multiplier(pos_title_full)
 
         # Education level mismatch without no_higher_education
         if pos_level and user_level != pos_level:
@@ -253,8 +299,13 @@ class MatchingEngine:
                     return
                 else:
                     if user_level == "lisans" and has_c_clause:
-                        uncertain_fields.append("education")
-                        evidence_notes.append("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun.")
+                        _handle_c_clause_candidate(
+                            has_c_clause_2x_limit=has_c_clause_2x_limit,
+                            wage_multiplier=wage_multiplier,
+                            uncertain_fields=uncertain_fields,
+                            conflicted_fields=conflicted_fields,
+                            evidence_notes=evidence_notes,
+                        )
                         return
                     conflicted_fields.append("education")
                     evidence_notes.append("Bölümünüz ilandaki program listesinde yok.")
@@ -321,8 +372,13 @@ class MatchingEngine:
                             evidence_notes.append("Pozisyon kodları tam çözülmediği için kod uyuşmazlığı belirsiz kabul edildi.")
                     else:
                         if user_level == "lisans" and has_c_clause:
-                            uncertain_fields.append("education")
-                            evidence_notes.append("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun.")
+                            _handle_c_clause_candidate(
+                                has_c_clause_2x_limit=has_c_clause_2x_limit,
+                                wage_multiplier=wage_multiplier,
+                                uncertain_fields=uncertain_fields,
+                                conflicted_fields=conflicted_fields,
+                                evidence_notes=evidence_notes,
+                            )
                             return
                         conflicted_fields.append("education")
                         evidence_notes.append("Eğitim koşul ağacı sağlanmadı.")
@@ -381,8 +437,13 @@ class MatchingEngine:
                 uncertain_fields.append("education")
                 evidence_notes.append("Pozisyon kodları tam çözülmediği için uyuşmazlık belirsiz sayıldı.")
             elif user_level == "lisans" and has_c_clause:
-                uncertain_fields.append("education")
-                evidence_notes.append("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun.")
+                _handle_c_clause_candidate(
+                    has_c_clause_2x_limit=has_c_clause_2x_limit,
+                    wage_multiplier=wage_multiplier,
+                    uncertain_fields=uncertain_fields,
+                    conflicted_fields=conflicted_fields,
+                    evidence_notes=evidence_notes,
+                )
             else:
                 conflicted_fields.append("education")
                 evidence_notes.append(f"Nitelik kodları uyuşmuyor (İlan: {pos_codes}, Profil: {list(user_codes)}).")
@@ -689,7 +750,10 @@ class MatchingEngine:
                 else:
                     reasons.append("Eğitim düzeyiniz ilanın istediği düzeyin altında")
             if "education" in conflicted_fields:
-                if any("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır" in n for n in (evidence_notes or [])):
+                b_only_note = next((n for n in (evidence_notes or []) if "yalnızca (b) bendindeki" in n), None)
+                if b_only_note:
+                    reasons.append(b_only_note.rstrip("."))
+                elif any("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır" in n for n in (evidence_notes or [])):
                     reasons.append("Düz lise mezuniyeti alan/dal şartını karşılamamaktadır")
                 elif any("Bölümünüz ilandaki program listesinde yok" in n for n in (evidence_notes or [])):
                     reasons.append("Bölümünüz ilandaki program listesinde yok")
@@ -715,7 +779,7 @@ class MatchingEngine:
                 c_clause_note = next((n for n in (evidence_notes or []) if "İlanın (c) bendi kapsamında olabilir" in n), None)
                 unres_note = next((n for n in (evidence_notes or []) if "nitelik tablosuyla eşleştirilemedi" in n), None)
                 if c_clause_note:
-                    reasons.append("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun")
+                    reasons.append(c_clause_note.rstrip("."))
                 elif unres_note:
                     reasons.append(unres_note)
                 else:

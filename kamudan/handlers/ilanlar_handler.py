@@ -198,8 +198,9 @@ def _format_unverified_conflicted_fields(res: MatchResult) -> str:
 
     for f in res.unverified_fields:
         if f == "education":
-            if any("İlanın (c) bendi kapsamında olabilir" in n for n in res.evidence_notes):
-                unv_conf.append("Belirsiz: İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun")
+            c_note = next((n for n in res.evidence_notes if "İlanın (c) bendi kapsamında olabilir" in n), None)
+            if c_note:
+                unv_conf.append(f"Belirsiz: {c_note.rstrip('.')}")
             else:
                 unv_conf.append("Belirsiz: Öğrenim şartı ilandaki program listesiyle doğrulanamadı")
         elif f == "education_level":
@@ -224,7 +225,11 @@ def _format_unverified_conflicted_fields(res: MatchResult) -> str:
 
     for f in res.conflicted_fields:
         if f == "education":
-            unv_conf.append("Uyumsuz: Öğrenim Şartı (nitelik/program uyuşmuyor)")
+            b_note = next((n for n in res.evidence_notes if "yalnızca (b) bendindeki" in n), None)
+            if b_note:
+                unv_conf.append(f"Uyumsuz: {b_note.rstrip('.')}")
+            else:
+                unv_conf.append("Uyumsuz: Öğrenim Şartı (nitelik/program uyuşmuyor)")
         elif f == "education_level":
             unv_conf.append("Uyumsuz: Eğitim Düzeyiniz İlanın Altında")
         elif f == "education_code":
