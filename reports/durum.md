@@ -18,6 +18,12 @@ KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, determinis
 ## 📊 Özellik Durum Matrisi
 
 ### 1. Tamamlanan ve Test Edilen Özellikler (Done & Tested)
+- **10 Gerçek İlan: Önbellek Modu, Yeni Fixture'lar ve Ayrıştırıcı İyileştirmesi (Aşama 11):**
+  - **Önbellek Modu (`--from-cache`):** `--max-ilan` varsayılan sınırı (3) önbellek modunda kaldırıldı; açıkça verilmedikçe klasördeki tüm ilanlar işlenir ve dürüst sayaçlar basılır ("Önbellekte N ilan, M işlendi").
+  - **Explain İyileştirmeleri:** Çıktı sonuna özet sayaç satırı eklendi (`Toplam: N | EŞLEŞİYOR a | BELİRSİZ b | UYUMSUZ c`); büyük/küçük harf duyarsız `--durum EŞLEŞİYOR,BELİRSİZ` filtresi getirildi.
+  - **Öğrenim Düzeyi Algılama ve Hiyerarşi:** Program listesi çözülemese dahi ilanın aradığı asgari düzey tespit edilir; adayın öğrenim düzeyi ilanın düzeyinden düşükse doğrudan `UYUMSUZ` yapılır ("İlan lisans düzeyi istiyor, profiliniz ön lisans").
+  - **Yeni Şart Kategorileri:** Deneyim, Yabancı Dil, ALES, Sertifika ve Güvenlik Soruşturması şartları ayrıştırıldı; kartlarda `📋 Kontrol edilmeyen` ve `⚠️ Başvurmadan önce kendiniz kontrol edin` satırlarına, "Şartların tamamı" detayında ilgili başlıklarına eklendi.
+  - **Gerçek İlan Kapsamı:** 7 yeni kurum fixture'ı (TSF, TAK Bilişim, Batı Akdeniz, KGK, TAK Uzman Yrd, BDDK, Galatasaray) eklendi; çözülemeyen öğrenim şartı sayısı 17'den 0'a indirildi; test sayısı 173'e ulaştı.
 - **Gerçek İlan Sonrası Düzeltmeler ve Kompakt Arayüz (Aşama 10):**
   - **Ayrıştırıcı Düzeltmeleri (A1-A7):**
     - A1: İTÜ DP-1 "Lise veya dengi okul mezunu olmak" gibi genel ortaöğretim metinleri tanınarak 2001 nitelik kodu atandı; Düz Lise profili ile `EŞLEŞİYOR`.

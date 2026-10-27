@@ -336,7 +336,7 @@ Kariyer Kapısı'nın herkese açık API uç noktalarını (`GetIseAlimPage`, `G
 - Ham yanıtlar `data/raw_cache/<YYYYMMDD-HHMMSS>/` altına kaydedilir (`liste.json`, `<guid>_onizleme.json`, `<guid>_altilanlar.json`).
 - Yanıt gövdeleri asla loglanmaz; yalnızca durum kodu, süre ve bayt sayısı loglanır.
 - Varsayılan olarak DB'ye yazmaz; `--write --db <test_db>` ile yalnızca test DB'ye yazar; üretim DB'sine (`KAMUDAN_DB`) yazmayı kesinlikle reddeder.
-- `--from-cache <klasör>` ile önbellekteki dosyalar ağ çağrısı olmaksızın çevrimdışı işlenebilir.
+- `--from-cache <klasör>` ile önbellekteki dosyalar ağ çağrısı olmaksızın çevrimdışı işlenebilir. Önbellek modunda `--max-ilan` açıkça belirtilmedikçe klasördeki tüm ilanlar işlenir; açıkça verilirse sınır uygulanır ve sayaçlar dürüst raporlanır ("Önbellekte N ilan, M işlendi").
 
 ```powershell
 # Kuru çalışma (ağ yok):
@@ -351,22 +351,26 @@ python -m kamudan.cli fetch-live --confirm-live --max-ilan 2 --write --db data/t
 # 30 dakikalık bekleme süresini aşma:
 python -m kamudan.cli fetch-live --confirm-live --force
 
-# Çevrimdışı önbellekten test veritabanına aktarma:
-python -m kamudan.cli fetch-live --from-cache data/raw_cache/20261026-230000 --write --db data/test_live.sqlite3
+# Çevrimdışı önbellekten test veritabanına aktarma (klasördeki tüm ilanlar):
+python -m kamudan.cli fetch-live --from-cache data/raw_cache/20261027-103934 --write --db data/test_live.sqlite3
 ```
 
 ### 8. `explain` (Salt Okunur Pozisyon Eşleştirme Açıklayıcısı)
 Veritabanındaki tüm pozisyonları, kayıtlı veya geçici bir kullanıcı profiline göre değerlendirerek konsolda UTF-8 düz metin tablosu halinde listeler.
 - **Kayıtlı Profil Yükleme:** Botun `/ilanlar` işleyicisinin kullandığı repository yöntemi (`UserRepository.get_profile`) ile birebir aynı yoldan profili eksiksiz yükler (öğrenim seviyesi, programlar, nitelik kodları, KPSS kayıtları, şehir ve genel ilan tercihleri). Veritabanında tek kullanıcı varsa `--telegram-id` belirtilmeden bayraksız çalıştırıldığında o profil otomatik seçilir; birden fazla kullanıcı varsa kullanıcılar listelenerek `--telegram-id` istenir; kullanıcı yoksa açık bir hata verilir.
-- **Profil Başlığı:** Tablo çıktısından önce kullanılan profilin tüm parametrelerini ve kaynağını (`kayıtlı: telegram-id X` veya `bayraklardan`) özetleyen net bir başlık bloğu dökülür.
+- **Profil Başlığı ve Özet Sayaç:** Tablo çıktısından önce kullanılan profilin tüm parametrelerini ve kaynağını (`kayıtlı: telegram-id X` veya `bayraklardan`) özetleyen net bir başlık bloğu, tablonun sonunda ise toplam ve durum bazında özet sayaç satırı dökülür (`Toplam: N | EŞLEŞİYOR a | BELİRSİZ b | UYUMSUZ c`).
+- **Durum Süzgeci (`--durum`):** Sonuçları belirli durumlara göre filtrelemek için virgülle ayrılmış büyük/küçük harf duyarsız `--durum EŞLEŞİYOR,BELİRSİZ` bayrağı desteklenir (varsayılan tümü).
 - **Sessiz Hata Politikası:** Kod tabanında programlama hatalarını yutan `except Exception: pass` blokları kaldırılmıştır; beklenmeyen hatalar yutulmaz, `logger.warning` ile PII/token içermeksizin hata tipi kaydedilir ve açık Türkçe hata mesajıyla sonlandırılır.
-- **Parametreler:** `--db <yol>` (zorunlu), `--telegram-id / --id <id>` (DB'den profil seçimi) veya geçici profil geçersiz kılma bayrakları: `--seviye` (ortaogretim/onlisans/lisans), `--program "Bölüm Adı"`, `--kpss YIL:TUR:PUAN` (tekrarlanabilir), `--genel evet|hayir`.
+- **Parametreler:** `--db <yol>` (zorunlu), `--telegram-id / --id <id>` (DB'den profil seçimi), `--durum` (durum süzgeci) veya geçici profil geçersiz kılma bayrakları: `--seviye` (ortaogretim/onlisans/lisans), `--program "Bölüm Adı"`, `--kpss YIL:TUR:PUAN` (tekrarlanabilir), `--genel evet|hayir`.
 - **Bot Tutarlılığı:** Geçici profili botun kayıt akışıyla birebir aynı mantık ve fonksiyonlarla (`build_profile_from_specs`) kurar; program adından nitelik kodlarını çözer, genel nitelik kodunu (2001/3001/4001) otomatik atar ve şehir tercihini tümü yapar.
 - **Salt Okunur ve Güvenli:** Veritabanını kesinlikle salt okunur (`mode=ro`) açar; şema migrasyonu çalıştırmaz; şema v5 değilse açık bir Türkçe mesajla işlemi reddeder; DB'ye profil yazmaz.
 - **Çıktı Sütunları:** `İlan Kısa Adı | Pozisyon Başlığı | Durum | Gerekçe`. Pozisyon başlığı sütunu terminal okunabilirliği için en fazla 70 karakterle sınırlandırılır (`...` ile kesilir). Genel ilan tercihi yüzünden gizlenen pozisyonlarda durum sütununda gerçek durum (`EŞLEŞİYOR`/`BELİRSİZ`/`UYUMSUZ`) gösterilirken gerekçenin başına `[gizli: genel ilan tercihi]` öneki eklenir.
 ```powershell
 # Tek kayıtlı profil bulunan veritabanında doğrudan (bayraksız):
 python -m kamudan.cli explain --db data/test_live.sqlite3
+
+# Eşleşen veya belirsiz pozisyonları süzerek:
+python -m kamudan.cli explain --db data/test_live.sqlite3 --durum EŞLEŞİYOR,BELİRSİZ
 
 # Kayıtlı Telegram profili belirterek:
 python -m kamudan.cli explain --db data/test.sqlite3 --telegram-id 12345678
@@ -459,6 +463,10 @@ python -m kamudan.bot
    Lisans KPSS her yıl yapılmakla birlikte B grubu alımlarda çift yıllar (2024, 2026), önlisans ve ortaöğretim ise yalnızca çift yıllarda geçerlidir. İlanın aradığı yıl ile kullanıcının sınav yılı bu kurallara göre kıyaslanır. İlanda sınavsız aşama (`sinavsizAsama=1`, örn: Eczacı kadroları) varsa KPSS zorunluluğu aranmaz (`kpss_required = False`).
 7. **KPSS En Düşük Puan Eşiği:**
    İlan metninde taban puan koşulu varsa (örn: "2024 KPSS P94 puan türünden 55 ve üzeri puan almış olmak"), kullanıcının ilgili yıl/tür kaydındaki puanı bu eşiğin altındaysa pozisyon `UYUMSUZ` ("KPSS puanınız ilanın aradığı en az puanın altında"), adayın profilinde puan girilmemişse `BELİRSİZ` olarak sonuçlandırılır.
+8. **Öğrenim Düzeyi Hiyerarşisi:**
+   İlandaki program listesi resmi nitelik tablosuyla eşleştirilemese dahi, ilanın aradığı asgari öğrenim düzeyi (ortaöğretim < önlisans < lisans < yüksek lisans) ayrıştırılır. Adayın öğrenim düzeyi ilanın asgari düzeyinin altındaysa pozisyon doğrudan `UYUMSUZ` yapılır ("İlan lisans düzeyi istiyor, profiliniz ön lisans").
+9. **Yeni Kontrol Edilmeyen Şart Kategorileri (Deneyim, Yabancı Dil, ALES, Sertifika):**
+   İlan metnindeki tecrübe/deneyim ("en az N yıl mesleki tecrübe"), yabancı dil (YDS/e-YDS puanı), ALES gereksinimleri ve güvenlik soruşturması şartları ayrıştırılır. Bu şartlar adayın profilinde henüz bulunmadığından eşleşme durumunu değiştirmez; ancak özet kartta (`📋 Kontrol edilmeyen`, `⚠️ Başvurmadan önce kendiniz kontrol edin`) ve "Şartların tamamı" detay görünümünde adayın dikkatine açıkça sunulur.
 
 ---
 
