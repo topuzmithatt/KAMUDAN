@@ -1,0 +1,202 @@
+"""Tests for Stage 11.3: Verification of new fixtures, level evaluation, and uncontrolled categories."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from kamudan.handlers.ilanlar_handler import (
+    format_card_uncontrolled_summary,
+    format_position_detail,
+)
+from kamudan.matching import MatchingEngine, MatchingStatus
+from kamudan.models import Job, JobPosition
+from kamudan.repositories.qualification_repository import QualificationRepository
+from kamudan.repositories.user_repository import build_profile_from_specs
+from kamudan.scrapers.kariyer_kapisi_adapter import KariyerKapisiAdapter
+
+
+@pytest.fixture
+def test_db_path(tmp_path: Path) -> str:
+    from kamudan.database import init_db
+    p = str(tmp_path / "test_stage11_3.sqlite3")
+    init_db(p)
+    return p
+
+
+@pytest.fixture
+def all_10_real_positions(test_db_path: str) -> list[tuple[str, JobPosition, Job]]:
+    fixtures = [
+        ("Düzce", "tests/fixtures/gercek/altilanlar_duzce.json", "tests/fixtures/gercek/onizleme_duzce.json", "9a12db48-03c8-46f2-8276-adfec8e26efa"),
+        ("İTÜ", "tests/fixtures/gercek/altilanlar_itu.json", "tests/fixtures/gercek/onizleme_itu.json", "cb266bf7-8022-4349-b285-053be1f91922"),
+        ("MARKA", "tests/fixtures/gercek/altilanlar_marka.json", "tests/fixtures/gercek/onizleme_marka.json", "ac9395a0-1096-4384-abba-76719301f64a"),
+        ("TSF", "tests/fixtures/gercek/altilanlar_tsf.json", "tests/fixtures/gercek/onizleme_tsf.json", "d72bc5ed-a952-4452-9fea-b05616038765"),
+        ("TAK Bilişim", "tests/fixtures/gercek/altilanlar_tak_bilisim.json", "tests/fixtures/gercek/onizleme_tak_bilisim.json", "727b6946-c0fe-493f-a9e1-a0d668eabca2"),
+        ("Batı Akdeniz", "tests/fixtures/gercek/altilanlar_bati_akdeniz.json", "tests/fixtures/gercek/onizleme_bati_akdeniz.json", "eff11df8-6568-4b54-9deb-2865aa9ac767"),
+        ("KGK", "tests/fixtures/gercek/altilanlar_kgk.json", "tests/fixtures/gercek/onizleme_kgk.json", "1610b4a4-0f83-48cb-bd45-9aba5f32b893"),
+        ("TAK Uzman Yrd", "tests/fixtures/gercek/altilanlar_tak_uzman_yrd.json", "tests/fixtures/gercek/onizleme_tak_uzman_yrd.json", "56b19c9c-b32c-45ae-8fdc-101d776c8df3"),
+        ("BDDK", "tests/fixtures/gercek/altilanlar_bddk.json", "tests/fixtures/gercek/onizleme_bddk.json", "a14f0db5-110e-4656-a977-7b6b17b55fbb"),
+        ("Galatasaray", "tests/fixtures/gercek/altilanlar_galatasaray.json", "tests/fixtures/gercek/onizleme_galatasaray.json", "7726dd9c-56dd-49e0-a0b2-a098e6c57b8a"),
+    ]
+    q_repo = QualificationRepository(test_db_path)
+    adapter = KariyerKapisiAdapter(qualification_repo=q_repo)
+    all_pos: list[tuple[str, JobPosition, Job]] = []
+    for name, alt_path, oniz_path, guid in fixtures:
+        alt = json.loads(Path(alt_path).read_text(encoding="utf-8"))
+        oniz = json.loads(Path(oniz_path).read_text(encoding="utf-8"))
+        job, positions = adapter.adapt_real_job(
+            list_item={"kurumAdi": name, "basvuruLinki": None},
+            positions_data=alt,
+            preview_data=oniz,
+            fallback_job_id=guid,
+        )
+        for p in positions:
+            all_pos.append((name, p, job))
+    return all_pos
+
+
+def test_real_user_profile_on_all_10_announcements(
+    test_db_path: str,
+    all_10_real_positions: list[tuple[str, JobPosition, Job]],
+):
+    """
+    Test real user profile (Ön lisans Bilgisayar Programcılığı, 2024 P93, genel EVET) on all 47 positions.
+    Results:
+      - Total positions = 47
+      - EŞLEŞİYOR = 4 (İTÜ KGG-1, KGG-2; Düzce KGG, Düzce KGG-Hastane)
+      - BELİRSİZ = 0 (All 11 previously unverified positions resolved via level hierarchy)
+      - UYUMSUZ = 43
+    """
+    assert len(all_10_real_positions) == 47
+
+    profile = build_profile_from_specs(
+        level="onlisans",
+        program="Bilgisayar Programcılığı",
+        kpss_list=["2024:P93:85.0"],
+        allow_general=True,
+        db_path=test_db_path,
+    )
+    engine = MatchingEngine()
+
+    matched = []
+    uncertain = []
+    incompatible = []
+
+    for name, pos, _ in all_10_real_positions:
+        res = engine.match(profile, pos)
+        if res.status == MatchingStatus.ESLESIYOR:
+            matched.append((name, pos, res))
+        elif res.status in (MatchingStatus.BELIRSIZ, MatchingStatus.INCELEME_GEREKLI):
+            uncertain.append((name, pos, res))
+        else:
+            incompatible.append((name, pos, res))
+
+    assert len(matched) == 4
+    assert len(uncertain) == 0
+    assert len(incompatible) == 43
+
+    # Check 11 previously BELİRSİZ positions are now cleanly UYUMSUZ with level mismatch note
+    previously_belirsiz_names = {"TSF", "TAK Bilişim", "BDDK", "Galatasaray"}
+    for name, pos, res in incompatible:
+        if name in previously_belirsiz_names and pos.education_level == "lisans":
+            assert "education_level" in res.conflicted_fields
+            assert any("İlan lisans düzeyi istiyor, profiliniz ön lisans" in n for n in res.evidence_notes)
+
+
+def test_lisans_bilgisayar_muhendisligi_matches_contracted_it(
+    test_db_path: str,
+    all_10_real_positions: list[tuple[str, JobPosition, Job]],
+):
+    """
+    Lisans Bilgisayar Mühendisliği (2026 P3) profile:
+    - Matches IT positions in TAK Bilişim and Galatasaray.
+    """
+    profile = build_profile_from_specs(
+        level="lisans",
+        program="Bilgisayar Mühendisliği",
+        kpss_list=["2026:P3:85.0"],
+        allow_general=True,
+        db_path=test_db_path,
+    )
+    engine = MatchingEngine()
+
+    matched_it_titles = []
+    for name, pos, _ in all_10_real_positions:
+        if name in ("TAK Bilişim", "Galatasaray"):
+            res = engine.match(profile, pos)
+            if res.status == MatchingStatus.ESLESIYOR:
+                matched_it_titles.append(f"{name} - {pos.title}")
+
+    assert "TAK Bilişim - Siber Güvenlik Uzmanı" in matched_it_titles
+    assert "TAK Bilişim - Sistem ve Ağ Uzmanı" in matched_it_titles
+    assert "Galatasaray - Yazılım Geliştirme Uzmanı" in matched_it_titles
+
+
+def test_3_old_announcements_remain_consistent(
+    test_db_path: str,
+    all_10_real_positions: list[tuple[str, JobPosition, Job]],
+):
+    """
+    Baseline regression test on 3 old announcements (Düzce, İTÜ, MARKA = 25 positions):
+    P-C: EŞLEŞİYOR 1, BELİRSİZ 0, UYUMSUZ 24
+    P-B: EŞLEŞİYOR 5, BELİRSİZ 0, UYUMSUZ 20
+    P-D: EŞLEŞİYOR 1, BELİRSİZ 0, UYUMSUZ 24
+    P-E: EŞLEŞİYOR 3, BELİRSİZ 0, UYUMSUZ 22
+    """
+    old_positions = [pos for name, pos, _ in all_10_real_positions if name in ("Düzce", "İTÜ", "MARKA")]
+    assert len(old_positions) == 25
+
+    engine = MatchingEngine()
+    test_specs = [
+        ("P-C", "onlisans", "Anestezi", ["2024:P93:85.63"], False, 1, 0, 24),
+        ("P-B", "onlisans", "Anestezi", ["2024:P93:85.63"], True, 5, 0, 20),
+        ("P-D", "lisans", "Hemşirelik", ["2026:P3:86.35"], True, 1, 0, 24),
+        ("P-E", "ortaogretim", "Düz Lise", ["2026:P3:86.35", "2024:P94:85.63"], True, 3, 0, 22),
+    ]
+
+    for name, lvl, prg, kpss, gen, exp_m, exp_u, exp_inc in test_specs:
+        prof = build_profile_from_specs(level=lvl, program=prg, kpss_list=kpss, allow_general=gen, db_path=test_db_path)
+        m, u, inc = 0, 0, 0
+        for pos in old_positions:
+            res = engine.match(prof, pos)
+            if res.status == MatchingStatus.ESLESIYOR:
+                m += 1
+            elif res.status in (MatchingStatus.BELIRSIZ, MatchingStatus.INCELEME_GEREKLI):
+                u += 1
+            else:
+                inc += 1
+        assert (m, u, inc) == (exp_m, exp_u, exp_inc), f"Regression on profile {name}!"
+
+
+def test_new_uncontrolled_categories_display(
+    all_10_real_positions: list[tuple[str, JobPosition, Job]],
+):
+    """
+    Verify Deneyim, Yabancı Dil, and ALES appear in summary cards and detail messages.
+    """
+    # 1. BDDK position has Deneyim and Yabancı Dil
+    bddk_entry = next((item for item in all_10_real_positions if item[0] == "BDDK"), None)
+    assert bddk_entry is not None
+    _, bddk_pos, bddk_job = bddk_entry
+
+    card_summary = format_card_uncontrolled_summary(bddk_pos)
+    assert "Deneyim" in card_summary
+    assert "Yabancı Dil" in card_summary
+    assert "Başvurmadan önce kendiniz kontrol edin" in card_summary
+
+    detail_text = format_position_detail(bddk_job, bddk_pos)
+    assert "🔸 <b>Deneyim:</b>" in detail_text
+    assert "🔸 <b>Yabancı Dil:</b>" in detail_text
+
+    # 2. ALES verification (via parser condition categorization & card/detail rendering)
+    # Note: Across the 10 real fixtures, ALES does not appear in raw text; we verify the category integration
+    import copy
+    ales_pos = copy.deepcopy(bddk_pos)
+    ales_pos.uncontrolled_conditions.append("ALES Puanı: En az 70 ALES-SAY puanına sahip olmak")
+
+    card_summary_ales = format_card_uncontrolled_summary(ales_pos)
+    assert "ALES" in card_summary_ales
+    assert "Başvurmadan önce kendiniz kontrol edin" in card_summary_ales
+
+    detail_text_ales = format_position_detail(bddk_job, ales_pos)
+    assert "🔸 <b>ALES:</b>" in detail_text_ales
