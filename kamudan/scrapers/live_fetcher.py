@@ -251,13 +251,23 @@ def print_summary_table(
     total_positions: int,
     unresolved_positions: int,
     errors: list[tuple[str, str]],
+    is_cache: bool = False,
+    cached_total: int | None = None,
 ) -> None:
     """Display final summary table of the fetch-live run."""
     print("\n" + "=" * 55)
     print("           CANLI ÇEKME / İŞLEME ÖZETİ")
     print("=" * 55)
-    print(f"Toplam Listelenen İlan:                {total_listed}")
-    print(f"Detayı Çekilen / Seçilen İlan:         {selected_count}")
+    if is_cache:
+        c_tot = cached_total if cached_total is not None else selected_count
+        print(f"Toplam Listelenen İlan:                {total_listed}")
+        print(f"Önbellekte Bulunan İlan:               {c_tot}")
+        print(f"İşlenen İlan:                          {selected_count}")
+        print(f"Özet: Önbellekte {c_tot} ilan, {selected_count} işlendi")
+    else:
+        print(f"Toplam Listelenen İlan:                {total_listed}")
+        print(f"Detayı Çekilen / Seçilen İlan:         {selected_count}")
+
     total_skipped = sum(skipped_counts.values())
     print(f"Atlanan İlan Sayısı:                   {total_skipped}")
     for reason, count in skipped_counts.items():
@@ -376,7 +386,7 @@ def process_jobs_pipeline(
 def run_live_fetch(
     confirm_live: bool = False,
     from_cache: str | None = None,
-    max_ilan: int = 3,
+    max_ilan: int | None = None,
     ilan_turleri: list[str] | None = None,
     force: bool = False,
     write: bool = False,
@@ -387,14 +397,6 @@ def run_live_fetch(
     """Execute live fetch or from-cache processing with complete error handling and safeguards."""
     cache_root = cache_base_dir or (DATA_DIR / "raw_cache")
     effective_types = ilan_turleri or DEFAULT_ALLOWED_TYPES
-
-    # Validate max_ilan
-    if max_ilan > 10:
-        print(f"HATA: --max-ilan değeri en fazla 10 olabilir (verilen: {max_ilan}).", file=sys.stderr)
-        return 1
-    if max_ilan < 1:
-        print(f"HATA: --max-ilan değeri en az 1 olmalıdır (verilen: {max_ilan}).", file=sys.stderr)
-        return 1
 
     # Validate production DB write protection
     if write:
@@ -414,6 +416,9 @@ def run_live_fetch(
 
     # 1. Mode: --from-cache
     if from_cache:
+        if max_ilan is not None and max_ilan < 1:
+            print(f"HATA: --max-ilan değeri en az 1 olmalıdır (verilen: {max_ilan}).", file=sys.stderr)
+            return 1
         return run_from_cache(
             cache_folder=from_cache,
             write=write,
@@ -422,9 +427,19 @@ def run_live_fetch(
             ilan_turleri=effective_types,
         )
 
+    effective_max = max_ilan if max_ilan is not None else 3
+
+    # Validate max_ilan for live mode
+    if effective_max > 10:
+        print(f"HATA: --max-ilan değeri en fazla 10 olabilir (verilen: {effective_max}).", file=sys.stderr)
+        return 1
+    if effective_max < 1:
+        print(f"HATA: --max-ilan değeri en az 1 olmalıdır (verilen: {effective_max}).", file=sys.stderr)
+        return 1
+
     # 2. Mode: Dry-run check without --confirm-live
     if not confirm_live:
-        print_dry_run_info(max_ilan, effective_types)
+        print_dry_run_info(effective_max, effective_types)
         return 0
 
     # 3. Check cooldown
@@ -523,7 +538,7 @@ def run_from_cache(
     cache_folder: str,
     write: bool = False,
     db_path: str | None = None,
-    max_ilan: int = 10,
+    max_ilan: int | None = None,
     ilan_turleri: list[str] | None = None,
 ) -> int:
     """Process raw cached JSON files from a specified directory offline without network."""
@@ -533,7 +548,6 @@ def run_from_cache(
         return 1
 
     print(f"Önbellek klasöründen okunuyor: {cache_path}")
-    effective_types = ilan_turleri or DEFAULT_ALLOWED_TYPES
 
     liste_file = cache_path / "liste.json"
     raw_items: list[dict[str, Any]] = []
@@ -546,7 +560,7 @@ def run_from_cache(
             raw_items = list_raw
 
     # Find all altilanlar files
-    alt_files = list(cache_path.glob("*_altilanlar.json"))
+    alt_files = sorted(list(cache_path.glob("*_altilanlar.json")))
     if not alt_files and not raw_items:
         print(f"HATA: '{cache_folder}' klasöründe geçerli liste.json veya *_altilanlar.json dosyası bulunamadı.", file=sys.stderr)
         return 1
@@ -554,45 +568,50 @@ def run_from_cache(
     jobs_data: list[tuple[dict[str, Any], Any, Any]] = []
     errors: list[tuple[str, str]] = []
 
-    # Map existing listings by guid
     listings_by_guid = {str(it.get("guid")).strip(): it for it in raw_items if it.get("guid")}
+    cached_guids = [f.name.replace("_altilanlar.json", "") for f in alt_files]
+    cached_total = len(cached_guids)
 
-    # If liste.json exists, filter through it
+    # In cache mode, candidates are all listings whose files exist in the cache directory
+    available_items: list[dict[str, Any]] = []
+    seen_guids: set[str] = set()
+
     if raw_items:
-        total_listed = len(raw_items)
-        selected_items, skipped_counts = filter_listings(
-            raw_items, allowed_types=effective_types, max_ilan=max_ilan
-        )
-        for it in selected_items:
+        for it in raw_items:
             guid = str(it.get("guid")).strip()
-            alt_f = cache_path / f"{guid}_altilanlar.json"
-            oniz_f = cache_path / f"{guid}_onizleme.json"
-            if not alt_f.exists():
-                errors.append((guid, "Önbellekte alt ilan dosyası yok"))
-                continue
-            with open(alt_f, "r", encoding="utf-8-sig") as f:
-                pos_data = json.load(f)
-            preview_data = None
-            if oniz_f.exists():
-                with open(oniz_f, "r", encoding="utf-8-sig") as f:
-                    preview_data = json.load(f)
-            jobs_data.append((it, pos_data, preview_data))
+            if guid in cached_guids and guid not in seen_guids:
+                available_items.append(it)
+                seen_guids.add(guid)
+
+    for guid in cached_guids:
+        if guid not in seen_guids:
+            available_items.append(listings_by_guid.get(guid, {"guid": guid, "kurumAdi": "Önbellek İlanı"}))
+            seen_guids.add(guid)
+
+    total_listed = len(raw_items) if raw_items else cached_total
+    skipped_counts: dict[str, int] = {}
+
+    if max_ilan is not None:
+        target_items = available_items[:max_ilan]
+        if len(available_items) > max_ilan:
+            skipped_counts["Azami ilan sınırı aşıldı"] = len(available_items) - max_ilan
     else:
-        # Infer from altilanlar files
-        total_listed = len(alt_files)
-        skipped_counts = {"Tür uyuşmuyor": 0, "Süresi geçmiş": 0, "Azami ilan sınırı aşıldı": 0}
-        for alt_f in alt_files[:max_ilan]:
-            fname = alt_f.name
-            guid = fname.replace("_altilanlar.json", "")
-            oniz_f = cache_path / f"{guid}_onizleme.json"
-            preview_data = None
-            if oniz_f.exists():
-                with open(oniz_f, "r", encoding="utf-8-sig") as f:
-                    preview_data = json.load(f)
-            with open(alt_f, "r", encoding="utf-8-sig") as f:
-                pos_data = json.load(f)
-            it = listings_by_guid.get(guid, {"guid": guid, "kurumAdi": "Önbellek İlanı"})
-            jobs_data.append((it, pos_data, preview_data))
+        target_items = available_items
+
+    for it in target_items:
+        guid = str(it.get("guid")).strip()
+        alt_f = cache_path / f"{guid}_altilanlar.json"
+        oniz_f = cache_path / f"{guid}_onizleme.json"
+        if not alt_f.exists():
+            errors.append((guid, "Önbellekte alt ilan dosyası yok"))
+            continue
+        with open(alt_f, "r", encoding="utf-8-sig") as f:
+            pos_data = json.load(f)
+        preview_data = None
+        if oniz_f.exists():
+            with open(oniz_f, "r", encoding="utf-8-sig") as f:
+                preview_data = json.load(f)
+        jobs_data.append((it, pos_data, preview_data))
 
     total_pos, unres_pos = process_jobs_pipeline(jobs_data, write=write, db_path=db_path)
 
@@ -603,5 +622,7 @@ def run_from_cache(
         total_positions=total_pos,
         unresolved_positions=unres_pos,
         errors=errors,
+        is_cache=True,
+        cached_total=cached_total,
     )
     return 0

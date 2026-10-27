@@ -107,9 +107,8 @@ def test_explain_registered_profile_single_user_flagless(tmp_real_db: str, capsy
     assert "• Genel İlan Tercihi: Hayır" in out
     assert "• Şehir Tercihi: Tümü" in out
 
-    # 2. Tablo kontrolü
     all_lines = [l for l in out.splitlines() if l.strip()]
-    data_lines = [l for l in all_lines if " | " in l and not l.startswith("İlan Kısa Adı")]
+    data_lines = [l for l in all_lines if " | " in l and not l.startswith("İlan Kısa Adı") and not l.startswith("Toplam:")]
     assert len(data_lines) == 25
 
     matched = [l for l in data_lines if len(l.split("|")) >= 3 and l.split("|")[2].strip() == "EŞLEŞİYOR"]
@@ -207,7 +206,7 @@ def test_explain_all_4_profiles_flagged_vs_registered_consistency(tmp_real_db: s
         ret_reg = main(["explain", "--db", tmp_real_db])
         assert ret_reg == 0
         cap_reg = capsys.readouterr()
-        reg_lines = [l for l in cap_reg.out.splitlines() if " | " in l and not l.startswith("İlan Kısa Adı")]
+        reg_lines = [l for l in cap_reg.out.splitlines() if " | " in l and not l.startswith("İlan Kısa Adı") and not l.startswith("Toplam:")]
         assert len(reg_lines) == 25
 
         # 2. Flagged path
@@ -223,7 +222,7 @@ def test_explain_all_4_profiles_flagged_vs_registered_consistency(tmp_real_db: s
         ret_flags = main(flag_args)
         assert ret_flags == 0
         cap_flags = capsys.readouterr()
-        flag_lines = [l for l in cap_flags.out.splitlines() if " | " in l and not l.startswith("İlan Kısa Adı")]
+        flag_lines = [l for l in cap_flags.out.splitlines() if " | " in l and not l.startswith("İlan Kısa Adı") and not l.startswith("Toplam:")]
         assert len(flag_lines) == 25
 
         # 3. Verify row-by-row consistency across all 25 positions

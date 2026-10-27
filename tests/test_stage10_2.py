@@ -103,7 +103,7 @@ def test_explain_profile_e_on_25_positions(tmp_real_db, capsys):
     )
     assert ret == 0
     captured = capsys.readouterr()
-    lines = [line.strip() for line in captured.out.split("\n") if " | " in line and not line.startswith("İlan Kısa Adı")]
+    lines = [line.strip() for line in captured.out.split("\n") if " | " in line and not line.startswith("İlan Kısa Adı") and not line.startswith("Toplam:")]
     assert len(lines) == 25
 
     # Verify DP-1 is EŞLEŞİYOR
@@ -131,7 +131,7 @@ def test_explain_profile_c_hidden_general_quotas(tmp_real_db, capsys):
     )
     assert ret == 0
     captured = capsys.readouterr()
-    lines = [line.strip() for line in captured.out.split("\n") if " | " in line and not line.startswith("İlan Kısa Adı")]
+    lines = [line.strip() for line in captured.out.split("\n") if " | " in line and not line.startswith("İlan Kısa Adı") and not line.startswith("Toplam:")]
     assert len(lines) == 25
 
     # Anestezi is EŞLEŞİYOR

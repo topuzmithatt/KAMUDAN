@@ -296,8 +296,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     fetch_live_parser.add_argument(
         "--max-ilan",
         type=int,
-        default=3,
-        help="Ayrıntıları çekilecek azami ilan sayısı (varsayılan: 3, en fazla: 10)",
+        default=None,
+        help="Ayrıntıları çekilecek azami ilan sayısı (canlı çekmede varsayılan: 3, en fazla: 10; önbellek modunda varsayılan: sınırsız)",
     )
     fetch_live_parser.add_argument(
         "--ilan-turleri",
@@ -363,6 +363,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=None,
         help="Genel kontenjan (2001/3001/4001) tercihi (evet/hayir)",
     )
+    explain_parser.add_argument(
+        "--durum",
+        default=None,
+        help="Görüntülenecek durum süzgeci (virgülle ayrılmış: EŞLEŞİYOR, BELİRSİZ, UYUMSUZ; büyük/küçük harf duyarsız; varsayılan: tümü)",
+    )
 
     args = parser.parse_args(argv)
 
@@ -419,6 +424,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             program=args.program,
             kpss_list=args.kpss,
             genel=args.genel,
+            durum=args.durum,
         )
 
     return 0
@@ -874,6 +880,7 @@ def run_explain(
     program: str | None = None,
     kpss_list: list[str] | None = None,
     genel: str | None = None,
+    durum: str | None = None,
 ) -> int:
     """Evaluate all positions in the database against a user profile (strictly read-only)."""
     import sqlite3
@@ -992,21 +999,48 @@ def run_explain(
 
     if not rows:
         print("Değerlendirilecek pozisyon bulunamadı.")
+        print()
+        print("Toplam: 0 | EŞLEŞİYOR 0 | BELİRSİZ 0 | UYUMSUZ 0")
         return 0
 
-    col1_w = max(len("İlan Kısa Adı"), max(len(r[0]) for r in rows))
-    col2_w = max(len("Pozisyon Başlığı"), max(len(r[1]) for r in rows))
-    col3_w = max(len("Durum"), max(len(r[2]) for r in rows))
-    col4_w = max(len("Gerekçe"), max(len(r[3]) for r in rows))
+    total_count = len(rows)
+    count_eslesiyor = sum(1 for r in rows if r[2] == "EŞLEŞİYOR")
+    count_belirsiz = sum(1 for r in rows if r[2] == "BELİRSİZ")
+    count_uyumsuz = sum(1 for r in rows if r[2] == "UYUMSUZ")
 
-    header = f"{'İlan Kısa Adı'.ljust(col1_w)} | {'Pozisyon Başlığı'.ljust(col2_w)} | {'Durum'.ljust(col3_w)} | {'Gerekçe'.ljust(col4_w)}"
-    sep = f"{'-' * col1_w}-+-{'-' * col2_w}-+-{'-' * col3_w}-+-{'-' * col4_w}"
+    displayed_rows = rows
+    if durum:
+        allowed: set[str] = set()
+        for d in durum.split(","):
+            d_norm = d.strip().lower().replace("ı", "i").replace("ş", "s")
+            if "esles" in d_norm:
+                allowed.add("EŞLEŞİYOR")
+            elif "belir" in d_norm:
+                allowed.add("BELİRSİZ")
+            elif "uyum" in d_norm:
+                allowed.add("UYUMSUZ")
+            elif d.strip():
+                allowed.add(d.strip().upper())
+        displayed_rows = [r for r in rows if r[2] in allowed]
 
-    print(header)
-    print(sep)
-    for r in rows:
-        print(f"{r[0].ljust(col1_w)} | {r[1].ljust(col2_w)} | {r[2].ljust(col3_w)} | {r[3].ljust(col4_w)}")
+    if not displayed_rows:
+        print("Filtreye uygun pozisyon bulunamadı.")
+    else:
+        col1_w = max(len("İlan Kısa Adı"), max(len(r[0]) for r in displayed_rows))
+        col2_w = max(len("Pozisyon Başlığı"), max(len(r[1]) for r in displayed_rows))
+        col3_w = max(len("Durum"), max(len(r[2]) for r in displayed_rows))
+        col4_w = max(len("Gerekçe"), max(len(r[3]) for r in displayed_rows))
 
+        header = f"{'İlan Kısa Adı'.ljust(col1_w)} | {'Pozisyon Başlığı'.ljust(col2_w)} | {'Durum'.ljust(col3_w)} | {'Gerekçe'.ljust(col4_w)}"
+        sep = f"{'-' * col1_w}-+-{'-' * col2_w}-+-{'-' * col3_w}-+-{'-' * col4_w}"
+
+        print(header)
+        print(sep)
+        for r in displayed_rows:
+            print(f"{r[0].ljust(col1_w)} | {r[1].ljust(col2_w)} | {r[2].ljust(col3_w)} | {r[3].ljust(col4_w)}")
+
+    print()
+    print(f"Toplam: {total_count} | EŞLEŞİYOR {count_eslesiyor} | BELİRSİZ {count_belirsiz} | UYUMSUZ {count_uyumsuz}")
     return 0
 
 
