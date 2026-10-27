@@ -56,6 +56,7 @@ class ParsedJobPosition:
     kpss_formula_desc: str | None = None
     kpss_is_ranking_only: bool = False
     kpss_ranking_desc: str | None = None
+    has_c_clause: bool = False
     quota: int | None = None
     city: str | None = None
     district: str | None = None
@@ -101,6 +102,18 @@ def is_ranking_only_kpss(text: str) -> bool:
     """Check if text specifies ranking-only KPSS where candidates without KPSS score are evaluated as 70."""
     norm = normalize_tr(text)
     return bool(RANKING_ONLY_KPSS_REGEX.search(norm))
+
+
+C_CLAUSE_REGEX = re.compile(
+    r"\(\s*b\s*\)\s*bendinde\s+belirtilenler",
+    re.IGNORECASE,
+)
+
+
+def has_c_clause_education(text: str) -> bool:
+    """Check if announcement text specifies broad clause (c) education scope."""
+    norm = normalize_tr(text)
+    return bool(C_CLAUSE_REGEX.search(norm))
 
 
 def is_informative_line(norm_line: str) -> bool:
@@ -515,6 +528,9 @@ class PositionTextParser:
                 parsed.kpss_ranking_desc = "Sıralama puanı: KPSS P3 %70 + YDS %30 (KPSS yoksa 70 sayılır)"
                 if parsed.kpss_ranking_desc not in parsed.uncontrolled_conditions:
                     parsed.uncontrolled_conditions.insert(0, parsed.kpss_ranking_desc)
+
+            if has_c_clause_education(full_to_check):
+                parsed.has_c_clause = True
 
             # Multi-year or single year in preview
             if not parsed.kpss_years:

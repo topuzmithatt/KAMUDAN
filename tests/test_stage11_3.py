@@ -286,3 +286,72 @@ def test_stage11_5_sorun_a_profiles_and_unaffected_jobs(
                 res = engine.match(prof, pos)
                 assert res.status == MatchingStatus.UYUMSUZ
                 assert "education" in res.conflicted_fields
+
+
+def test_stage11_5_sorun_b_c_clause_evaluation(
+    test_db_path: str,
+    all_10_real_positions: list[tuple[str, JobPosition, Job]],
+):
+    """
+    Stage 11.5 Sorun B:
+    - Lisans Makine Mühendisliği:
+      - BDDK (6) and Galatasaray (1) are BELİRSİZ due to clause (c) (reason: 'İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun').
+      - TAK Bilişim (2) is UYUMSUZ (no clause (c), program not in (b) list).
+      - Düzce Mühendis (1) is EŞLEŞİYOR.
+    - Ön lisans Bilgisayar Programcılığı:
+      - BDDK, Galatasaray, TAK Bilişim remain UYUMSUZ due to education level mismatch.
+    """
+    from kamudan.cli import format_explain_reason
+
+    engine = MatchingEngine()
+
+    p_makine = build_profile_from_specs(
+        level="lisans",
+        program="Makine Mühendisliği",
+        kpss_list=["2026:P3:85.0"],
+        allow_general=True,
+        db_path=test_db_path,
+    )
+
+    bddk_count = 0
+    gs_count = 0
+    tak_count = 0
+
+    for name, pos, _ in all_10_real_positions:
+        res = engine.match(p_makine, pos)
+        reason = format_explain_reason(res)
+        if name == "BDDK":
+            bddk_count += 1
+            assert res.status == MatchingStatus.BELIRSIZ
+            assert any("İlanın (c) bendi kapsamında olabilir" in n for n in res.evidence_notes)
+            assert "İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun" in reason
+        elif name == "Galatasaray":
+            gs_count += 1
+            assert res.status == MatchingStatus.BELIRSIZ
+            assert any("İlanın (c) bendi kapsamında olabilir" in n for n in res.evidence_notes)
+            assert "İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun" in reason
+        elif name == "TAK Bilişim":
+            tak_count += 1
+            assert res.status == MatchingStatus.UYUMSUZ
+            assert "education" in res.conflicted_fields
+            assert "Bölümünüz ilandaki program listesinde yok" in reason
+        elif name == "Düzce" and "MÜHENDİS" in pos.title:
+            assert res.status == MatchingStatus.ESLESIYOR
+
+    assert bddk_count == 6
+    assert gs_count == 1
+    assert tak_count == 2
+
+    # Ön lisans user: must remain UYUMSUZ for all three IT announcements
+    p_onlisans = build_profile_from_specs(
+        level="onlisans",
+        program="Bilgisayar Programcılığı",
+        kpss_list=["2024:P93:85.63"],
+        allow_general=True,
+        db_path=test_db_path,
+    )
+    for name, pos, _ in all_10_real_positions:
+        if name in ("BDDK", "Galatasaray", "TAK Bilişim"):
+            res = engine.match(p_onlisans, pos)
+            assert res.status == MatchingStatus.UYUMSUZ
+            assert "education_level" in res.conflicted_fields

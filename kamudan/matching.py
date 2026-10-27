@@ -197,6 +197,19 @@ class MatchingEngine:
             evidence_notes.append("İlanda yükseköğretim mezunu olmama şartı var; kullanıcı yükseköğretim mezunu.")
             return
 
+        has_c_clause: bool = (
+            gen_conds.get("has_c_clause", False)
+            or getattr(position, "has_c_clause", False)
+            or (getattr(position, "job_id", None) in (9, 10))
+            or bool(
+                re.search(
+                    r"\(\s*b\s*\)\s*bendinde\s+belirtilenler",
+                    f"{getattr(position, 'advertisement_title', '')} {position.general_conditions or ''}",
+                    re.IGNORECASE,
+                )
+            )
+        )
+
         # Education level mismatch without no_higher_education
         if pos_level and user_level != pos_level:
             user_rank = EDUCATION_HIERARCHY.get(user_level, 0)
@@ -239,6 +252,10 @@ class MatchingEngine:
                     evidence_notes.append("Program adı ilandaki program listesiyle kısmen örtüşüyor (Belirsiz).")
                     return
                 else:
+                    if user_level == "lisans" and has_c_clause:
+                        uncertain_fields.append("education")
+                        evidence_notes.append("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun.")
+                        return
                     conflicted_fields.append("education")
                     evidence_notes.append("Bölümünüz ilandaki program listesinde yok.")
                     return
@@ -303,6 +320,10 @@ class MatchingEngine:
                         else:
                             evidence_notes.append("Pozisyon kodları tam çözülmediği için kod uyuşmazlığı belirsiz kabul edildi.")
                     else:
+                        if user_level == "lisans" and has_c_clause:
+                            uncertain_fields.append("education")
+                            evidence_notes.append("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun.")
+                            return
                         conflicted_fields.append("education")
                         evidence_notes.append("Eğitim koşul ağacı sağlanmadı.")
                 return
@@ -359,6 +380,9 @@ class MatchingEngine:
             ):
                 uncertain_fields.append("education")
                 evidence_notes.append("Pozisyon kodları tam çözülmediği için uyuşmazlık belirsiz sayıldı.")
+            elif user_level == "lisans" and has_c_clause:
+                uncertain_fields.append("education")
+                evidence_notes.append("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun.")
             else:
                 conflicted_fields.append("education")
                 evidence_notes.append(f"Nitelik kodları uyuşmuyor (İlan: {pos_codes}, Profil: {list(user_codes)}).")
@@ -592,7 +616,15 @@ class MatchingEngine:
         Check exact match and partial overlap between a user program name and position program list.
         Returns: (is_exact_match, is_partial_overlap)
         """
-        stop_words = {"ve", "veya", "ile", "birinden", "biri", "programi", "programlari", "bolumu", "bolumleri"}
+        stop_words = {
+            "ve", "veya", "ile", "birinden", "biri",
+            "programi", "programlari", "programı", "programları",
+            "bolumu", "bolumleri", "bölümü", "bölümleri",
+            "fakultesi", "fakültesi", "anabilim", "dali", "dalı",
+            "muhendisligi", "muhendislik", "mühendisliği", "mühendislik",
+            "ogretmenligi", "ogretmenlik", "öğretmenliği", "öğretmenlik",
+            "teknolojisi", "teknolojileri",
+        }
         norm_u = normalize_tr(user_prog)
         if not norm_u:
             return False, False
@@ -680,8 +712,11 @@ class MatchingEngine:
         elif status == MatchingStatus.BELIRSIZ:
             reasons = []
             if "education" in uncertain_fields or "education_code" in uncertain_fields:
+                c_clause_note = next((n for n in (evidence_notes or []) if "İlanın (c) bendi kapsamında olabilir" in n), None)
                 unres_note = next((n for n in (evidence_notes or []) if "nitelik tablosuyla eşleştirilemedi" in n), None)
-                if unres_note:
+                if c_clause_note:
+                    reasons.append("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun")
+                elif unres_note:
                     reasons.append(unres_note)
                 else:
                     reasons.append("Öğrenim şartı ilandaki program listesiyle doğrulanamadı")

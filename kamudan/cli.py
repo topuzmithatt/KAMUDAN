@@ -816,8 +816,11 @@ def format_explain_reason(res) -> str:
     elif res.status in (MatchingStatus.BELIRSIZ, MatchingStatus.INCELEME_GEREKLI):
         reasons = []
         if "education" in res.unverified_fields or "education_code" in res.unverified_fields:
+            c_clause_note = next((n for n in res.evidence_notes if "İlanın (c) bendi kapsamında olabilir" in n), None)
             unres_note = next((n for n in res.evidence_notes if "nitelik tablosuyla eşleştirilemedi" in n), None)
-            if unres_note:
+            if c_clause_note:
+                reasons.append("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun")
+            elif unres_note:
                 reasons.append(unres_note)
             else:
                 reasons.append("Öğrenim şartı ilandaki program listesiyle doğrulanamadı")

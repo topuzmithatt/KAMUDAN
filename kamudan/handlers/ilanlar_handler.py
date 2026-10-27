@@ -198,7 +198,10 @@ def _format_unverified_conflicted_fields(res: MatchResult) -> str:
 
     for f in res.unverified_fields:
         if f == "education":
-            unv_conf.append("Belirsiz: Öğrenim şartı ilandaki program listesiyle doğrulanamadı")
+            if any("İlanın (c) bendi kapsamında olabilir" in n for n in res.evidence_notes):
+                unv_conf.append("Belirsiz: İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun")
+            else:
+                unv_conf.append("Belirsiz: Öğrenim şartı ilandaki program listesiyle doğrulanamadı")
         elif f == "education_level":
             unv_conf.append("Belirsiz: Eğitim Düzeyi Farkı")
         elif f == "education_code":
