@@ -66,14 +66,37 @@ def split_telegram_message(text: str, max_length: int = MAX_TELEGRAM_MSG_LEN) ->
     return chunks
 
 
-def _format_matched_fields(res: MatchResult) -> str:
+def is_ranking_only_position(pos: JobPosition | None) -> bool:
+    """Check if a position uses KPSS solely for ranking without elimination threshold."""
+    if pos is None:
+        return False
+    if getattr(pos, "kpss_is_ranking_only", False):
+        return True
+    if pos.general_conditions:
+        try:
+            gc = json.loads(pos.general_conditions)
+            if isinstance(gc, dict) and (gc.get("kpss_is_ranking_only") or gc.get("has_weighted_kpss_formula")):
+                return True
+        except (json.JSONDecodeError, TypeError):
+            pass
+    raw_list = pos.uncontrolled_conditions or []
+    for item in raw_list:
+        txt = item if isinstance(item, str) else getattr(item, "raw_text", str(item))
+        if "sıralama puanı" in txt.lower() or "kpss yoksa 70" in txt.lower():
+            return True
+    return False
+
+
+def _format_matched_fields(res: MatchResult, pos: JobPosition | None = None) -> str:
     """Format matched fields in user-friendly Turkish."""
     if not res.matched_fields:
         return "Yok"
 
+    is_ranking = is_ranking_only_position(pos)
+
     mapping = {
         "education": "Öğrenim Koşulu",
-        "kpss": "KPSS Yıl / Tür / Puan",
+        "kpss": "Sıralama puanı (eleme ölçütü değil)" if is_ranking else "KPSS Yıl / Tür / Puan",
         "city": "Şehir Tercihi",
     }
     items = []
@@ -401,7 +424,7 @@ def format_card_uncontrolled_summary(pos: JobPosition) -> str:
 
 def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_page: int) -> str:
     """Format an individual position into a clean, informative Telegram card using HTML."""
-    matched_str = _format_matched_fields(res)
+    matched_str = _format_matched_fields(res, pos)
     unv_conf_str = _format_unverified_conflicted_fields(res)
     uncontrolled_section = format_card_uncontrolled_summary(pos)
 

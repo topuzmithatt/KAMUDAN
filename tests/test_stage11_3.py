@@ -422,3 +422,48 @@ def test_stage12_1_bddk_wage_ceiling_distinction(
     assert any("SİBER" in t or "SIBER" in t for t in uyumsuz_titles)
     assert any("YAZILIM" in t for t in uyumsuz_titles)
 
+
+def test_stage12_2_card_matched_fields_ranking_formula(
+    test_db_path: str,
+    all_10_real_positions: list[tuple[str, JobPosition, Job]],
+):
+    """
+    Stage 12.2: In ranking formula positions, card's 'Eşleşen Alanlar' line should show
+    'Sıralama puanı (eleme ölçütü değil)' instead of 'KPSS Yıl / Tür / Puan'.
+    Other announcements' cards should retain 'KPSS Yıl / Tür / Puan'.
+    """
+    from kamudan.handlers.ilanlar_handler import format_position_card
+
+    engine = MatchingEngine()
+    bddk_pos, bddk_job = next((pos, job) for name, pos, job in all_10_real_positions if name == "BDDK")
+    itu_pos, itu_job = next((pos, job) for name, pos, job in all_10_real_positions if name == "İTÜ" and ("KGG" in (pos.advertisement_title or "") or "KGG" in (pos.title or "")))
+
+    # 1. Matching candidate on BDDK (ranking formula position)
+    prof_b = build_profile_from_specs(
+        level="lisans",
+        program="Bilgisayar Mühendisliği",
+        kpss_list=["2026:P3:85.0"],
+        allow_general=True,
+        db_path=test_db_path,
+    )
+    res_b = engine.match(prof_b, bddk_pos)
+    card_b = format_position_card(bddk_job, bddk_pos, res_b, index_on_page=1)
+
+    assert "Sıralama puanı (eleme ölçütü değil)" in card_b
+    assert "KPSS Yıl / Tür / Puan" not in card_b
+
+    # 2. Matching candidate on İTÜ KGG-1 (standard minimum score position)
+    prof_itu = build_profile_from_specs(
+        level="onlisans",
+        program="Bilgisayar Programcılığı",
+        kpss_list=["2024:P93:85.0"],
+        allow_general=True,
+        db_path=test_db_path,
+    )
+    res_itu = engine.match(prof_itu, itu_pos)
+    card_itu = format_position_card(itu_job, itu_pos, res_itu, index_on_page=1)
+
+    assert "KPSS Yıl / Tür / Puan" in card_itu
+    assert "Sıralama puanı (eleme ölçütü değil)" not in card_itu
+
+
