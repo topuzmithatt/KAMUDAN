@@ -1,0 +1,33 @@
+[
+  {
+    "ilanBaslik": "SÖZLEŞMELİ BİLİŞİM PERSONELİ ALIM İLANI",
+    "ilanMetni": "[justify][size=14pt][b]Yazılım Geliştirme Uzmanı[/b]\n\nÖzel Başvuru Şartları\na) Üniversite Yönetim Sistemi ve kurumsal otomasyon projelerinin (Öğrenci Bilgi Sistemi, Ders Bilgi Paketi, akademik süreç yönetimi, diploma ve transkript işlemleri vb.) geliştirilmesi, entegrasyonu veya süreç yönetimi ile e-Devlet entegrasyonları alanlarında en az 3 (üç) yıl deneyime sahip olmak ve bu deneyimini belgelemek,\nb) NET, C#, ASP.NET ve .NET Core teknolojileri kullanılarak yazılım geliştirme konusunda uygulama deneyimine sahip olmak,\nc) SOAP ve REST tabanlı web servislerinin geliştirilmesi, entegrasyonu veya kullanılması konusunda deneyime sahip olmak, \nç) Microsoft SQL Server üzerinde veri tabanı tasarımı, T-SQL ile sorgu geliştirme, sorgu optimizasyonu ve performans iyileştirme konularında deneyim sahibi olmak,\nd) Microsoft SQL Server veri tabanlarıyla entegre çalışan uygulamalar geliştirmiş olmak, \ne) SSRS, Power BI, DevExpress Reporting veya Crystal Reports araçlarından en az biri kullanılarak raporlama, dashboard veya veri görselleştirme çözümleri geliştirmiş olmak,\nf) Power BI üzerinde ölçü (measure) ve hesaplama geliştirme konusunda deneyime sahip olmak,\ng) LLM tabanlı çözümler kapsamında RAG (Retrieval-Augmented Generation), embedding, vektör veri tabanları veya model optimizasyonu konularından en az biri ile uygulama geliştirme deneyimine sahip olmak. \n[/size][/justify]",
+    "unvan": "Yazılım Geliştirme Uzmanı",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "TÜRKİYE GENELİ",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "SÖZLÜ SINAV",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "117220f8-5649-45d0-9d7a-38a2700e41ad",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      },
+      {
+        "asamaAdi": "YAZILI SINAV",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "e2b5f68b-a83a-47d5-8a3d-6d0f496ad88a",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      }
+    ]
+  }
+]

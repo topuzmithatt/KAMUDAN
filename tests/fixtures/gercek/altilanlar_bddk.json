@@ -1,0 +1,140 @@
+[
+  {
+    "ilanBaslik": "Kıdemli Siber Güvenlik Uzmanı (2 Kişi - Tam Zamanlı - Aylık Brüt Sözleşme Ücret Tavanının 3 Katına Kadar)",
+    "ilanMetni": "[justify][size=14pt][b]a) [/b][color=#000000]Büyük ölçekli bilgi işlem birimlerinde veya milli güvenliği tehdit edebilecek ya da kamu düzeninin bozulmasına yol açabilecek kritik türdeki verilerin bulunduğu kamu kurum ve kuruluşlarında yahut en az 1000 (bin) iç veya 5.000 (beş bin) dış kullanıcısı bulunan özel sektördeki sistem merkezlerinde sistem/ağ güvenliği, siber güvenlik veya bilgi güvenliği uzmanı olarak en az 5 (beş) yıl çalıştığını belgelemek,[/color]\n[b]b)[/b][color=#000000] Fortigate Firewall, FortiAuthenticator, FortiAnalyzer, FortiSandbox, Fortimail, FortiEMS, Intrusion Prevention System (IPS), URL Filtering, Mail Gateway, Antivirüs, Sandbox ve DoS/DDoS önleme cihazlarının kurulum, yapılandırma ve yönetiminde bilgi ve tecrübe sahibi olmak,[/color]\n[b]c)[/b][color=#000000] Microsoft ve Unix/Linux işletim sistemleri güvenliği konusunda bilgi ve tecrübe sahibi olmak,[/color]\n[b]ç)[/b][color=#000000] Web Application Firewall (WAF) hakkında bilgi ve tecrübe sahibi olmak,[/color]\n[b]d)[/b][color=#000000] VPN, WAN, DNS ve alan adları yönetiminde bilgi ve tecrübe sahibi olmak,[/color]\n[b]e)[/b][color=#000000] Kurumsal log yönetimi, SIEM ve log korelasyonu sistemlerinin yönetiminde bilgi ve tecrübe sahibi olmak,[/color]\n[b]f)[/b][color=#000000] Data Loss Prevention (DLP) hakkında bilgi ve tecrübe sahibi olmak,[/color]\n[b]g)[/b][color=#000000] Penetrasyon/sızma testleri hakkında bilgi ve tecrübe sahibi olmak,[/color]\n[b]ğ)[/b][color=#000000] Ağ zafiyet tarama ve trafik analizi yazılımlarından (Nessus, AppScan, Wireshark, Tcpdump, Nmap, Netcat vb.) en az ikisinin kullanımı konusunda bilgi ve tecrübe sahibi olmak,[/color]\n[b]h)[/b][color=#000000] Proje yönetim birimleri ile ortak çalışabilecek, teknik liderlik yapabilecek seviyede proje görev yönetimi konusunda bilgi ve tecrübe sahibi olmak,[/color]\n[b]ı)[/b][color=#000000] Zararlı kod analizi hakkında bilgi sahibi olmak,[/color]\n[b]i)[/b][color=#000000] NAC (Network Access Control) uygulamalarının kurulumu ve yönetiminde bilgi sahibi olmak,[/color]\n[b]j)[/b][color=#000000] Siber olaylara müdahale (SOME) faaliyetleri hakkında bilgi sahibi olmak,[/color]\n\n[color=#000000]Tercihen;[/color]\n\n[b]a) [/b][color=#000000]Fortinet Certified Solution Specialist (Fortinet NSE 7) veya Fortinet Certified Professional (Fortinet NSE 4) sertifikalarından en az birine sahip olmak,[/color]\n[b]b)[/b][color=#000000] Certified Information Systems Security Professional (CISSP), Certified Ethical Hacker (CEH) veya ISO 27001 (Bilgi Güvenliği Yönetimi Sistemi) Standardı denetçi sertifikalarından en az birine sahip olmak,[/color]\n[b]c)[/b][color=#000000] ISO 27001 (Bilgi Güvenliği Yönetimi Sistemi) Standardı konusunda, sertifikasyon hazırlık çalışmaları ve uygulamaları ile bilgi güvenliği süreçleri, iş sürekliliği, risk analizi ve risk yönetimi konularında uygulama bilgisine sahip olmak ve sertifikanın başarı ile alındığı en az bir uygulamada aktif rol almak.[/color]\n \n[/size][/justify]",
+    "unvan": "KIDEMLİ SİBER GÜVENLİK UZMANI ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "İSTANBUL / ÜMRANİYE",
+        "kontenjan": 2
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "SÖZLÜ SINAV",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "959ce190-c679-4f6b-9b4f-1c0210dfe32f",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "Kıdemli Yazılım Geliştirme Uzmanı (4 Kişi - Tam Zamanlı - Aylık Brüt Sözleşme Ücret Tavanının 3 Katına Kadar)",
+    "ilanMetni": "[justify][size=14pt][b]a) [/b][color=#000000]Microsoft.NET teknolojilerine ve özellikle C# programlama diline hâkim olmak ve bu konularda en az 5 yıl tecrübe sahibi olmak,[/color]\n[b]b)[/b][color=#000000] ASP.Net MVC ve ASP.Net Core teknolojilerinde iyi derecede bilgiye ve geliştirme tecrübesine sahip olmak,[/color]\n[b]c)[/b][color=#000000] Nesne tabanlı programlama ve SOLID prensipleri hakkında bilgi ve tecrübe sahibi olmak,[/color]\n[b]ç)[/b][color=#000000] ORM (Nesne İlişkisel Eşleme), Entity Framework, LINQ vb. teknolojiler ile code-first ve database-first yaklaşımları konusunda bilgi ve tecrübe sahibi olmak,[/color]\n[b]d)[/b][color=#000000] Çok katmanlı mimari ve servis tabanlı mimari (SOA) hakkında bilgi ve tecrübe sahibi olmak,[/color]\n[b]e)[/b][color=#000000] SOAP ve REST web servisler, WCF, Web API teknolojileri hakkında bilgi ve tecrübe sahibi olmak,[/color]\n[b]f)[/b][color=#000000] JQuery, Javascript, AJAX, HTML, Bootstrap, CSS vb. web teknolojilerinde bilgi ve tecrübe sahibi olmak,[/color]\n[b]g)[/b][color=#000000] MS SQL Server üzerinde SQL sorgusu yazma, stored procedure ve function tanımlama konularında bilgi ve tecrübe sahibi olmak,[/color]\n[b]ğ) [/b][color=#000000]İlişkisel veri tabanlarında tasarım, normalizasyon ve optimizasyon hakkında bilgi ve tecrübe sahibi olmak,[/color]\n[b]h)[/b][color=#000000] ETL, OLAP ve OLTP modellerinin tasarımı, geliştirilmesi, yönetimi ve optimizasyonu konusunda bilgi sahibi olmak,[/color]\n[b]ı)[/b][color=#000000] Microsoft Power BI ile veri modelleme, dashboard geliştirme, raporlama, DAX, Power Query (M), Row Level Security (RLS) ve Power BI Report Server sunucu bakımı ve yönetimi konularında bilgi sahibi olmak,[/color]\n[b]i)[/b][color=#000000] SAP BusinessObjects ile veri modelleme, dashboard geliştirme, raporlama, Row Level Security (RLS) ve BusinessObjects sunucu bakımı ve yönetimi konularında bilgi sahibi olmak,[/color]\n[b]j) [/b][color=#000000]Yazılım yaşam döngüsü, yazılım analiz ve tasarımı, güvenli yazılım geliştirme konularında bilgi ve tecrübe sahibi olmak,[/color]\n[b]k)[/b][color=#000000] Proje yönetimi ve çevik metodoloji konusunda bilgi ve tecrübe sahibi olmak,[/color]\n[b]l)[/b][color=#000000] Yazılım Versiyon Kontrol Sistemleri (Azure DevOps, Git vb.) hakkında bilgi sahibi olmak,[/color]\n[b]m) [/b][color=#000000]İş analistliği ve gereksinim belirleme konusunda bilgi sahibi olmak,[/color]\n\n[color=#000000]Tercihen;[/color]\n\n[b]a) [/b][color=#000000]Yazılım testleri konusunda bilgi sahibi olmak,[/color]\n[b]b)[/b][color=#000000] Mikroservis mimarisi hakkında bilgi sahibi olmak,[/color]\n[b]c)[/b][color=#000000] Yazılım kalite, güvence, değişiklik yönetimi ve yazılım doğrulama faaliyetleri konusunda bilgi sahibi olmak,[/color]\n[b]ç)[/b][color=#000000] ISO27001 Bilgi Güvenliği Standardı hakkında bilgi sahibi olmak,[/color]\n[b]d)[/b][color=#000000] Unit Of Work, Repository vb. tasarım desenleri konusunda bilgi sahibi olmak,[/color]\n[b]e)[/b][color=#000000] IIS 8.0 ve üzeri sürümlerde web uygulaması yayımlama (deployment) konusunda bilgi ve tecrübe sahibi olmak,[/color]\n[b]f)[/b][color=#000000] Microsoft SQL Server Integration Services (SSIS), SQL Server Analysis Services (SSAS) ve SQL Server Reporting Services (SSRS) teknolojilerinin en az birinde bilgi sahibi olmak.[/color]\n\n[/size][/justify]",
+    "unvan": "Kıdemli Yazılım Geliştirme Uzmanı",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "İSTANBUL / ÜMRANİYE",
+        "kontenjan": 4
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "SÖZLÜ SINAV",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "21dc4052-23f8-4df4-8b82-682d6785deb7",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "Yapay Zekâ Geliştirme Uzmanı (2 Kişi - Tam Zamanlı - Aylık Brüt Sözleşme Ücret Tavanının 2 Katına Kadar)",
+    "ilanMetni": "[justify][size=14pt][b]a)[/b][color=#000000] Veri Madenciliği, Makine Öğrenimi, Derin Öğrenme, Yapay Zekâ vb. konularında en az 3 yıl tecrübe sahibi olmak,[/color]\n[b]b)[/b][color=#000000] Büyük dil modelleri (LLM) ve Doğal dil işleme (NLP) konularında bilgi ve tecrübe sahibi olmak,[/color]\n[b]c)[/b][color=#000000] Güvenlik filtreleri, içerik denetleme ve koruma mekanizmaları uygulaması konularında bilgi sahibi olmak,[/color]\n[b]ç)[/b][color=#000000] Pyhton programlama dili, nesne tabanlı programlama ve SOLID prensipleri hakkında bilgi ve tecrübe sahibi olmak, Chatbot tabanlı yapay zekâ uygulamaları geliştirme, yapay zekâ uygulamaları için eş zamansız API geliştirme, veri doğrulama, veri işleme, performans iyileştirme konularında bilgi ve tecrübe sahibi olmak,[/color]\n[b]d)[/b][color=#000000] Retrieval-Augmented Generation (RAG) sistemlerinin tasarımı, geliştirilmesi ve optimizasyonu konusunda bilgi ve tecrübe sahibi olmak,[/color]\n[b]e)[/b][color=#000000] Vektör veri tabanı (MsSQL ve PostgreSQL) kullanımı, indeksleme stratejileri, sorgu iyileştirme, yedekleme, replikasyon ve load-balancing konularında bilgi ve tecrübe sahibi olmak,[/color]\n[b]f) [/b][color=#000000]Embedding modelleri ve semantic arama, chunking stratejileri, metadata filtering, hibrid arama, document processing pipeline ve knowledge base yönetimi konularında bilgi ve tecrübe sahibi olmak,[/color]\n[b]g)[/b][color=#000000] Çoklu ajan sistemleri, iş akışı düzenleme konularında bilgi ve tecrübe sahibi olmak,[/color]\n[b]ğ)[/b][color=#000000] Kubernetes orkestrasyon sistemi, mikroservis mimarisi ve Docker teknolojisi konusunda bilgi ve tecrübe sahibi olmak,[/color]\n[b]h)[/b][color=#000000] Linux/Unix işletim sistemleri, sunucu yedekleme, replikasyon ve load-balancing konusunda bilgi ve tecrübe sahibi olmak,[/color]\n[b]ı)[/b][color=#000000] Temel sistem ve ağ yönetimi konularında bilgi ve tecrübe sahibi olmak,[/color]\n[b]i)[/b][color=#000000]Fine-tuning, Context Engineering vb. konularda bilgi sahibi olmak,[/color]\n[b]j)[/b][color=#000000]Yapay zekâ etiği, adil yapay zekâ, yanlılık tespiti ve azaltma, veri gizliliği, model sağlamlığı konularında bilgi sahibi olmak.[/color]\n\n[/size][/justify]",
+    "unvan": "Yapay Zekâ Geliştirme Uzmanı",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "İSTANBUL / ÜMRANİYE",
+        "kontenjan": 2
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "SÖZLÜ SINAV",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "11d5d612-e938-4533-b2ee-247c31ce8aab",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "Ağ Güvenlik Uzmanı (3 Kişi - Tam Zamanlı - Aylık Brüt Sözleşme Ücret Tavanının 2 Katına Kadar)",
+    "ilanMetni": "[justify][size=14pt][b]a)[/b][color=#000000] Büyük ölçekli bilgi işlem birimlerinde veya milli güvenliği tehdit edebilecek ya da kamu düzeninin bozulmasına yol açabilecek kritik türdeki verilerin bulunduğu kamu kurum ve kuruluşlarında yahut en az 1000 (bin) iç veya 5.000 (beş bin) dış kullanıcısı bulunan özel sektördeki sistem merkezlerinde sistem/ağ güvenliği, siber güvenlik, bilgi güvenliği veya ağ uzmanı olarak en az 3 (üç) yıl çalıştığını belgelemek,[/color]\n[b]b)[/b][color=#000000] Firewall, Intrusion Prevention System (IPS), URL Filtering, Mail Gateway, Antivirüs, Sandbox ve DoS/DDoS önleme cihazlarının kurulum, yapılandırma ve yönetiminde bilgi ve tecrübe sahibi olmak,[/color]\n[b]c)[/b][color=#000000] VPN, WAN, DNS ve alan adları yönetiminde bilgi ve tecrübe sahibi olmak,[/color]\n[b]ç)[/b][color=#000000] Kurumsal log yönetimi, SIEM ve log korelasyonu sistemlerinin yönetiminde bilgi ve tecrübe sahibi olmak,[/color]\n[b]d)[/b][color=#000000] Cisco veya HP ağ cihazlarının ana omurga anahtarı (Backbone switch) ve kenar anahtarı (kenar switch) kurulumu, konfigürasyonu ve yönetiminde bilgi ve tecrübe sahibi olmak,[/color]\n[b]e) [/b][color=#000000]Routing, Switching, Tunneling ve DHCP protokolleri ile 802.11ac/ax kablosuz standartları ve 802.1X ağ erişim kontrolü süreçleri hakkında bilgi sahibi olmak,[/color]\n[b]f)[/b][color=#000000] NAC (Network Access Control) uygulamalarının kurulumu ve yönetiminde bilgi sahibi olmak,[/color]\n[b]g)[/b][color=#000000] Ağ zafiyet tarama ve trafik analizi yazılımlarından (Nessus, AppScan, Wireshark, Tcpdump, Nmap, Netcat vb.) en az ikisinin kullanımı konusunda bilgi sahibi olmak,[/color]\n[b]ğ)[/b][color=#000000] Siber olaylara müdahale (SOME) faaliyetleri hakkında bilgi sahibi olmak,[/color]\n[b]h)[/b][color=#000000] ISO 27001 Bilgi Güvenliği Yönetim Sistemi (BGYS) standartlarına uygun politika ve prosedürlerin oluşturulmasında, dokümante edilmesinde ve BGYS uygulama süreçlerinde aktif rol üstlenmiş olmak,[/color]\n[b]ı)[/b][color=#000000] 6698 sayılı KVKK uyum süreçleri, veri güvenliği gereksinimleri ve yasal yükümlülükler hakkında bilgi sahibi olmak,[/color]\n[b]i) [/b][color=#000000]5651 sayılı kanun ve ilgili mevzuat hakkında bilgi sahibi olmak,[/color]\n\n[color=#000000]Tercihen;[/color]\n\n[b]a)[/b][color=#000000] Fortinet Certified Solution Specialist (Fortinet NSE 7) veya Fortinet Certified Professional (Fortinet NSE 4) sertifikalarından en az birine sahip olmak,[/color]\n[b]b)[/b][color=#000000] Cisco Certified Network Associate(CCNA), Cisco Certified Network Professional (CCNP) veya Cisco Certified Network Professional Security (CCNP Security) sertifikalarından en az birine sahip olmak,[/color]\n[b]c)[/b][color=#000000] ISO27001 Baş Denetçi Sertifikası, Certified Ethical Hacker (CEH), Licensed Penetration Tester (LPT), GIAC Penetration Tester (GPEN), Offensive Security Certified Professional (OSCP), Certified Information System Security Profesional (CISSP) sertifikalarından en az birine sahip olmak,[/color]\n[b]ç)[/b][color=#000000] Web Application Firewall (WAF) ve Data Loss Prevention (DLP) yazılımları hakkında bilgi ve tecrübe sahibi olmak,[/color]\n[b]d)[/b][color=#000000] Sandboxing, zararlı kod analizi, tersine mühendislik, atak yüzeyleri, atak yaşam döngüsü hakkında bilgi sahibi olmak,[/color]\n[b]e)[/b][color=#000000] Penetrasyon/sızma testleri hakkında bilgi ve tecrübe sahibi olmak.[/color]\n[/size][/justify]",
+    "unvan": "Ağ Güvenliği Uzmanı",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "İSTANBUL / ÜMRANİYE",
+        "kontenjan": 3
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "SÖZLÜ SINAV",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "76d47506-0949-49a9-8570-6e348ef4a58b",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "Sistem Uzmanı (2 Kişi - Tam Zamanlı - Aylık Brüt Sözleşme Ücret Tavanının 2 Katına Kadar)",
+    "ilanMetni": "[justify][size=14pt][b]a)[/b][color=#000000]Büyük ölçekli bilgi işlem birimlerinde veya milli güvenliği tehdit edebilecek ya da kamu düzeninin bozulmasına yol açabilecek kritik türdeki verilerin bulunduğu kamu kurum ve kuruluşlarında yahut en az 1000 (bin) iç veya 5.000 (beş bin) dış kullanıcısı bulunan özel sektördeki sistem merkezlerinde sistem yönetimi uzmanı olarak en az 3 (üç) yıl çalıştığını belgelemek,[/color]\n[b]b)[/b][color=#000000]Microsoft Active Directory, DNS, DHCP, Dosya Sunucusu (File Server) ve Exchange Server servislerinin kurulum, yapılandırma ve yönetiminde tecrübe sahibi olmak,[/color]\n[b]c)[/b][color=#000000]Sanallaştırma teknolojileri (Hyper-V, Vmware) üzerine mimari tasarım yapabilme, kurulumları gerçekleştirip yönetebilme, kısa orta ve uzun vade için kapasite planları çıkarabilme tecrübesine sahip olmak,[/color]\n[b]ç)[/b][color=#000000]Veri yedekleme, kurtarma ve iş sürekliliği çözümleri (Veeam, Netbackup vb.) ile e-posta arşivleme teknolojilerinde bilgi ve tecrübe sahibi olmak,[/color]\n[b]d)[/b][color=#000000]Microsoft System Center ailesi (MECM/SCCM, SCOM, DPM) bileşenlerinin yönetimi ve yapılandırılması konusunda bilgi ve tecrübe sahibi olmak,[/color]\n[b]e)[/b][color=#000000] Powershell scripting ile sistem otomasyonu yapabilmek; GPO, LDAP ve Windows Server (2019/2022/2025) platformlarını yönetebilmek,[/color]\n[b]f) [/b][color=#000000]Temel sunucu (web, mail, domain, DNS) servislerinin iş sürekliliğini tasarlayıp kurabilme tecrübesine sahip olmak,[/color]\n\n[color=#000000]Tercihen;[/color]\n\n[b]a)[/b][color=#000000]Microsoft Certified Solutions Expert (MCSE) veya Windows Certified Solution Associate (MCSA) - (2012 ve sonrası) sertifikalarından en az birine sahip olmak,[/color]\n[b]b)[/b][color=#000000]Microsoft’un yetkili eğitim ortaklarından Windows Server (2016 ve sonrası), Active Directory ve Exchange Server veya bu sistemlerin güvenliği hakkındaki eğitimlerden en az ikisini aldığını katılım sertifikası ile belgelemek,[/color]\n[b]c)[/b][color=#000000] Ağ yönetimi konusunda bilgi ve tecrübe sahibi olmak,[/color]\n[b]ç)[/b][color=#000000]Veri merkezi (Datacenter) kurulumu, yönetimi ve TIER standartları/sertifikasyon süreçleri hakkında bilgi sahibi olmak,[/color]\n[b]d)[/b][color=#000000]ODM (Olağanüstü Durum Merkezi) sistemlerinin kurulumu ve yönetimi hakkında bilgi ve tecrübe sahibi olmak.[/color]\n\n[/size][/justify]",
+    "unvan": "SİSTEM UZMANI",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "İSTANBUL / ÜMRANİYE",
+        "kontenjan": 2
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "SÖZLÜ SINAV",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "137ad1e9-17ae-4d4d-96c8-46cc247ebe5c",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "Yazılım Geliştirme Uzmanı (2 Kişi - Tam Zamanlı - Aylık Brüt Sözleşme Ücret Tavanının 2 Katına Kadar)",
+    "ilanMetni": "[justify][size=14pt][b]a)[/b][color=#000000]Microsoft.NET teknolojilerine ve özellikle C# programlama diline hâkim olmak ve bu konularda en az 3 yıl tecrübe sahibi olmak,[/color]\n[b]b)[/b][color=#000000]ASP.Net MVC ve ASP.Net Core teknolojilerinde iyi derecede bilgiye ve geliştirme tecrübesine sahip olmak,[/color]\n[b]c) [/b][color=#000000]Nesne tabanlı programlama ve SOLID prensipleri hakkında bilgi ve tecrübe sahibi olmak,[/color]\n[b]ç)[/b][color=#000000]ORM (Nesne İlişkisel Eşleme), Entity Framework, LINQ vb. teknolojiler ile code-first ve database-first yaklaşımları konusunda bilgi ve tecrübe sahibi olmak,[/color]\n[b]d)[/b][color=#000000]Çok katmanlı mimari ve servis tabanlı mimari (SOA) hakkında bilgi ve tecrübe sahibi olmak,[/color]\n[b]e)[/b][color=#000000]SOAP ve REST web servisler, WCF, Web API teknolojileri hakkında bilgi ve tecrübe sahibi olmak,[/color]\n[b]f)[/b][color=#000000]JQuery, Javascript, AJAX, HTML, Bootstrap, CSS vb. web teknolojilerinde bilgi ve tecrübe sahibi olmak,[/color]\n[b]g)[/b][color=#000000] MS SQL Server üzerinde SQL sorgusu yazma, stored procedure ve function tanımlama konularında bilgi sahibi olmak,[/color]\n[b]ğ)[/b][color=#000000]İlişkisel veri tabanlarında tasarım, normalizasyon ve optimizasyon hakkında bilgi sahibi olmak,[/color]\n\n[color=#000000]Tercihen;[/color]\n\n[b]a)[/b][color=#000000]Yazılım testleri konusunda bilgi sahibi olmak,[/color]\n[b]b)[/b][color=#000000]Mikroservis mimarisi hakkında bilgi sahibi olmak,[/color]\n[b]c)[/b][color=#000000]ISO27001 Bilgi Güvenliği Standardı hakkında bilgi sahibi olmak,[/color]\n[b]ç)[/b][color=#000000]ETL, OLAP ve OLTP modellerinin tasarımı, geliştirilmesi, yönetimi ve optimizasyonu konusunda bilgi sahibi olmak,[/color]\n[b]d)[/b][color=#000000]Microsoft Power BI ile veri modelleme, dashboard geliştirme, raporlama, DAX, Power Query (M), Row Level Security (RLS) ve Power BI Report Server sunucu bakımı ve yönetimi konularında bilgi sahibi olmak,[/color]\n[b]e)[/b][color=#000000]SAP BusinessObjects ile veri modelleme, dashboard geliştirme, raporlama, Row Level Security (RLS) ve BusinessObjects sunucu bakımı ve yönetimi konularında bilgi sahibi olmak,[/color]\n[b]f)[/b][color=#000000]Microsoft SQL Server Integration Services (SSIS), SQL Server Analysis Services (SSAS) ve SQL Server Reporting Services (SSRS) teknolojilerinin en az birinde bilgi sahibi olmak.[/color]\n[/size][/justify]",
+    "unvan": "Yazılım Geliştirme Uzmanı",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "İSTANBUL / ÜMRANİYE",
+        "kontenjan": 2
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "SÖZLÜ SINAV",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "439156f9-93f4-4647-87b9-e22293ce7c35",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

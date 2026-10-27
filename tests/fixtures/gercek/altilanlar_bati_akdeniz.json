@@ -1,0 +1,48 @@
+[
+  {
+    "ilanBaslik": "UZMAN 1 (İktisat, Ekonomi, Maliye, İstatistik, Ekonometri, İşletme, Finans ve Bankacılık, Muhasebe ve Finans Yönetimi, Kamu Yönetimi )",
+    "ilanMetni": "[justify][size=14pt][b]Uzman Personel İçin Aranan Asgari Şartlar[/b]\na) En az dört yıllık lisans eğitimi veren yükseköğretim kurumlarının veya bunlara denkliği Yükseköğretim Kurulunca (YÖK) kabul edilen yurt içindeki veya yurt dışındaki yükseköğretim kurumlarından Tablo 2’de belirtilen öğrenim dallarından lisans düzeyinde mezun olmak,\nb) Öğrenci Seçme ve Yerleştirme Merkezi tarafından 2025 veya 2026 yıllarında yapılan Kamu Personeli Seçme Sınavından mezun oldukları öğrenim dalları itibariyle Tablo 2’de gösterilen ilgili puan türlerinden son başvuru tarihi itibarıyla geçerliliği bulunan en az 80 (seksen) puan almış olmak,\nc)Sınav son başvuru tarihinden önceki 5 (beş) yıl içinde İngilizce dilinde Yabancı Dil Bilgisi Seviye Tespit Sınavından asgari (C) düzeyinde veya dil yeterliği bakımından denkliği kabul edilen ve uluslararası geçerliliği bulunan başka bir sınavdan asgari (C) düzeyine karşılık gelen puanın eşdeğerini sağlayan belgeye son başvuru tarihi itibarıyla sahip olmak (Denklikte ÖSYM’nin dil eşdeğerliğine ilişkin resmi denklik çizelgesi temel alınmaktadır. Mevzuat gereği ÜDS-YÖKDİL kabul edilmemektedir.)\n\n[/size][/justify]",
+    "unvan": "UZMAN",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "Batı Akdeniz Kalkınma Ajansı / Antalya, Burdur, Isparta",
+        "kontenjan": 2
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Sözlü Yarışma Sınavı",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "7bae81d1-5be3-4f8c-8ab0-9b7c69be8bd1",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "UZMAN 2 (Makine Mühendisliği, Endüstri Mühendisliği,  Bilgisayar Mühendisliği, Çevre Mühendisliği, Kimya Mühendisliği, Elektrik Mühendisliği, Elektrik- Elektronik Mühendisliği, Elektronik ve Haberleşme Mühendisliği)",
+    "ilanMetni": "[justify][size=14pt][b]Uzman Personel İçin Aranan Asgari Şartlar[/b]\na) En az dört yıllık lisans eğitimi veren yükseköğretim kurumlarının veya bunlara denkliği Yükseköğretim Kurulunca (YÖK) kabul edilen yurt içindeki veya yurt dışındaki yükseköğretim kurumlarından Tablo 2’de belirtilen öğrenim dallarından lisans düzeyinde mezun olmak,\nb) Öğrenci Seçme ve Yerleştirme Merkezi tarafından 2025 veya 2026 yıllarında yapılan Kamu Personeli Seçme Sınavından mezun oldukları öğrenim dalları itibariyle Tablo 2’de gösterilen ilgili puan türlerinden son başvuru tarihi itibarıyla geçerliliği bulunan en az 80 (seksen) puan almış olmak,\nc)Sınav son başvuru tarihinden önceki 5 (beş) yıl içinde İngilizce dilinde Yabancı Dil Bilgisi Seviye Tespit Sınavından asgari (C) düzeyinde veya dil yeterliği bakımından denkliği kabul edilen ve uluslararası geçerliliği bulunan başka bir sınavdan asgari (C) düzeyine karşılık gelen puanın eşdeğerini sağlayan belgeye son başvuru tarihi itibarıyla sahip olmak (Denklikte ÖSYM’nin dil eşdeğerliğine ilişkin resmi denklik çizelgesi temel alınmaktadır. Mevzuat gereği ÜDS-YÖKDİL kabul edilmemektedir.)\n\n[/size][/justify]",
+    "unvan": "UZMAN",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "Batı Akdeniz Kalkınma Ajansı / Antalya, Burdur, Isparta",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Sözlü Yarışma Sınavı",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "ed8e78e5-a515-4ce0-8b6f-94b0e13223c2",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

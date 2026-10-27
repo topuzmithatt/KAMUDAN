@@ -1,0 +1,33 @@
+[
+  {
+    "ilanBaslik": "UZMAN YARDIMCILIĞI GİRİŞ SINAVI (2026)",
+    "ilanMetni": "[justify][size=14pt][b]KAMU GÖZETİMİ, MUHASEBE VE DENETİM STANDARTLARI KURUMU UZMAN YARDIMCILIĞI GİRİŞ SINAVI[/b]\n\n[b]I) SINAV BAŞVURU ŞARTLARI:[/b]\nSınava Başvuruda Bulunacak Adayların;\n[b]1- [/b]657 sayılı Devlet Memurları Kanunu’nun 48’inci maddesinin birinci fıkrasının (A) bendinde yer alan genel şartları taşıması,\n[b]2- [/b]13 adet uzman yardımcısı (genel alan) kadrosu için: Üniversitelerin en az dört yıllık lisans eğitimi veren hukuk, siyasal bilgiler, iktisat, işletme, iktisadi ve idari bilimler ile ticari bilimler fakültelerinden veya bunlara denkliği Yükseköğretim Kurulu tarafından kabul edilen yurtiçindeki veya yurtdışındaki öğretim kurumlarından mezun olması,\n[b]3- [/b]ÖSYM tarafından 2025 ve 2026 yıllarında yapılan Kamu Personeli Seçme Sınavlarından birinden; KPSS P1, KPSS P17, KPSS P18, KPSS P22, KPSS P23, KPSS P24, KPSS P25, KPSS P26, KPSS P27, KPSS P28, KPSS P44, KPSS P45, KPSS P46, KPSS P47, KPSS P48 puan türlerinin herhangi birinden 75 ve üzeri puan almış olmak kaydıyla başvuruda bulunanlardan en yüksek puanlı 260 kişi içerisinde yer alması (Son sıradaki adaylarla aynı puana sahip adaylar da sınava kabul edilir.)\n[b]4-[/b] Giriş sınavının yapıldığı yılın Ocak ayının birinci günü itibarıyla otuz beş yaşını doldurmamış olması (01/01/1991 tarihinde veya bu tarihten sonra doğmuş olmak),\n[b]5-[/b] Görevini devamlı olarak yapmaya engel bir durumunun olmaması gerekmektedir. \n\n\n[/size][/justify]",
+    "unvan": "UZMAN YARDIMCISI",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANKARA",
+        "kontenjan": 13
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "YAZILI SINAV",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "80553999-bce0-4fcd-8e17-8ca34dbfe38e",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      },
+      {
+        "asamaAdi": "SÖZLÜ SINAV",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "bfdc6adf-2f91-4a1f-89b7-08dbe232dacb",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      }
+    ]
+  }
+]
