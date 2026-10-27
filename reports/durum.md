@@ -17,6 +17,10 @@ KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, determinis
 
 ## 📊 Özellik Durum Matrisi
 
+- **BDDK 2 Kat / 3 Kat Ayrımı, Kart İfadesi ve Üretim DB'ye Kontrollü Aktarım (Aşama 12):**
+  - **BDDK Ücret Tavanı Ayrımı (12.1):** 3 kat tavanlı pozisyonlar (b) bendi dışındaki lisans mezunları için UYUMSUZ, 2 kat tavanlılar BELİRSİZ değerlendirildi; (b) mezunları için 6'sı da EŞLEŞİYOR korundu.
+  - **Kart İfadesi (12.2):** Sıralama formüllü ilanların kartındaki "Eşleşen Alanlar" satırında KPSS bilgisi yerine "Sıralama puanı (eleme ölçütü değil)" gösterildi.
+  - **Üretim DB'ye Kontrollü Aktarım ve Yedek Politikası (12.3):** Üretim veritabanına aktarım için `--allow-production` bayrağı zorunlu kılındı. v5 şema sürümü kontrolü, yazma öncesi otomatik zaman damgalı yedekleme (`kamudan.sqlite3.yedek-YYYYMMDD-HHMMSS`) ve boyut doğrulaması, yeni ilan/pozisyon özetiyle onay istemi (`--yes` ile atlanabilir) ve işlem sonrası durum sayaçları eklendi. Test sayısı 183'e ulaştı.
 - **Sıralama Formüllü İlanlar ve BDDK (c) Bendi (Aşama 11.5):**
   - **Sıralama Formüllü İlanlarda KPSS (Sorun A):** BDDK, TAK Bilişim ve Galatasaray ilanlarında KPSS elenme şartı olmayıp sıralama kriteri (KPSS yoksa 70 sayılır) olduğundan KPSS kontrollerinin uyumsuzluk/belirsizlik üretmesi engellendi; kontrol edilmeyen şartlara "Sıralama puanı: KPSS P3 %70 + YDS %30 (KPSS yoksa 70 sayılır)" eklendi.
   - **BDDK ve Galatasaray (c) Bendi (Sorun B):** Dört yıllık fakültelerin diğer mühendislik ve bilişim/istatistik/matematik/fizik bölümlerini kapsayan açık uçlu (c) bendi uyarınca (b) listesinde olmayan lisans adayları UYUMSUZ yerine BELİRSİZ yapıldı ("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun"). Ön lisans adayları için lisans düzeyi uyumsuzluğu aynen korundu. Test sayısı 176'ya yükseldi.

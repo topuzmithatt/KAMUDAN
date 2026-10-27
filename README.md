@@ -335,7 +335,8 @@ Kariyer Kapısı'nın herkese açık API uç noktalarını (`GetIseAlimPage`, `G
 - `--max-ilan N` varsayılan 3, en fazla 10'dur.
 - Ham yanıtlar `data/raw_cache/<YYYYMMDD-HHMMSS>/` altına kaydedilir (`liste.json`, `<guid>_onizleme.json`, `<guid>_altilanlar.json`).
 - Yanıt gövdeleri asla loglanmaz; yalnızca durum kodu, süre ve bayt sayısı loglanır.
-- Varsayılan olarak DB'ye yazmaz; `--write --db <test_db>` ile yalnızca test DB'ye yazar; üretim DB'sine (`KAMUDAN_DB`) yazmayı kesinlikle reddeder.
+- Varsayılan olarak DB'ye yazmaz; `--write --db <test_db>` ile test DB'ye yazar. Hedef veritabanı üretim DB ise (`KAMUDAN_DB` veya `kamudan.sqlite3`), yazma işlemi varsayılan olarak kesinlikle reddedilir.
+- **Üretim DB'ye Kontrollü Aktarım (`--allow-production`):** Üretim veritabanına aktarım için `--allow-production` bayrağı zorunludur. Bu bayrakla çalıştırıldığında hedef veritabanının şema sürümünün v5 olduğu doğrulanır (v5 değilse işlem durdurulur); yazmadan hemen önce aynı dizine zaman damgalı otomatik bir yedek kopya (`kamudan.sqlite3.yedek-YYYYMMDD-HHMMSS`) alınarak boyutu teyit edilir; eklenecek yeni ilan ve pozisyon sayıları özetlenerek onay istenir (`--yes` ile atlanabilir) ve aktarım sonrası güncel durum sayaçları dökülür.
 - `--from-cache <klasör>` ile önbellekteki dosyalar ağ çağrısı olmaksızın çevrimdışı işlenebilir. Önbellek modunda `--max-ilan` açıkça belirtilmedikçe klasördeki tüm ilanlar işlenir; açıkça verilirse sınır uygulanır ve sayaçlar dürüst raporlanır ("Önbellekte N ilan, M işlendi").
 
 ```powershell
