@@ -1,8 +1,8 @@
 # KAMUDAN Telegram Botu - Nihai Durum Raporu
 
-**Tarih:** 27 Ekim 2026  
-**Sürüm:** Aşama 10 Tamamlandı (Gerçek İlan Sonrası Düzeltmeler: Ayrıştırıcı, Kart Görünümü, Explain Komutu)  
-**Git Sürümü:** Aşama 10 entegrasyonu  
+**Tarih:** 28 Ekim 2026  
+**Sürüm:** Aşama 14.1 (README ve Durum Raporu Düzeltmeleri)  
+**Git Sürümü:** Aşama 14.1 entegrasyonu  
 **Genel Üretim Durumu (Production Status):** 🛑 **BLOCKED**
 
 ---
@@ -10,13 +10,18 @@
 ## 🛑 Üretim Durumu: BLOCKED
 
 ### Gerekçe:
-KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü, elle çalıştırılan güvenli canlı çekme komutu (`fetch-live`), salt okunur `explain` komutu, kompakt kart arayüzü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (158 test). Ancak:
+KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü, elle çalıştırılan güvenli canlı çekme komutu (`fetch-live`), salt okunur `explain` komutu, kompakt kart arayüzü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (196 test). Ancak:
 > **Sistemde otomatik periyodik tarama (daemon/cron) ve kullanıcılara kendiliğinden bildirim gönderme (push notification) mekanizmaları kasıtlı olarak kapalıdır / yoktur.** Canlı çekme yalnızca kullanıcının elle çalıştıracağı, nezaket beklemesine sahip kişisel bir CLI komutu (`fetch-live`) olarak sunulmuştur. Otomatik tarayıcı ve üretim dağıtımı onaylanana kadar üretim durumu **BLOCKED** olarak kalmaya devam etmektedir.
 
 ---
 
 ## 📊 Özellik Durum Matrisi
 
+- **README ve Durum Raporu Düzeltmeleri (Aşama 14.1):**
+  - **Test Sayısı Senkronizasyonu:** README.md'deki eski test sayıları (103 ve 161), güncel `pytest --collect-only -q` çıktısı olan **196 test** ile güncellendi.
+  - **CLI Numaralandırma ve Dokümantasyon:** `show-fixture` (3) ile `parse-real` (5) arasındaki atlama düzeltilerek `import-fixture` komutu 4. sıraya eklendi; CLI komutları 1'den 8'e kadar sıralı hale getirildi. Komut bayrakları `kamudan/cli.py` argparse tanımları esas alınarak belgelendi.
+  - **Bilinen Sınırlamalar Güncellemesi:** Aşama 12, 13.1, 14 maddeleri ve bilinen kısıtlar (kayıtlı ilanların `--yenile` olmadan güncellenmemesi, ek PDF tablosunda verilen mezuniyet alanlarının çözülememesi, cinsiyet/boy/5188/yaş/sağlık/örgün öğrenci koşullarının otomatik denetlenmemesi, UTC ve yerel saat karışıklığı, tek kaynak varsayımı, `EVET` büyük harf onay zorunluluğu) belgelendi.
+  - **Kapsam:** Yalnızca `README.md` ve `reports/durum.md` güncellendi; kod ve testler değiştirilmedi, DB ve canlı ağ çağrılarına dokunulmadı.
 - **fetch-live Kayıtlı İlanları Atlama ve Yenileme Modu (Aşama 14):**
   - **Kayıtlı İlanları Atlama:** Hedef veritabanı (`--db`) belirtildiğinde, liste yanıtı alındıktan sonra ve detay isteklerinden önce hedef DB'deki `jobs` tablosu `mode=ro` (salt okunur) ile taranır. Zaten kayıtlı olan ilanlar atlanır; böylece her çalıştırmada yalnızca yeni ilanlar çekilir ve `--max-ilan` sınırını kayıtlı ilanlar tüketmez.
   - **Salt Okunur Güvenlik Garantileri:** DB yoksa dosya oluşturulmaz, hata verilmez ve tüm ilanlar yeni sayılır; tablo yoksa veya eski şemaysa uyarı satırı yazılarak kayıtlı ilan yok sayılır; okuma sırasında dosya bayt bayt ve `st_mtime` olarak kesinlikle değişmez; okuma için `--allow-production` gerekmez.
@@ -169,6 +174,18 @@ KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, determinis
    Kullanıcı profilinde yaş ve cinsiyet alanları bulunmadığından; yaş sınırı, cinsiyet, askerlik, sağlık kurulu raporu, boy/kilo endeksi, özel güvenlik kimlik kartı (5188 sayılı Kanun), örgün öğrenci olmama gibi şartlar bot tarafından otomatik denetlenemez (eşleşme durumunu değiştirmez); kartlarda tek satır özet, kritik uyarı satırı ve adaya kontrol listesi sunan `📋 Şartların tamamı` detay butonuyla sunulur.
 6. **KPSS En Düşük Puan Eşiği:**
    İlan metninde taban puan koşulu varsa (örn: 55 ve üzeri puan), adayın ilgili KPSS puanı eşiğin altındaysa `UYUMSUZ`, puan girilmemişse `BELİRSİZ` olarak sonuçlandırılır.
+7. **Kayıtlı İlanların `--yenile` Olmadan Güncellenmemesi (Aşama 14):**
+   `fetch-live` hedef veritabanında zaten kayıtlı olan ilanları salt okunur modda tespit edip detay isteklerini yapmadan atlar; `--yenile` bayrağı verilmedikçe kayıtlı ilanların değişen alanları veya yeni pozisyonları tekrar çekilip güncellenmez.
+8. **Ek PDF Tablosu / Kılavuz Mezuniyet Alanlarının Çözülememesi:**
+   Kariyer Kapısı metninde bölüm listesi yer almayıp ek PDF tablosuna veya harici kılavuza yönlendirme yapılan pozisyonların eğitim koşulları otomatik çözülemez ve temkinli olarak `UNRESOLVED` (`BELİRSİZ`) kalır.
+9. **Otomatik Denetlenmeyen Şartlar (Cinsiyet, Boy/Kilo, 5188, Yaş, Sağlık, Örgün Öğrenci):**
+   Kullanıcı profilinde bu alanlar bulunmadığından; cinsiyet, boy/kilo endeksi, 5188 Özel Güvenlik Kanunu şartları, yaş, sağlık/vardiya ve örgün öğrenci olmama şartları otomatik kontrol edilmez, adaya incelemesi için sunulur.
+10. **Tarih İşlemlerinde UTC ve Yerel Saat Karışıklığı:**
+    İlan başvuru bitiş tarihleri ve sistem saati karşılaştırmalarında saat dilimi dönüşümü (timezone-aware) yapılmamaktadır; ISO dizgileri üzerinden doğrudan karşılaştırma yapıldığından bitiş saati (örn: 16:00) geçen ilanlar aynı günün ilerleyen saatlerinde süresi geçmiş değerlendirilir. Kod bu aşamada değiştirilmemiştir.
+11. **Tek Kaynak Varsayımı:**
+    Sistem tek kaynak olarak Kariyer Kapısı API yapısını ve veri şablonlarını varsayar; diğer resmi portallar doğrudan taranmaz.
+12. **Etkileşimli Onayda `EVET` Zorunluluğu:**
+    `fetch-live --allow-production` ile üretim veritabanına aktarım sırasında güvenlik onayı küçük harf "evet" değil kesinlikle büyük harfle `EVET` olarak girilmelidir.
 
 ---
 

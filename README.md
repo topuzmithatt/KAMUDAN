@@ -103,7 +103,7 @@ kamudan/
 ├── reports/                     # Aşama durum ve güvenlik raporları
 │   └── durum.md                 # Nihai durum ve risk analizi raporu
 │
-├── tests/                       # Kapsamlı pytest test paketi (103 test)
+├── tests/                       # Kapsamlı pytest test paketi (196 test)
 │   ├── conftest.py              # Paylaşılan fixture'lar
 │   ├── fixtures/                # Gerçek ve sentetik ilan JSON fixture'ları
 │   ├── test_bot_conflict.py     # Conflict hatası ve kapanma testleri
@@ -291,9 +291,24 @@ python -m kamudan.cli import-qualifications
 ```
 
 ### 3. `show-fixture` (Yan Yana Karşılaştırma Tablosu)
-Ham JSON fixture verisini ayrıştırıcı çıktıları ve örnek profillerle konsolda Markdown tablosu olarak karşılaştırır:
+Ham JSON fixture verisini ayrıştırıcı çıktıları ve örnek profillerle konsolda Markdown tablosu olarak karşılaştırır.
+- Parametreler: `file` (İlan fixture JSON dosya yolu).
 ```powershell
 python -m kamudan.cli show-fixture tests/fixtures/ornek_ilan_pozisyonlari.json
+```
+
+### 4. `import-fixture` (Demo Fixture İçe Aktarma)
+Demo veya test için ilan fixture dosyasını ayrıştırıp belirtilen test/demo veritabanına kaydeder. Hedef veritabanı üretim DB (`KAMUDAN_DB`) ise işlem güvenlik korumasıyla engellenir.
+- Parametreler:
+  - `file`: İçe aktarılacak JSON fixture dosyası (zorunlu konumsal).
+  - `--db`: Hedef SQLite veritabanı yolu (zorunlu; üretim DB kabul edilmez).
+  - `--write`: Veritabanına gerçekten yazar (varsayılan: kuru çalışma / dry-run).
+```powershell
+# Kuru çalışma (dry-run):
+python -m kamudan.cli import-fixture tests/fixtures/ornek_ilan_pozisyonlari.json --db data/demo.sqlite3
+
+# Gerçekten demo veritabanına yazma:
+python -m kamudan.cli import-fixture tests/fixtures/ornek_ilan_pozisyonlari.json --db data/demo.sqlite3 --write
 ```
 
 ### 5. `parse-real` (Gerçek Kaynak JSON Ayrıştırma ve Tablo Çıktısı)
@@ -399,7 +414,7 @@ python -m pytest
 python -m pytest -v
 ```
 
-Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı (Düzce, İTÜ, MARKA) ve sentetik pozisyonların eşleşme kurallarını, Türkçe tarih ve link biçimlerini, gerçek önizleme entegrasyonunu, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini (`status`, `fetch-live`, `explain`), bot-explain tutarlılığını, kart başlığı numara temizliğini, tek satır kontrol edilmeyen şartlar özetini, inline "Şartların tamamı" detay dökümünü ve KPSS min puan eşiklerini denetler (161 test).
+Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı (Düzce, İTÜ, MARKA) ve sentetik pozisyonların eşleşme kurallarını, Türkçe tarih ve link biçimlerini, gerçek önizleme entegrasyonunu, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini (`status`, `fetch-live`, `explain`, `import-fixture`, `import-real`), bot-explain tutarlılığını, kart başlığı numara temizliğini, tek satır kontrol edilmeyen şartlar özetini, inline "Şartların tamamı" detay dökümünü ve KPSS min puan eşiklerini denetler (196 test).
 
 ---
 
@@ -476,6 +491,22 @@ python -m kamudan.bot
    İlan metnindeki tecrübe/deneyim ("en az N yıl mesleki tecrübe"), yabancı dil (YDS/e-YDS puanı), ALES gereksinimleri ve güvenlik soruşturması şartları ayrıştırılır. Bu şartlar adayın profilinde henüz bulunmadığından eşleşme durumunu değiştirmez; ancak özet kartta (`📋 Kontrol edilmeyen`, `⚠️ Başvurmadan önce kendiniz kontrol edin`) ve "Şartların tamamı" detay görünümünde adayın dikkatine açıkça sunulur.
 10. **Sıralama Formüllü İlanlar ve BDDK (c) Bendi (Aşama 11.5):**
     Sözleşmeli bilişim personeli alımlarında (BDDK, TAK Bilişim, Galatasaray) KPSS puanı olmayanların puanı 70 kabul edildiğinden KPSS elenme şartı değil sıralama ölçütüdür; bu pozisyonlarda KPSS uyumsuzluk üretmez, sıralama kuralı kontrol edilmeyen listesine eklenir. BDDK ve Galatasaray ilanlarındaki geniş kapsamlı (c) bendi uyarınca (b) listesinde olmayan lisans adayları UYUMSUZ değil, `BELİRSİZ` ("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun") değerlendirilir. Ön lisans adayları için lisans şartı nedeniyle UYUMSUZ kararı değişmez.
+11. **BDDK Ücret Tavanı Ayrımı, Kart Gösterimi ve Üretim DB Koruması (Aşama 12):**
+    BDDK sözleşmeli bilişim alımlarında 3 kat ücret tavanlı pozisyonlar (b) bendi dışındaki lisans mezunları için `UYUMSUZ`, 2 kat tavanlı pozisyonlar ise açık uçlu (c) bendi kapsamında değerlendirilerek `BELİRSİZ` sonuçlandırılır; (b) mezunları için pozisyonlar `EŞLEŞİYOR` kalır. Sıralama formüllü ilanlarda Telegram kartındaki "Eşleşen Alanlar" satırında KPSS puanı yerine `"Sıralama puanı (eleme ölçütü değil)"` gösterilir. Canlı çekilen verilerin üretim veritabanına aktarımı için `--allow-production` bayrağı zorunludur; şema v5 kontrolü, otomatik zaman damgalı yedekleme ve onay istemi işletilir.
+12. **/ilanlar Süresi Dolmuş İlanların Sunumu (Aşama 13.1):**
+    Başvuru süresi dolmuş ilanlar arka planda listeleme dışı bırakılmaya devam eder (`is_job_expired`); ancak kullanıcı arayüzünü sadeleştirmek amacıyla sayfa başındaki `ℹ️ N süresi dolmuş ilan gizlendi.` bilgi satırı kaldırılmıştır. Kullanıcının profiline uygun ilan bulunamadığında gösterilen boş sonuç mesajında süresi dolmuş ilanlardan bahsedilmez ("Profilinize uygun ilan bulunamadı.").
+13. **Canlı Çekimde Kayıtlı İlanları Atlama ve `--yenile` Kısıtı (Aşama 14):**
+    `fetch-live` komutu hedef veritabanında (`--db`) zaten kayıtlı olan ilanları salt okunur modda (`mode=ro`) tespit eder ve detay isteklerini yapmadan atlar; `--max-ilan` kotası yalnızca yeni ve uygun ilanlar için tüketilir. **Kayıtlı İlanlar `--yenile` Olmadan Güncellenmez:** Veritabanında kayıtlı bir ilanın son başvuru tarihi, metni veya pozisyonları kaynakta değişmiş olsa dahi, komut açıkça `--yenile` bayrağı ile çalıştırılmadığı sürece bu ilan atlanır ve yerel veritabanı güncellenmez.
+14. **Ek PDF / Kılavuz Tablosundaki Mezuniyet Şartlarının Çözülememesi:**
+    Kariyer Kapısı ilan metninde bölüm listesi yazılmayıp "öğrenim şartları ekteki tabloda / kılavuzda yer almaktadır" şeklinde ek PDF tablosuna veya harici bir bağlantıya atıf yapılan ilanların mezuniyet alanları otomatik ayrıştırıcı tarafından çözülemez; ilgili pozisyonun eğitim koşulu temkinli olarak `UNRESOLVED` (`BELİRSİZ`) işaretlenir.
+15. **Otomatik Denetlenmeyen Kişisel ve Özel Koşullar:**
+    Kullanıcı profil modelinde yer almadığı için; cinsiyet, boy/kilo endeksi, 5188 sayılı Özel Güvenlik Kanunu şartları (özel güvenlik kimlik kartı, silahlı/silahsız), yaş sınırları, vardiyalı çalışma / sağlık kurulu raporu ve örgün öğrenci olmama şartları bot tarafından otomatik denetlenmez ve eşleşme durumunu etkilemez. Adayın bu şartları kartlardaki `📋 Kontrol edilmeyen:` satırından ve `📋 Şartların tamamı` detay butonundan kendisinin incelemesi gerekir.
+16. **Tarih İşlemlerinde UTC ve Yerel Saat Karışıklığı:**
+    İlan başvuru bitiş tarihleri ve sistem zamanı karşılaştırmalarında ISO tarih dizgileri kullanılmakta olup, bazı kaynak veriler UTC bazıları yerel saat (TSİ UTC+3) bilgisi içerebilmektedir. Kod tabanında saat dilimi dönüşümü (timezone-aware) yapılmadığı için, bitiş günü saat 16:00 gibi belirli bir saatte sona eren ilanlar aynı günün akşam saatlerinde yerel saate göre "süresi geçmiş" durumuna düşebilir. Kod bu aşamada değiştirilmemiştir.
+17. **Tek Kaynak Varsayımı (Kariyer Kapısı):**
+    Sistem mimarisi ve veri adaptörleri şu aşamada tek kaynak olarak Kariyer Kapısı (CBİKO Kamu İşe Alım) API yapısını ve alan tanımlarını varsayar. Resmî Gazete veya kurumların kendi bağımsız başvuru portalları doğrudan taranmaz.
+18. **Etkileşimli Üretim Onayında Büyük Harf Şartı (`EVET`):**
+    `fetch-live --allow-production` ile üretim veritabanına veri aktarımı sırasında istenen güvenlik teyidi kesinlikle büyük harfle `EVET` olarak yazılmalıdır; küçük harfle "evet" veya başka bir girdi işlemi derhal iptal eder.
 
 ---
 
