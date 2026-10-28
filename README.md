@@ -333,21 +333,27 @@ Kariyer Kapısı'nın herkese açık API uç noktalarını (`GetIseAlimPage`, `G
 - Son başarılı çekimden sonra **30 dakika** bekleme süresi uygulanır (aşmak için `--force`).
 - Varsayılan filtreler: Yalnızca "Sözleşmeli Personel İlanları", "A Grubu Memur (Kariyer Meslek)", "B Grubu Memur" ve son başvuru tarihi geçmemiş ilanlar seçilir.
 - `--max-ilan N` varsayılan 3, en fazla 10'dur.
+- **Kayıtlı İlanları Atlama:** Hedef veritabanı (`--db`) belirtilmişse, liste yanıtı alındıktan sonra ve detay isteklerinden önce veritabanındaki `jobs` tablosu salt okunur modda (`mode=ro`) taranır ve kayıtlı olan ilanlar atlanır. `--max-ilan` sınırı yalnızca yeni ve uygun ilanlar için uygulanır; kayıtlı ilanlar sınırı tüketmez. Okuma işlemi için `--allow-production` gerekmez; dosya içeriği ve değiştirilme zamanı değişmez; dosya veya tablo yoksa uyarı verilerek kayıtlı ilan yok sayılır.
+- **Yenileme Modu (`--yenile`):** Belirtildiğinde kayıtlı ilanlar atlanmaz ve detayları tekrar çekilerek işlenir; özette "Yenileme modu: açık" uyarısı verilir.
+- **Özet Tablosu ve Atlama Gerekçeleri:** Çekim özetine `Listedeki ilan: N`, `Zaten kayıtlı: N`, `Yeni ve uygun: N`, `Çekilecek: N` sayaçları eklenir. Ardından atlanan her ilan için tek satır gerekçe listelenir (`Tür uyuşmuyor`, `Süresi geçmiş`, `Zaten kayıtlı` veya `Azami ilan sınırı`). Toplam atlanan + çekilecek = listedeki ilan sayısıdır.
 - Ham yanıtlar `data/raw_cache/<YYYYMMDD-HHMMSS>/` altına kaydedilir (`liste.json`, `<guid>_onizleme.json`, `<guid>_altilanlar.json`).
 - Yanıt gövdeleri asla loglanmaz; yalnızca durum kodu, süre ve bayt sayısı loglanır.
 - Varsayılan olarak DB'ye yazmaz; `--write --db <test_db>` ile test DB'ye yazar. Hedef veritabanı üretim DB ise (`KAMUDAN_DB` veya `kamudan.sqlite3`), yazma işlemi varsayılan olarak kesinlikle reddedilir.
 - **Üretim DB'ye Kontrollü Aktarım (`--allow-production`):** Üretim veritabanına aktarım için `--allow-production` bayrağı zorunludur. Bu bayrakla çalıştırıldığında hedef veritabanının şema sürümünün v5 olduğu doğrulanır (v5 değilse işlem durdurulur); yazmadan hemen önce aynı dizine zaman damgalı otomatik bir yedek kopya (`kamudan.sqlite3.yedek-YYYYMMDD-HHMMSS`) alınarak boyutu teyit edilir; eklenecek yeni ilan ve pozisyon sayıları özetlenerek onay istenir (`--yes` ile atlanabilir) ve aktarım sonrası güncel durum sayaçları dökülür.
-- `--from-cache <klasör>` ile önbellekteki dosyalar ağ çağrısı olmaksızın çevrimdışı işlenebilir. Önbellek modunda `--max-ilan` açıkça belirtilmedikçe klasördeki tüm ilanlar işlenir; açıkça verilirse sınır uygulanır ve sayaçlar dürüst raporlanır ("Önbellekte N ilan, M işlendi").
+- `--from-cache <klasör>` ile önbellekteki dosyalar ağ çağrısı olmaksızın çevrimdışı işlenebilir. Önbellek modunda atlama yapılmaz ve `--max-ilan` açıkça belirtilmedikçe klasördeki tüm ilanlar işlenir; açıkça verilirse sınır uygulanır ve sayaçlar dürüst raporlanır ("Önbellekte N ilan, M işlendi").
 
 ```powershell
 # Kuru çalışma (ağ yok):
 python -m kamudan.cli fetch-live
 
-# Canlı çekme (salt okunur analiz, en çok 3 ilan):
+# Canlı çekme (salt okunur analiz, en çok 3 yeni ilan):
 python -m kamudan.cli fetch-live --confirm-live
 
-# Canlı çekme ve test veritabanına yazma:
+# Canlı çekme ve test veritabanına yazma (kayıtlı olanları atlar):
 python -m kamudan.cli fetch-live --confirm-live --max-ilan 2 --write --db data/test_live.sqlite3
+
+# Kayıtlı ilanları da atlamadan yenilemek için (--yenile):
+python -m kamudan.cli fetch-live --confirm-live --yenile --max-ilan 2 --write --db data/test_live.sqlite3
 
 # 30 dakikalık bekleme süresini aşma:
 python -m kamudan.cli fetch-live --confirm-live --force

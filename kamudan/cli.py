@@ -335,6 +335,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=False,
         help="Etkileşimli onay istemini atlar ve işlemi doğrudan onaylar",
     )
+    fetch_live_parser.add_argument(
+        "--yenile",
+        action="store_true",
+        default=False,
+        help="Hedef veritabanında zaten kayıtlı olan ilanları atlamaz, yeniden çeker (varsayılan: kayıtlı ilanlar atlanır)",
+    )
 
     # Subparser: explain
     explain_parser = subparsers.add_parser(
@@ -430,6 +436,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             db_path=args.db,
             allow_production=args.allow_production,
             yes=args.yes,
+            yenile=getattr(args, "yenile", False),
         )
     elif args.command == "explain":
         return run_explain(

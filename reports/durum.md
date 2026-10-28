@@ -17,6 +17,13 @@ KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, determinis
 
 ## 📊 Özellik Durum Matrisi
 
+- **fetch-live Kayıtlı İlanları Atlama ve Yenileme Modu (Aşama 14):**
+  - **Kayıtlı İlanları Atlama:** Hedef veritabanı (`--db`) belirtildiğinde, liste yanıtı alındıktan sonra ve detay isteklerinden önce hedef DB'deki `jobs` tablosu `mode=ro` (salt okunur) ile taranır. Zaten kayıtlı olan ilanlar atlanır; böylece her çalıştırmada yalnızca yeni ilanlar çekilir ve `--max-ilan` sınırını kayıtlı ilanlar tüketmez.
+  - **Salt Okunur Güvenlik Garantileri:** DB yoksa dosya oluşturulmaz, hata verilmez ve tüm ilanlar yeni sayılır; tablo yoksa veya eski şemaysa uyarı satırı yazılarak kayıtlı ilan yok sayılır; okuma sırasında dosya bayt bayt ve `st_mtime` olarak kesinlikle değişmez; okuma için `--allow-production` gerekmez.
+  - **Yenileme Modu (`--yenile`):** Verilirse kayıtlı ilanlar atlanmaz, detayları tekrar çekilir; özette "Yenileme modu: açık" ve kayıtlı ilanların tekrar çekileceği uyarısı görüntülenir.
+  - **Atlama Nedenleri ve Karar Sırası:** Her ilan için tek bir atlama gerekçesi belirlenir: `(a) Tür uyuşmuyor -> (b) Süresi geçmiş -> (c) Zaten kayıtlı -> (d) Azami ilan sınırı`.
+  - **Özet Çıktısı:** Özet tablosuna `Listedeki ilan: N`, `Zaten kayıtlı: N`, `Yeni ve uygun: N`, `Çekilecek: N` sayaçları ve atlanan her ilan için tek satır gerekçe (`kurum / başlık: gerekçe`) eklendi. Toplam atlanan + çekilecek = listedeki ilan sayısı kuralı garanti altına alındı.
+  - `--from-cache` modunda atlama yapılmaz; test paketi 196 teste ulaştı.
 - **/ilanlar Süresi Dolmuş İlan Bilgi Satırının Kaldırılması (Aşama 13.1):**
   - /ilanlar sayfasındaki `ℹ️ N süresi dolmuş ilan gizlendi.` bilgi satırı kaldırıldı.
   - Süresi dolmuş ilanlar eskisi gibi değerlendirme ve listeleme dışı bırakılmaya (`is_job_expired`) devam etti.

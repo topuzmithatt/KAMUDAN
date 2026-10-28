@@ -102,6 +102,54 @@ def get_db_schema_version(db_path: str | Path) -> int | None:
             return None
 
 
+def get_existing_job_guids(db_path: str | Path | None) -> set[str]:
+    """
+    Read source_job_id values from target database in strict read-only mode.
+    Does NOT write, does NOT create file, does NOT run migrations.
+    Returns empty set if db_path is None, file does not exist, or jobs table is missing/invalid.
+    """
+    if not db_path:
+        return set()
+
+    p = Path(db_path).resolve()
+    if not p.exists() or not p.is_file():
+        # Dosya yoksa: kayıtlı ilan yok sayılır, dosya OLUŞTURULMAZ.
+        return set()
+
+    posix_path = p.as_posix()
+    if not posix_path.startswith("/"):
+        posix_path = "/" + posix_path
+    uri = f"file:{posix_path}?mode=ro"
+
+    conn = None
+    try:
+        conn = sqlite3.connect(uri, uri=True)
+    except Exception:
+        try:
+            conn = sqlite3.connect(f"file:{p.as_posix()}?mode=ro", uri=True)
+        except Exception:
+            return set()
+
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='jobs'")
+        if not cur.fetchone():
+            print(f"[UYARI] Hedef veritabanında 'jobs' tablosu bulunamadı, kayıtlı ilanlar okunamadı: {p}", file=sys.stderr)
+            return set()
+
+        cur.execute("SELECT source_job_id FROM jobs")
+        return {str(row[0]).strip() for row in cur.fetchall() if row[0]}
+    except Exception as exc:
+        print(f"[UYARI] Hedef veritabanından kayıtlı ilanlar okunurken hata: {exc}", file=sys.stderr)
+        return set()
+    finally:
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
 def create_timestamped_backup(db_path: Path) -> Path:
     """
     Create a timestamped backup copy in the same directory as db_path and verify size.
@@ -378,6 +426,10 @@ def print_summary_table(
     cached_total: int | None = None,
     unresolved_level: int = 0,
     unresolved_program: int = 0,
+    already_registered_count: int = 0,
+    new_and_eligible_count: int = 0,
+    yenile_mode: bool = False,
+    skipped_details: list[tuple[str, str, str]] | None = None,
 ) -> None:
     """Display final summary table of the fetch-live run."""
     print("\n" + "=" * 55)
@@ -391,13 +443,23 @@ def print_summary_table(
         print(f"Özet: Önbellekte {c_tot} ilan, {selected_count} işlendi")
     else:
         print(f"Toplam Listelenen İlan:                {total_listed}")
-        print(f"Detayı Çekilen / Seçilen İlan:         {selected_count}")
+        print(f"Listedeki ilan:                        {total_listed}")
+        print(f"Zaten kayıtlı:                         {already_registered_count}")
+        print(f"Yeni ve uygun:                         {new_and_eligible_count}")
+        print(f"Çekilecek:                             {selected_count}")
+        if yenile_mode:
+            print("Yenileme modu: açık (Kayıtlı ilanlar atlanmaz, tekrar çekilir)")
 
     total_skipped = sum(skipped_counts.values())
     print(f"Atlanan İlan Sayısı:                   {total_skipped}")
     for reason, count in skipped_counts.items():
         if count > 0:
             print(f"  - {reason}: {count}")
+
+    if skipped_details:
+        print("\nAtlanan İlanlar ve Gerekçeleri:")
+        for kurum, baslik, reason in skipped_details:
+            print(f"  - {kurum} / {baslik}: {reason}")
 
     print("-" * 55)
     print(f"Ayrıştırılan Toplam Pozisyon:          {total_positions}")
@@ -418,35 +480,67 @@ def print_summary_table(
 def filter_listings(
     listings: list[dict[str, Any]],
     allowed_types: list[str],
-    max_ilan: int,
+    max_ilan: int | None = None,
     ref_time: datetime.datetime | None = None,
-) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """Filter searchIlan items by type, active deadline, and max_ilan limit."""
+    existing_guids: set[str] | None = None,
+    yenile: bool = False,
+    return_details: bool = False,
+) -> Any:
+    """Filter searchIlan items by type, active deadline, registration status, and max_ilan limit."""
+    eff_max = max_ilan if max_ilan is not None else 3
     selected: list[dict[str, Any]] = []
     skipped: dict[str, int] = {
         "Tür uyuşmuyor": 0,
         "Süresi geçmiş": 0,
+        "Zaten kayıtlı": 0,
         "Azami ilan sınırı aşıldı": 0,
     }
+    skipped_details: list[tuple[str, str, str]] = []
+    already_registered_count = 0
+    new_and_eligible_count = 0
 
     allowed_types_clean = {clean_job_type(t) for t in allowed_types}
+    known_guids = existing_guids or set()
 
     for item in listings:
+        guid = str(item.get("guid") or "").strip()
+        kurum = str(item.get("kurumAdi") or "-").strip()
+        baslik = str(item.get("ilanBaslik") or item.get("title") or "-").strip()
+
+        # a) Tür uyuşmuyor
         c_type = clean_job_type(item.get("ilanTuru"))
         if c_type not in allowed_types_clean:
             skipped["Tür uyuşmuyor"] += 1
+            skipped_details.append((kurum, baslik, "Tür uyuşmuyor"))
             continue
 
+        # b) Süresi geçmiş
         if not is_deadline_active(item.get("bitTarih"), now=ref_time):
             skipped["Süresi geçmiş"] += 1
+            skipped_details.append((kurum, baslik, "Süresi geçmiş"))
             continue
 
-        if len(selected) >= max_ilan:
+        # c) Zaten kayıtlı
+        is_registered = bool(known_guids and guid in known_guids)
+        if is_registered:
+            already_registered_count += 1
+            if not yenile:
+                skipped["Zaten kayıtlı"] += 1
+                skipped_details.append((kurum, baslik, "Zaten kayıtlı"))
+                continue
+        else:
+            new_and_eligible_count += 1
+
+        # d) Azami ilan sınırı
+        if len(selected) >= eff_max:
             skipped["Azami ilan sınırı aşıldı"] += 1
+            skipped_details.append((kurum, baslik, "Azami ilan sınırı"))
             continue
 
         selected.append(item)
 
+    if return_details:
+        return selected, skipped, skipped_details, already_registered_count, new_and_eligible_count
     return selected, skipped
 
 
@@ -581,6 +675,8 @@ def run_live_fetch(
     yes: bool = False,
     cache_base_dir: Path | None = None,
     client: httpx.Client | None = None,
+    yenile: bool = False,
+    delay_seconds: float = REQUEST_DELAY,
 ) -> int:
     """Execute live fetch or from-cache processing with complete error handling and safeguards."""
     cache_root = cache_base_dir or (DATA_DIR / "raw_cache")
@@ -634,7 +730,7 @@ def run_live_fetch(
     session_dir = cache_root / now_ts
     session_dir.mkdir(parents=True, exist_ok=True)
 
-    fetcher = LiveFetcher(client=client, cache_dir=cache_root)
+    fetcher = LiveFetcher(client=client, cache_dir=cache_root, delay_seconds=delay_seconds)
     errors: list[tuple[str, str]] = []
     jobs_data: list[tuple[dict[str, Any], Any, Any]] = []
 
@@ -650,8 +746,19 @@ def run_live_fetch(
             raw_items = list_raw
 
         total_listed = len(raw_items)
-        selected_items, skipped_counts = filter_listings(
-            raw_items, allowed_types=effective_types, max_ilan=max_ilan
+
+        # Read existing job guids from target DB in strict read-only mode if --db is provided
+        existing_guids: set[str] = set()
+        if db_path:
+            existing_guids = get_existing_job_guids(db_path)
+
+        selected_items, skipped_counts, skipped_details, already_registered, new_eligible = filter_listings(
+            raw_items,
+            allowed_types=effective_types,
+            max_ilan=effective_max,
+            existing_guids=existing_guids,
+            yenile=yenile,
+            return_details=True,
         )
 
         print(f"Toplam {total_listed} ilan arasından {len(selected_items)} ilan seçildi.")
@@ -702,13 +809,17 @@ def run_live_fetch(
         # Print summary
         print_summary_table(
             total_listed=total_listed,
-            selected_count=len(jobs_data),
+            selected_count=len(selected_items),
             skipped_counts=skipped_counts,
             total_positions=total_pos,
             unresolved_positions=unres_pos,
             unresolved_level=unres_lvl,
             unresolved_program=unres_prog,
             errors=errors,
+            already_registered_count=already_registered,
+            new_and_eligible_count=new_eligible,
+            yenile_mode=yenile,
+            skipped_details=skipped_details,
         )
         print(f"\nHam yanıtlar önbelleğe kaydedildi: {session_dir}")
         return 0
