@@ -574,13 +574,26 @@ def format_position_detail(job: Job, pos: JobPosition) -> str:
     return detail_msg
 
 
-def is_job_expired(application_end: str | None) -> bool:
+def is_job_expired(
+    application_end: str | None,
+    now: datetime.datetime | datetime.date | str | None = None,
+) -> bool:
     """Check if application deadline has passed."""
     if not application_end or not application_end.strip() or application_end == "belirtilmemiş":
         return False
 
     try:
-        now_date = datetime.datetime.now(datetime.timezone.utc).date()
+        if now is None:
+            now_date = datetime.datetime.now(datetime.timezone.utc).date()
+        elif isinstance(now, datetime.datetime):
+            now_date = now.date()
+        elif isinstance(now, datetime.date):
+            now_date = now
+        elif isinstance(now, str):
+            now_date = datetime.date.fromisoformat(now.strip()[:10])
+        else:
+            now_date = now
+
         # Handle ISO format or YYYY-MM-DD
         end_clean = application_end.strip()[:10]
         end_date = datetime.date.fromisoformat(end_clean)
@@ -612,7 +625,9 @@ class IlanlarService:
         return self.user_repo.get_profile(user_id)
 
     def evaluate_all_jobs(
-        self, profile: Profile
+        self,
+        profile: Profile,
+        now: datetime.datetime | datetime.date | str | None = None,
     ) -> tuple[list[tuple[Job, JobPosition, MatchResult]], list[tuple[Job, JobPosition, MatchResult]], list[tuple[Job, JobPosition, MatchResult]], int, int]:
         """
         Evaluate all non-quarantined jobs against profile.
@@ -634,7 +649,7 @@ class IlanlarService:
 
         for job in jobs:
             # Check expired
-            if is_job_expired(job.application_end):
+            if is_job_expired(job.application_end, now=now):
                 expired_count += len(job.positions)
                 continue
 
@@ -656,14 +671,19 @@ class IlanlarService:
         return matched_items, unverified_items, incompatible_items, hidden_general_count, expired_count
 
 
-async def ilanlar_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def ilanlar_command(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+    service: IlanlarService | None = None,
+    now: datetime.datetime | datetime.date | str | None = None,
+) -> None:
     """Handle /ilanlar command."""
     user = update.effective_user
     if not user:
         return
 
     user_id = user.id
-    service = IlanlarService()
+    service = service or IlanlarService()
     profile = service.get_user_profile(user_id)
 
     if profile is None:
@@ -688,6 +708,8 @@ async def ilanlar_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         page=1,
         show_incompatible=False,
         is_edit=False,
+        service=service,
+        now=now,
     )
 
 
@@ -699,6 +721,7 @@ async def render_ilanlar_page(
     show_incompatible: bool,
     is_edit: bool = False,
     service: IlanlarService | None = None,
+    now: datetime.datetime | datetime.date | str | None = None,
 ) -> None:
     """Render a paginated page of job listings in HTML."""
     service = service or IlanlarService()
@@ -706,7 +729,7 @@ async def render_ilanlar_page(
     if profile is None:
         return
 
-    matched, unverified, incompatible, hidden_general, expired_count = service.evaluate_all_jobs(profile)
+    matched, unverified, incompatible, hidden_general, _expired_count = service.evaluate_all_jobs(profile, now=now)
 
     # Determine items to display
     # Section order: Eşleşenler, Doğrulanamayanlar, (and Uyumsuzlar if show_incompatible)
@@ -738,8 +761,6 @@ async def render_ilanlar_page(
 
     if hidden_general > 0:
         header_parts.append(f"ℹ️ <i>{hidden_general} genel kodlu (2001/3001/4001) ilan tercihiniz doğrultusunda gizlendi.</i>")
-    if expired_count > 0:
-        header_parts.append(f"ℹ️ <i>{expired_count} süresi dolmuş ilan gizlendi.</i>")
 
     header_parts.append(
         f"\nÖzet: <b>{len(matched)} Eşleşen</b>, <b>{len(unverified)} Doğrulanamayan</b>"

@@ -17,6 +17,12 @@ KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, determinis
 
 ## 📊 Özellik Durum Matrisi
 
+- **/ilanlar Süresi Dolmuş İlan Bilgi Satırının Kaldırılması (Aşama 13.1):**
+  - /ilanlar sayfasındaki `ℹ️ N süresi dolmuş ilan gizlendi.` bilgi satırı kaldırıldı.
+  - Süresi dolmuş ilanlar eskisi gibi değerlendirme ve listeleme dışı bırakılmaya (`is_job_expired`) devam etti.
+  - Sayfa başlığında ve boş sonuç mesajında süresi dolmuş ilanlardan bahsedilmemesi sağlandı ("Şu an profilinize uygun açık ilan bulunamadı.").
+  - Testlerde ve çağrılarda deterministik zaman yönetimi için `is_job_expired`, `evaluate_all_jobs`, `render_ilanlar_page` ve `ilanlar_command` fonksiyonlarına opsiyonel `now` parametresi desteği eklendi.
+  - Gerçek Düzce ve İTÜ ilan fixture'ları üzerinde test edildi; test sayısı 185'e ulaştı.
 - **BDDK 2 Kat / 3 Kat Ayrımı, Kart İfadesi ve Üretim DB'ye Kontrollü Aktarım (Aşama 12):**
   - **BDDK Ücret Tavanı Ayrımı (12.1):** 3 kat tavanlı pozisyonlar (b) bendi dışındaki lisans mezunları için UYUMSUZ, 2 kat tavanlılar BELİRSİZ değerlendirildi; (b) mezunları için 6'sı da EŞLEŞİYOR korundu.
   - **Kart İfadesi (12.2):** Sıralama formüllü ilanların kartındaki "Eşleşen Alanlar" satırında KPSS bilgisi yerine "Sıralama puanı (eleme ölçütü değil)" gösterildi.
