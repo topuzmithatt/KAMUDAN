@@ -191,4 +191,4 @@ async def test_all_expired_jobs_empty_result_no_expired_notice(duzce_and_itu_db:
     assert "suresi dolmus" not in reply_text.lower()
 
     # Must display empty result message without expired notice
-    assert "Profilinize uygun ilan bulunamadı." in reply_text or "Şu an profilinize uygun açık ilan bulunamadı." in reply_text
+    assert "Profilinize uygun ilan bulunamadı." in reply_text
