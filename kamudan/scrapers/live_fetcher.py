@@ -677,6 +677,7 @@ def run_live_fetch(
     client: httpx.Client | None = None,
     yenile: bool = False,
     delay_seconds: float = REQUEST_DELAY,
+    ref_time: datetime.datetime | None = None,
 ) -> int:
     """Execute live fetch or from-cache processing with complete error handling and safeguards."""
     cache_root = cache_base_dir or (DATA_DIR / "raw_cache")
@@ -756,6 +757,7 @@ def run_live_fetch(
             raw_items,
             allowed_types=effective_types,
             max_ilan=effective_max,
+            ref_time=ref_time,
             existing_guids=existing_guids,
             yenile=yenile,
             return_details=True,

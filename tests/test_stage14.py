@@ -42,6 +42,9 @@ def sample_liste_2_json(mock_fixtures_dir: Path) -> dict[str, Any]:
         return json.load(f)
 
 
+FIXED_REF_TIME = datetime.datetime(2026, 10, 27, 12, 0, 0)
+
+
 def create_counting_mock_client(
     liste_data: dict[str, Any],
 ) -> tuple[httpx.Client, dict[str, list[str]]]:
@@ -117,6 +120,7 @@ def test_1_empty_db_selects_all_eligible_up_to_limit(
         client=client,
         write=False,
         delay_seconds=0.0,
+        ref_time=FIXED_REF_TIME,
     )
     assert ret == 0
 
@@ -137,7 +141,6 @@ def test_2_registered_jobs_skipped_and_no_detail_requests(
     init_db(str(db_file))
 
     # Identify first suitable job in liste_yaniti_2
-    # In liste_yaniti_2, item 2 (Düzce) or item 3 (TSF) are active
     registered_guid = "9a12db48-03c8-46f2-8276-adfec8e26efa"  # Düzce
     repo = JobRepository(str(db_file))
     repo.upsert_job_detailed(
@@ -163,6 +166,7 @@ def test_2_registered_jobs_skipped_and_no_detail_requests(
         client=client,
         write=False,
         delay_seconds=0.0,
+        ref_time=FIXED_REF_TIME,
     )
     assert ret == 0
 
@@ -183,9 +187,9 @@ def test_3_max_ilan_limit_not_consumed_by_registered_jobs(
     db_file = tmp_path / "limit_test.sqlite3"
     init_db(str(db_file))
 
-    # Register Düzce and TSF
-    guid1 = "9a12db48-03c8-46f2-8276-adfec8e26efa"
-    guid2 = "d72bc5ed-a952-4452-9fea-b05616038765"
+    # Register MARKA and İTÜ (first two eligible jobs in list at 2026-10-27 12:00)
+    guid1 = "ac9395a0-1096-4384-abba-76719301f64a"
+    guid2 = "cb266bf7-8022-4349-b285-053be1f91922"
 
     repo = JobRepository(str(db_file))
     for g in [guid1, guid2]:
@@ -212,6 +216,7 @@ def test_3_max_ilan_limit_not_consumed_by_registered_jobs(
         client=client,
         write=False,
         delay_seconds=0.0,
+        ref_time=FIXED_REF_TIME,
     )
     assert ret == 0
 
@@ -228,14 +233,15 @@ def test_4_yenile_flag_fetches_registered_jobs_and_shows_mode(
     db_file = tmp_path / "yenile_target.sqlite3"
     init_db(str(db_file))
 
-    registered_guid = "9a12db48-03c8-46f2-8276-adfec8e26efa"
+    # Register MARKA (first eligible job in list at 2026-10-27 12:00)
+    registered_guid = "ac9395a0-1096-4384-abba-76719301f64a"
     repo = JobRepository(str(db_file))
     repo.upsert_job_detailed(
         Job(
             source_job_id=registered_guid,
-            title="Düzce",
-            institution="Düzce Üniversitesi Rektörlüğü",
-            application_end="2026-10-28T16:00:00",
+            title="MARKA",
+            institution="Doğu Marmara Kalkınma Ajansı",
+            application_end="2026-10-27T23:59:00",
             source_hash="h1",
             raw_data="{}",
         ),
@@ -254,6 +260,7 @@ def test_4_yenile_flag_fetches_registered_jobs_and_shows_mode(
         write=False,
         yenile=True,
         delay_seconds=0.0,
+        ref_time=FIXED_REF_TIME,
     )
     assert ret == 0
 
@@ -278,6 +285,7 @@ def test_5_no_db_argument_no_skipping(
         client=client,
         write=False,
         delay_seconds=0.0,
+        ref_time=FIXED_REF_TIME,
     )
     assert ret == 0
 
@@ -309,6 +317,7 @@ def test_6_non_existent_db_does_not_create_file_and_no_error(
         client=client,
         write=False,
         delay_seconds=0.0,
+        ref_time=FIXED_REF_TIME,
     )
     assert ret == 0
     # Still does not exist because write=False
@@ -495,3 +504,51 @@ def test_11_cooldown_logic_preserved(tmp_path: Path):
     # With force=True, it passes
     can_run_forced, _ = check_cooldown(tmp_path, now=now, force=True)
     assert can_run_forced is True
+
+
+def test_12_decision_order_expired_takes_precedence_over_registered(
+    tmp_path: Path, sample_liste_2_json: dict[str, Any], capsys
+):
+    """12) ref_time = 2026-10-28 17:00 verildiğinde Düzce'nin 'Süresi geçmiş' olarak elendiğini doğrula."""
+    db_file = tmp_path / "order_check.sqlite3"
+    init_db(str(db_file))
+
+    # Düzce deadline: 2026-10-28T16:00:00
+    duzce_guid = "9a12db48-03c8-46f2-8276-adfec8e26efa"
+    repo = JobRepository(str(db_file))
+    repo.upsert_job_detailed(
+        Job(
+            source_job_id=duzce_guid,
+            title="Düzce Alımı",
+            institution="Düzce Üniversitesi Rektörlüğü",
+            application_end="2026-10-28T16:00:00",
+            source_hash="h1",
+            raw_data="{}",
+        ),
+        [JobPosition(title="Memur", education_level="lisans")],
+    )
+
+    client, tracker = create_counting_mock_client(sample_liste_2_json)
+    cache_dir = tmp_path / "raw_cache"
+
+    # Reference time is after Düzce deadline (16:00)
+    after_deadline_time = datetime.datetime(2026, 10, 28, 17, 0, 0)
+
+    ret = run_live_fetch(
+        confirm_live=True,
+        db_path=str(db_file),
+        max_ilan=3,
+        cache_base_dir=cache_dir,
+        client=client,
+        write=False,
+        delay_seconds=0.0,
+        ref_time=after_deadline_time,
+    )
+    assert ret == 0
+
+    out = capsys.readouterr().out
+    # Düzce is registered in DB, but because its deadline has passed,
+    # decision priority (type -> deadline -> registered -> limit) dictates it is skipped as 'Süresi geçmiş', NOT 'Zaten kayıtlı'.
+    assert "Zaten kayıtlı:                         0" in out
+    assert "DÜZCE ÜNİVERSİTESİ REKTÖRLÜĞÜ / DÜZCE ÜNİVERSİTESİ REKTÖRLÜĞÜ - 2026 / 3 SÖZLEŞMELİ PERSONEL ALIM İLANI: Süresi geçmiş" in out
+    assert duzce_guid not in tracker["preview"]
