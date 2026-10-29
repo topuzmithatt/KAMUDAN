@@ -103,7 +103,7 @@ kamudan/
 ├── reports/                     # Aşama durum ve güvenlik raporları
 │   └── durum.md                 # Nihai durum ve risk analizi raporu
 │
-├── tests/                       # Kapsamlı pytest test paketi (196 test)
+├── tests/                       # Kapsamlı pytest test paketi (197 test)
 │   ├── conftest.py              # Paylaşılan fixture'lar
 │   ├── fixtures/                # Gerçek ve sentetik ilan JSON fixture'ları
 │   ├── test_bot_conflict.py     # Conflict hatası ve kapanma testleri
@@ -414,7 +414,7 @@ python -m pytest
 python -m pytest -v
 ```
 
-Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı (Düzce, İTÜ, MARKA) ve sentetik pozisyonların eşleşme kurallarını, Türkçe tarih ve link biçimlerini, gerçek önizleme entegrasyonunu, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini (`status`, `fetch-live`, `explain`, `import-fixture`, `import-real`), bot-explain tutarlılığını, kart başlığı numara temizliğini, tek satır kontrol edilmeyen şartlar özetini, inline "Şartların tamamı" detay dökümünü ve KPSS min puan eşiklerini denetler (196 test).
+Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı (Düzce, İTÜ, MARKA) ve sentetik pozisyonların eşleşme kurallarını, Türkçe tarih ve link biçimlerini, gerçek önizleme entegrasyonunu, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini (`status`, `fetch-live`, `explain`, `import-fixture`, `import-real`), bot-explain tutarlılığını, kart başlığı numara temizliğini, tek satır kontrol edilmeyen şartlar özetini, inline "Şartların tamamı" detay dökümünü ve KPSS min puan eşiklerini denetler (197 test).
 
 ---
 
@@ -501,8 +501,11 @@ python -m kamudan.bot
     Kariyer Kapısı ilan metninde bölüm listesi yazılmayıp "öğrenim şartları ekteki tabloda / kılavuzda yer almaktadır" şeklinde ek PDF tablosuna veya harici bir bağlantıya atıf yapılan ilanların mezuniyet alanları otomatik ayrıştırıcı tarafından çözülemez; ilgili pozisyonun eğitim koşulu temkinli olarak `UNRESOLVED` (`BELİRSİZ`) işaretlenir.
 15. **Otomatik Denetlenmeyen Kişisel ve Özel Koşullar:**
     Kullanıcı profil modelinde yer almadığı için; cinsiyet, boy/kilo endeksi, 5188 sayılı Özel Güvenlik Kanunu şartları (özel güvenlik kimlik kartı, silahlı/silahsız), yaş sınırları, vardiyalı çalışma / sağlık kurulu raporu ve örgün öğrenci olmama şartları bot tarafından otomatik denetlenmez ve eşleşme durumunu etkilemez. Adayın bu şartları kartlardaki `📋 Kontrol edilmeyen:` satırından ve `📋 Şartların tamamı` detay butonundan kendisinin incelemesi gerekir.
-16. **Tarih İşlemlerinde UTC ve Yerel Saat Karışıklığı:**
-    İlan başvuru bitiş tarihleri ve sistem zamanı karşılaştırmalarında ISO tarih dizgileri kullanılmakta olup, bazı kaynak veriler UTC bazıları yerel saat (TSİ UTC+3) bilgisi içerebilmektedir. Kod tabanında saat dilimi dönüşümü (timezone-aware) yapılmadığı için, bitiş günü saat 16:00 gibi belirli bir saatte sona eren ilanlar aynı günün akşam saatlerinde yerel saate göre "süresi geçmiş" durumuna düşebilir. Kod bu aşamada değiştirilmemiştir.
+16. **Tarih ve Bitiş Süresi Değerlendirmesinde Farklı Davranışlar (Saat Dilimi ve Hassasiyet Ayrımı):**
+    Sistemde ilan başvuru bitiş süreleri iki farklı modülde farklı kurallarla değerlendirilmektedir:
+    - Bot tarafında ([`kamudan/handlers/ilanlar_handler.py`](file:///c:/Users/topuz/Desktop/kamudan/kamudan/handlers/ilanlar_handler.py#L577-L604) `is_job_expired`): Yalnızca tarihe (`YYYY-MM-DD`) ve UTC gününe bakar; saat bilgisini dikkate almaz. Bu nedenle bitiş saati 16:00 olan bir ilan o günün sonuna kadar (UTC gün bitimine dek) bot arayüzünde görünmeye devam eder.
+    - Canlı çekme tarafında ([`kamudan/scrapers/live_fetcher.py`](file:///c:/Users/topuz/Desktop/kamudan/kamudan/scrapers/live_fetcher.py#L230-L248) `is_deadline_active`): Tam tarih ve saate (`YYYY-MM-DDTHH:MM:SS`), bilgisayarın yerel sistem saatine göre bakar. Bu nedenle saat 16:00'da biten bir ilan saat 16:00 geçtikten sonra `fetch-live` listesinde "Süresi geçmiş" olarak elenir ve atlanır.
+    İki modül arasında saat dilimi dönüşümü (timezone-aware) ve ortak bir saat standardı bulunmamaktadır.
 17. **Tek Kaynak Varsayımı (Kariyer Kapısı):**
     Sistem mimarisi ve veri adaptörleri şu aşamada tek kaynak olarak Kariyer Kapısı (CBİKO Kamu İşe Alım) API yapısını ve alan tanımlarını varsayar. Resmî Gazete veya kurumların kendi bağımsız başvuru portalları doğrudan taranmaz.
 18. **Etkileşimli Üretim Onayında Büyük Harf Şartı (`EVET`):**

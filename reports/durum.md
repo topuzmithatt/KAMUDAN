@@ -1,8 +1,8 @@
 # KAMUDAN Telegram Botu - Nihai Durum Raporu
 
-**Tarih:** 28 Ekim 2026  
-**Sürüm:** Aşama 14.1 (README ve Durum Raporu Düzeltmeleri)  
-**Git Sürümü:** Aşama 14.1 entegrasyonu  
+**Tarih:** 29 Ekim 2026  
+**Sürüm:** Aşama 14.2 (Zamandan Bağımsız Testler ve Tarih/Saat Sınırlaması Düzeltmesi)  
+**Git Sürümü:** Aşama 14.2 entegrasyonu  
 **Genel Üretim Durumu (Production Status):** 🛑 **BLOCKED**
 
 ---
@@ -10,13 +10,18 @@
 ## 🛑 Üretim Durumu: BLOCKED
 
 ### Gerekçe:
-KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü, elle çalıştırılan güvenli canlı çekme komutu (`fetch-live`), salt okunur `explain` komutu, kompakt kart arayüzü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (196 test). Ancak:
+KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü, elle çalıştırılan güvenli canlı çekme komutu (`fetch-live`), salt okunur `explain` komutu, kompakt kart arayüzü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (197 test). Ancak:
 > **Sistemde otomatik periyodik tarama (daemon/cron) ve kullanıcılara kendiliğinden bildirim gönderme (push notification) mekanizmaları kasıtlı olarak kapalıdır / yoktur.** Canlı çekme yalnızca kullanıcının elle çalıştıracağı, nezaket beklemesine sahip kişisel bir CLI komutu (`fetch-live`) olarak sunulmuştur. Otomatik tarayıcı ve üretim dağıtımı onaylanana kadar üretim durumu **BLOCKED** olarak kalmaya devam etmektedir.
 
 ---
 
 ## 📊 Özellik Durum Matrisi
 
+- **Zamandan Bağımsız Testler ve Tarih/Saat Sınırlaması Düzeltmesi (Aşama 14.2):**
+  - **run_live_fetch ref_time Desteği:** `kamudan/scrapers/live_fetcher.py` içindeki `run_live_fetch` fonksiyonuna opsiyonel `ref_time: datetime.datetime | None = None` parametresi eklendi ve `filter_listings` çağrısına iletildi. CLI arayüzü ve güvenlik kuralları değiştirilmedi (geriye dönük tam uyumlu).
+  - **Aşama 14 Testlerinin Zamandan Bağımsızlaştırılması:** `tests/test_stage14.py` içindeki tüm `run_live_fetch` çağrıları `ref_time = datetime.datetime(2026, 10, 27, 12, 0, 0)` sabit saatiyle hizalandı; Aşama 14.1'deki iki başarısız test (`test_2`, `test_4`) ve sınır testi (`test_3`) kalıcı olarak düzeltildi.
+  - **Karar Sırası Doğrulama Testi (Test 12):** Düzce ilanının bitiş saati (16:00) sonrasına (`ref_time = 2026-10-28 17:00`) ayarlandığında, ilanın veritabanında kayıtlı olmasına rağmen karar sırası (`Tür -> Süre -> Kayıtlı -> Sınır`) gereği "Süresi geçmiş" olarak elendiğini doğrulayan `test_12` eklendi. Toplam test sayısı 197'ye yükseldi ve tümü geçti.
+  - **Tarih/Saat Sınırlaması Metni Düzeltmesi:** Bilinen Hatalar madde 10 metni düzeltilerek `is_job_expired` (yalnızca UTC gününe ve YYYY-MM-DD tarihine bakması) ile `is_deadline_active` (yerel saat ve tam saat/dakikaya bakması) arasındaki davranış ayrımı netleştirildi.
 - **README ve Durum Raporu Düzeltmeleri (Aşama 14.1):**
   - **Test Sayısı Senkronizasyonu:** README.md'deki eski test sayıları (103 ve 161), güncel `pytest --collect-only -q` çıktısı olan **196 test** ile güncellendi.
   - **CLI Numaralandırma ve Dokümantasyon:** `show-fixture` (3) ile `parse-real` (5) arasındaki atlama düzeltilerek `import-fixture` komutu 4. sıraya eklendi; CLI komutları 1'den 8'e kadar sıralı hale getirildi. Komut bayrakları `kamudan/cli.py` argparse tanımları esas alınarak belgelendi.
@@ -180,8 +185,11 @@ KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, determinis
    Kariyer Kapısı metninde bölüm listesi yer almayıp ek PDF tablosuna veya harici kılavuza yönlendirme yapılan pozisyonların eğitim koşulları otomatik çözülemez ve temkinli olarak `UNRESOLVED` (`BELİRSİZ`) kalır.
 9. **Otomatik Denetlenmeyen Şartlar (Cinsiyet, Boy/Kilo, 5188, Yaş, Sağlık, Örgün Öğrenci):**
    Kullanıcı profilinde bu alanlar bulunmadığından; cinsiyet, boy/kilo endeksi, 5188 Özel Güvenlik Kanunu şartları, yaş, sağlık/vardiya ve örgün öğrenci olmama şartları otomatik kontrol edilmez, adaya incelemesi için sunulur.
-10. **Tarih İşlemlerinde UTC ve Yerel Saat Karışıklığı:**
-    İlan başvuru bitiş tarihleri ve sistem saati karşılaştırmalarında saat dilimi dönüşümü (timezone-aware) yapılmamaktadır; ISO dizgileri üzerinden doğrudan karşılaştırma yapıldığından bitiş saati (örn: 16:00) geçen ilanlar aynı günün ilerleyen saatlerinde süresi geçmiş değerlendirilir. Kod bu aşamada değiştirilmemiştir.
+10. **Tarih ve Bitiş Süresi Değerlendirmesinde Farklı Davranışlar (Saat Dilimi ve Hassasiyet Ayrımı):**
+    Sistemde ilan başvuru bitiş süreleri iki farklı modülde farklı kurallarla değerlendirilmektedir:
+    - Bot tarafında (`kamudan/handlers/ilanlar_handler.py:577-604` `is_job_expired`): Yalnızca tarihe (`YYYY-MM-DD`) ve UTC gününe bakar; saat bilgisini dikkate almaz. Bu nedenle bitiş saati 16:00 olan bir ilan o günün sonuna kadar (UTC gün bitimine dek) bot arayüzünde görünmeye devam eder.
+    - Canlı çekme tarafında (`kamudan/scrapers/live_fetcher.py:230-248` `is_deadline_active`): Tam tarih ve saate (`YYYY-MM-DDTHH:MM:SS`), bilgisayarın yerel sistem saatine göre bakar. Bu nedenle saat 16:00'da biten bir ilan saat 16:00 geçtikten sonra `fetch-live` listesinde "Süresi geçmiş" olarak elenir ve atlanır.
+    İki modül arasında saat dilimi dönüşümü (timezone-aware) ve ortak bir saat standardı bulunmamaktadır.
 11. **Tek Kaynak Varsayımı:**
     Sistem tek kaynak olarak Kariyer Kapısı API yapısını ve veri şablonlarını varsayar; diğer resmi portallar doğrudan taranmaz.
 12. **Etkileşimli Onayda `EVET` Zorunluluğu:**
