@@ -1,0 +1,93 @@
+[
+  {
+    "ilanBaslik": "SÖZLEŞMELİ DESTEK PERSONELİ (ŞOFÖR)",
+    "ilanMetni": "[justify][size=14pt]SINAV BAŞVURU ŞARTLARI\n-    657 sayılı Devlet Memurları Kanununun 48 inci maddesinin (A) bendinde yer alan genel şartları taşımak,\n-    01.01.2026 tarihi itibarıyla 35 (otuz beş) yaşını doldurmamış olmak (01.01.1991 tarih ve sonraki doğumlular başvurabilecektir.), \n-    Üniversitelerin Otobüs Şoförlüğü (Kaptanlık), Otobüs Şoförlüğü, Otobüs Kaptanlığı ön lisans programlarının herhangi birinden mezun olmak, \n-    ÖSYM tarafından 2026 yılında yapılan Kamu Personeli Seçme Sınavına (KPSS Ön Lisans) katılmış ve KPSS P93 puan türünden en az 70 puan almış olmak, \n-    Geçerlilik süresi dolmamış D sınıfı sürücü belgesine sahip olmak,\n-    Süresi içinde başvuru yapmış olmak.\n[/size][/justify]",
+    "unvan": "ŞOFÖR",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "GELİR İDARESİ BAŞKANLIĞI (MERKEZ)",
+        "kontenjan": 2
+      },
+      {
+        "il": "AFYONKARAHİSAR",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANKARA",
+        "kontenjan": 2
+      },
+      {
+        "il": "BAYBURT",
+        "kontenjan": 1
+      },
+      {
+        "il": "BURSA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ESKİŞEHİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "GAZİANTEP",
+        "kontenjan": 1
+      },
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 7
+      },
+      {
+        "il": "İZMİR",
+        "kontenjan": 2
+      },
+      {
+        "il": "KIRŞEHİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "KOCAELİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "MERSİN",
+        "kontenjan": 1
+      },
+      {
+        "il": "MUĞLA",
+        "kontenjan": 1
+      },
+      {
+        "il": "NEVŞEHİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİİRT",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİNOP",
+        "kontenjan": 1
+      },
+      {
+        "il": "ŞANLIURFA",
+        "kontenjan": 1
+      },
+      {
+        "il": "YOZGAT",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Sözlü Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "1cc2fe77-0488-489d-98a9-1598533e6c5a",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

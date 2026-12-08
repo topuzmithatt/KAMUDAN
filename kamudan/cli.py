@@ -842,9 +842,12 @@ def format_explain_reason(res) -> str:
         reasons = []
         if "education" in res.unverified_fields or "education_code" in res.unverified_fields:
             c_clause_note = next((n for n in res.evidence_notes if "İlanın (c) bendi kapsamında olabilir" in n), None)
+            ext_ref_note = next((n for n in res.evidence_notes if "dış yönetmelik veya ek tablo atfı" in n), None)
             unres_note = next((n for n in res.evidence_notes if "nitelik tablosuyla eşleştirilemedi" in n), None)
             if c_clause_note:
                 reasons.append(c_clause_note.rstrip("."))
+            elif ext_ref_note:
+                reasons.append(ext_ref_note.rstrip("."))
             elif unres_note:
                 reasons.append(unres_note)
             else:

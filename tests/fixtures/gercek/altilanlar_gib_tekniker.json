@@ -1,0 +1,177 @@
+[
+  {
+    "ilanBaslik": "SÖZLEŞMELİ TEKNİKER (ELEKTRİK)",
+    "ilanMetni": "[justify][size=14pt][b]SINAV BAŞVURU ŞARTLARI[/b]\nSözlü sınava başvuracak adaylarda son başvuru tarihi itibarıyla aşağıdaki genel ve özel şartlar aranır.\n[b]Genel Şartlar[/b]\n-    657 sayılı Devlet Memurları Kanununun 48 inci maddesinin (A) bendinde yer alan genel şartları taşımak,\n-    01.01.2026 tarihi itibarıyla 35 (otuz beş) yaşını doldurmamış olmak (01.01.1991 tarih ve sonraki doğumlular başvurabilecektir.), \n-    ÖSYM tarafından 2026 yılında yapılan Kamu Personeli Seçme Sınavına (KPSS Ön Lisans) katılmış ve KPSS P93 puan türünden en az 70 puan almış olmak, \n-    Süresi içinde başvuru yapmış olmak.\n[b]Özel Şartlar[/b]\n-    [b]Tekniker (Elektrik)[/b] pozisyonu için; \nElektrik, Elektrik-Elektronik Teknolojisi, Endüstriyel Otomasyon Teknolojileri, Endüstriyel Elektronik ön lisans programlarının birinden mezun olmak,\n \n[/size][/justify]",
+    "unvan": "TEKNİKER",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "GELİR İDARESİ BAŞKANLIĞI (MERKEZ)",
+        "kontenjan": 1
+      },
+      {
+        "il": "GAZİANTEP",
+        "kontenjan": 1
+      },
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 2
+      },
+      {
+        "il": "SAMSUN",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Sözlü Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "3036031d-eb89-41c2-b727-5aa0e12b3eb0",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "SÖZLEŞMELİ TEKNİKER (İNŞAAT)",
+    "ilanMetni": "[justify][size=14pt][b]SINAV BAŞVURU ŞARTLARI[/b]\nSözlü sınava başvuracak adaylarda son başvuru tarihi itibarıyla aşağıdaki genel ve özel şartlar aranır.\n[b]Genel Şartlar[/b]\n-    657 sayılı Devlet Memurları Kanununun 48 inci maddesinin (A) bendinde yer alan genel şartları taşımak,\n-    01.01.2026 tarihi itibarıyla 35 (otuz beş) yaşını doldurmamış olmak (01.01.1991 tarih ve sonraki doğumlular başvurabilecektir.), \n-    ÖSYM tarafından 2026 yılında yapılan Kamu Personeli Seçme Sınavına (KPSS Ön Lisans) katılmış ve KPSS P93 puan türünden en az 70 puan almış olmak, \n-    Süresi içinde başvuru yapmış olmak.\n[b]Özel Şartlar[/b]\n-    [b]Tekniker (İnşaat)[/b] pozisyonu için;\nİnşaat, İnşaat Teknikerliği, İnşaat Teknolojisi ön lisans programlarının birinden mezun olmak,\n[/size][/justify]",
+    "unvan": "TEKNİKER",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANKARA",
+        "kontenjan": 1
+      },
+      {
+        "il": "GAZİANTEP",
+        "kontenjan": 1
+      },
+      {
+        "il": "İZMİR",
+        "kontenjan": 2
+      },
+      {
+        "il": "ZONGULDAK",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Sözlü Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "cd834200-0fd5-4b07-ba61-bcf920d983b6",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "SÖZLEŞMELİ TEKNİKER (İKLİMLENDİRME)",
+    "ilanMetni": "[justify][size=14pt][b]SINAV BAŞVURU ŞARTLARI[/b]\nSözlü sınava başvuracak adaylarda son başvuru tarihi itibarıyla aşağıdaki genel ve özel şartlar aranır.\n[b]Genel Şartlar[/b]\n-    657 sayılı Devlet Memurları Kanununun 48 inci maddesinin (A) bendinde yer alan genel şartları taşımak,\n-    01.01.2026 tarihi itibarıyla 35 (otuz beş) yaşını doldurmamış olmak (01.01.1991 tarih ve sonraki doğumlular başvurabilecektir.), \n-    ÖSYM tarafından 2026 yılında yapılan Kamu Personeli Seçme Sınavına (KPSS Ön Lisans) katılmış ve KPSS P93 puan türünden en az 70 puan almış olmak, \n-    Süresi içinde başvuru yapmış olmak.\n[b]Özel Şartlar[/b]\n-    [b]Tekniker (İklimlendirme)[/b] pozisyonu için;\nİklimlendirme-Soğutma, Soğutma Tesisatçılığı, Soğutma Tesisatı, Soğutma ve Havalandırma, İklimlendirme Teknolojisi, İklimlendirme ve Soğutma Teknolojisi ön lisans programlarının birinden mezun olmak.\n[/size][/justify]",
+    "unvan": "TEKNİKER",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ADANA",
+        "kontenjan": 1
+      },
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 2
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Sözlü Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "04997ad4-226e-4827-84df-8ee0a639afa9",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "SÖZLEŞMELİ TEKNİKER (TESİSAT)",
+    "ilanMetni": "[justify][size=14pt][b]SINAV BAŞVURU ŞARTLARI[/b]\nSözlü sınava başvuracak adaylarda son başvuru tarihi itibarıyla aşağıdaki genel ve özel şartlar aranır.\n[b]Genel Şartlar[/b]\n-    657 sayılı Devlet Memurları Kanununun 48 inci maddesinin (A) bendinde yer alan genel şartları taşımak,\n-    01.01.2026 tarihi itibarıyla 35 (otuz beş) yaşını doldurmamış olmak (01.01.1991 tarih ve sonraki doğumlular başvurabilecektir.), \n-    ÖSYM tarafından 2026 yılında yapılan Kamu Personeli Seçme Sınavına (KPSS Ön Lisans) katılmış ve KPSS P93 puan türünden en az 70 puan almış olmak, \n-    Süresi içinde başvuru yapmış olmak.\n[b]Özel Şartlar[/b]\n-    [b]Tekniker (Tesisat) [/b]pozisyonu için;\nDoğalgaz, Isıtma ve Sıhhi Tesisat Teknolojisi, Sıhhi Tesisat, Sıhhi Tesisat ve Doğalgaz, Doğalgaz ve Isıtma, Tesisat Teknolojisi, Yapı Tesisat Teknolojisi ön lisans programlarının birinden mezun olmak,\n[/size][/justify]",
+    "unvan": "TEKNİKER",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANTALYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "İZMİR",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Sözlü Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "d4849131-09eb-4a05-8d45-fdb7def12568",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "SÖZLEŞMELİ TEKNİKER (BİLGİSAYAR)",
+    "ilanMetni": "[justify][size=14pt][b]SINAV BAŞVURU ŞARTLARI[/b]\nSözlü sınava başvuracak adaylarda son başvuru tarihi itibarıyla aşağıdaki genel ve özel şartlar aranır.\n[b]Genel Şartlar[/b]\n-    657 sayılı Devlet Memurları Kanununun 48 inci maddesinin (A) bendinde yer alan genel şartları taşımak,\n-    01.01.2026 tarihi itibarıyla 35 (otuz beş) yaşını doldurmamış olmak (01.01.1991 tarih ve sonraki doğumlular başvurabilecektir.), \n-    ÖSYM tarafından 2026 yılında yapılan Kamu Personeli Seçme Sınavına (KPSS Ön Lisans) katılmış ve KPSS P93 puan türünden en az 70 puan almış olmak, \n-    Süresi içinde başvuru yapmış olmak.\n[b]Özel Şartlar[/b]\n-    [b]Tekniker (Bilgisayar)[/b] pozisyonu için;\nBilgisayar Programcılığı, Bilgisayar Teknolojisi, Bilgisayar Destekli Tasarım ve Animasyon, Bilgisayar Operatörlüğü ön lisans programlarının birinden mezun olmak.\n \n[/size][/justify]",
+    "unvan": "TEKNİKER",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "GELİR İDARESİ BAŞKANLIĞI (MERKEZ)",
+        "kontenjan": 1
+      },
+      {
+        "il": "AĞRI",
+        "kontenjan": 1
+      },
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 1
+      },
+      {
+        "il": "KIRŞEHİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "KONYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ORDU",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİNOP",
+        "kontenjan": 1
+      },
+      {
+        "il": "VAN",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Sözlü Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "c4fb1215-b4a0-449b-bda4-f67a2d40a971",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

@@ -1,0 +1,1764 @@
+[
+  {
+    "ilanBaslik": "AVUKAT",
+    "ilanMetni": "[justify][size=14pt][b]Avukat Pozisyonu İçin:[/b]\na) Hukuk lisans programından ya da buna denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Lisans), KPSSP3 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Başvuru tarihi itibarıyla avukatlık ruhsatına sahip olmak.\nç) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n[/size][/justify]",
+    "unvan": "AVUKAT",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 1
+      },
+      {
+        "il": "ŞANLIURFA",
+        "kontenjan": 1
+      },
+      {
+        "il": "MUĞLA",
+        "kontenjan": 1
+      },
+      {
+        "il": "BURDUR",
+        "kontenjan": 1
+      },
+      {
+        "il": "KONYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİNOP",
+        "kontenjan": 1
+      },
+      {
+        "il": "SAMSUN",
+        "kontenjan": 1
+      },
+      {
+        "il": "RİZE",
+        "kontenjan": 1
+      },
+      {
+        "il": "ERZURUM",
+        "kontenjan": 1
+      },
+      {
+        "il": "MALATYA",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "4bb0c66d-1c06-46d1-9a0e-79eb569ea632",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "BİOLOG",
+    "ilanMetni": "[justify][size=14pt][b]Biolog Pozisyonu İçin:[/b]\na) Biyoloji, Tıbbi Biyolojik Bilimler, Biyoloji Bilimleri ve Biyomühendislik, Moleküler Biyoloji, Moleküler Biyoloji ve Genetik, Biyoteknoloji ve Moleküler Biyoloji lisans programlarının birinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Lisans), KPSSP3 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n \n[/size][/justify]",
+    "unvan": "BİOLOG",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ADIYAMAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "GAZİANTEP",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANTALYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "HATAY / KIRIKHAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "VAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "HAKKARİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "BİTLİS",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİİRT",
+        "kontenjan": 1
+      },
+      {
+        "il": "MUŞ",
+        "kontenjan": 1
+      },
+      {
+        "il": "ELAZIĞ",
+        "kontenjan": 1
+      },
+      {
+        "il": "KAHRAMANMARAŞ / ELBİSTAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİVAS / KANGAL",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "6140cb71-8a0b-4a34-aa62-ae92ff8ad3af",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "VETERİNER HEKİM",
+    "ilanMetni": "[justify][size=14pt][b]Veteriner Hekim Pozisyonu İçin:[/b]\na) Veteriner lisans programından ya da buna denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Lisans), KPSSP3 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n\n[/size][/justify]",
+    "unvan": "VETERİNER HEKİM",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 2
+      },
+      {
+        "il": "EDİRNE",
+        "kontenjan": 1
+      },
+      {
+        "il": "YALOVA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ŞIRNAK",
+        "kontenjan": 1
+      },
+      {
+        "il": "KÜTAHYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "KAYSERİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "KARAMAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "KIRŞEHİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "YOZGAT",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİNOP",
+        "kontenjan": 1
+      },
+      {
+        "il": "BARTIN",
+        "kontenjan": 1
+      },
+      {
+        "il": "ORDU",
+        "kontenjan": 1
+      },
+      {
+        "il": "RİZE",
+        "kontenjan": 1
+      },
+      {
+        "il": "GÜMÜŞHANE / KELKİT",
+        "kontenjan": 1
+      },
+      {
+        "il": "ERZURUM",
+        "kontenjan": 1
+      },
+      {
+        "il": "AĞRI",
+        "kontenjan": 1
+      },
+      {
+        "il": "BAYBURT",
+        "kontenjan": 1
+      },
+      {
+        "il": "VAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "HAKKARİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "BİTLİS",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİİRT",
+        "kontenjan": 1
+      },
+      {
+        "il": "TUNCELİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİVAS",
+        "kontenjan": 1
+      },
+      {
+        "il": "GAZİANTEP",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "92db96be-39b7-4205-ae17-ef7d81e6f8cb",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "ORMAN MUHAFAZA MEMURU",
+    "ilanMetni": "[justify][size=14pt][b]Orman Muhafaza Memuru Pozisyonu İçin:[/b]\na) Yükseköğrenim kurumlarına bağlı ön lisans programlarından; Ormancılık ve Orman Ürünleri, Orman İşletmeciliği, Ormancılık, Orman Ürünleri, Odun Dışı Orman Ürünleri, Fidan Yetiştiriciliği, Fidan Yetiştirme, Fidan ve Fidecilik, Budama ve Aşılama, Avcılık ve Yaban Hayatı, Av ve Yaban Hayatı programlarının birinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Önlisans), KPSSP93 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Atamaya hak kazananların, yetkili sağlık kuruluşlarından ilan tarihinden itibaren son 6 (altı) ay içerisinde alınmış \"Yurdun her yerinde görev yapabilir ve silah kullanabilir.\" ibareli sağlık kurulu raporuna sahip olmaları gerekmektedir.\nç) Cinsiyeti erkek olmak.\n \n[/size][/justify]",
+    "unvan": "ORMAN MUHAFAZA MEMURU",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "EDİRNE",
+        "kontenjan": 1
+      },
+      {
+        "il": "KIRKLARELİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "KOCAELİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "SAKARYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "TEKİRDAĞ",
+        "kontenjan": 1
+      },
+      {
+        "il": "BURSA / MUSTAFAKEMALPAŞA",
+        "kontenjan": 1
+      },
+      {
+        "il": "BURSA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ÇANAKKALE",
+        "kontenjan": 2
+      },
+      {
+        "il": "BALIKESİR / SUSURLUK",
+        "kontenjan": 1
+      },
+      {
+        "il": "BİLECİK",
+        "kontenjan": 1
+      },
+      {
+        "il": "YALOVA / ÇINARCIK",
+        "kontenjan": 1
+      },
+      {
+        "il": "ŞANLIURFA / BİRECİK",
+        "kontenjan": 1
+      },
+      {
+        "il": "ADIYAMAN / KAHTA",
+        "kontenjan": 1
+      },
+      {
+        "il": "GAZİANTEP / İSLAHİYE",
+        "kontenjan": 1
+      },
+      {
+        "il": "MARDİN / MİDYAT",
+        "kontenjan": 1
+      },
+      {
+        "il": "ŞIRNAK / CİZRE",
+        "kontenjan": 1
+      },
+      {
+        "il": "MANİSA / DEMİRCİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "MANİSA / ŞEHZADELER",
+        "kontenjan": 1
+      },
+      {
+        "il": "AYDIN / SÖKE",
+        "kontenjan": 1
+      },
+      {
+        "il": "MUĞLA / MİLAS",
+        "kontenjan": 2
+      },
+      {
+        "il": "MUĞLA / SEYDİKEMER",
+        "kontenjan": 1
+      },
+      {
+        "il": "MUĞLA",
+        "kontenjan": 1
+      },
+      {
+        "il": "AFYONKARAHİSAR / ŞUHUT",
+        "kontenjan": 1
+      },
+      {
+        "il": "AFYONKARAHİSAR",
+        "kontenjan": 1
+      },
+      {
+        "il": "ISPARTA / EĞİRDİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANTALYA / KEMER",
+        "kontenjan": 2
+      },
+      {
+        "il": "ANTALYA / MANAVGAT",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANTALYA / FİNİKE",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANTALYA / KAŞ",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANTALYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ADANA / YUMURTALIK",
+        "kontenjan": 2
+      },
+      {
+        "il": "HATAY / KIRIKHAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "HATAY",
+        "kontenjan": 1
+      },
+      {
+        "il": "KAYSERİ / YEŞİLHİSAR",
+        "kontenjan": 1
+      },
+      {
+        "il": "KAYSERİ / PINARBAŞI",
+        "kontenjan": 1
+      },
+      {
+        "il": "KAYSERİ",
+        "kontenjan": 2
+      },
+      {
+        "il": "KONYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "AKSARAY / ORTAKÖY",
+        "kontenjan": 1
+      },
+      {
+        "il": "NEVŞEHİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANKARA",
+        "kontenjan": 1
+      },
+      {
+        "il": "KIRŞEHİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİNOP",
+        "kontenjan": 1
+      },
+      {
+        "il": "KARABÜK",
+        "kontenjan": 1
+      },
+      {
+        "il": "BARTIN",
+        "kontenjan": 1
+      },
+      {
+        "il": "ZONGULDAK / EREĞLİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "SAMSUN / VEZİRKÖPRÜ",
+        "kontenjan": 1
+      },
+      {
+        "il": "AMASYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ORDU",
+        "kontenjan": 1
+      },
+      {
+        "il": "TOKAT / TURHAL",
+        "kontenjan": 1
+      },
+      {
+        "il": "RİZE / ARDEŞEN",
+        "kontenjan": 2
+      },
+      {
+        "il": "GİRESUN / ŞEBİNKARAHİSAR",
+        "kontenjan": 1
+      },
+      {
+        "il": "GÜMÜŞHANE",
+        "kontenjan": 1
+      },
+      {
+        "il": "TRABZON / SÜRMENE",
+        "kontenjan": 1
+      },
+      {
+        "il": "ERZURUM / OLTU",
+        "kontenjan": 1
+      },
+      {
+        "il": "ERZURUM",
+        "kontenjan": 2
+      },
+      {
+        "il": "AĞRI",
+        "kontenjan": 1
+      },
+      {
+        "il": "ARDAHAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "BAYBURT",
+        "kontenjan": 1
+      },
+      {
+        "il": "BİNGÖL",
+        "kontenjan": 2
+      },
+      {
+        "il": "IĞDIR",
+        "kontenjan": 1
+      },
+      {
+        "il": "KARS / SARIKAMIŞ",
+        "kontenjan": 1
+      },
+      {
+        "il": "HAKKARİ / YÜKSEKOVA",
+        "kontenjan": 1
+      },
+      {
+        "il": "HAKKARİ",
+        "kontenjan": 2
+      },
+      {
+        "il": "BİTLİS / TATVAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "MALATYA / DOĞANŞEHİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "MALATYA / YAZIHAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "DİYARBAKIR / ERGANİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "ELAZIĞ / PALU",
+        "kontenjan": 1
+      },
+      {
+        "il": "KAHRAMANMARAŞ / ELBİSTAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "TUNCELİ / ÇEMİŞGEZEK",
+        "kontenjan": 2
+      },
+      {
+        "il": "SİVAS / KANGAL",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİVAS / SUŞEHRİ",
+        "kontenjan": 2
+      },
+      {
+        "il": "SİVAS / DİVRİĞİ",
+        "kontenjan": 2
+      },
+      {
+        "il": "KARS",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "ba0c4d0e-7c7c-49f3-beee-7949bf80c161",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "KORUMA VE GÜVENLİK GÖREVLİSİ",
+    "ilanMetni": "[justify][size=14pt][b]Koruma ve Güvenlik Görevlisi Pozisyonu İçin:[/b]\na) Ortaöğretim (lise) kurumlarının herhangi bir alanından mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Ortaöğretim), KPSSP94 puan türünden asgari 50 (elli) ve üzerinde puan almış olmak.\nc) İlk başvuru tarihi itibarıyla geçerlilik süresinin dolmasına en az 6 (altı) ay kalmış olan özel güvenlik görevlisi kimlik kartına sahip olmak. (Asıl listeye giren adayların atama için bu belgeyi ibraz edecekleri zaman belgenin geçerlilik süresinin dolmamış olması gerekir.)\nç) 10/06/2004 tarihli ve 5188 sayılı Özel Güvenlik Hizmetlerine Dair Kanun'un 10'uncu maddesinde yer alan şartları taşıyor olmak.\nd) Özel Güvenlik Görevlileri Sağlık Şartları Yönetmeliği'nde belirtilen sağlık şartlarına sahip olmak.\ne) Özel Güvenlik Hizmetlerine Dair Kanunun Uygulanmasına İlişkin Yönetmelik'in 18'inci maddesinde belirtilen şartları taşıyor olmak.\nf) 160 cm'den kısa boylu olmamak.\ng) Atamaya hak kazananların aşağıda belirtilen hususları kapsayacak şekilde yetkili sağlık kuruluşlarından ilan tarihinden itibaren son 6 (altı) ay içerisinde alınmış \"Özel Güvenlik Görevlisi Olur\" ibareli sağlık kurulu raporuna sahip olmaları gerekmektedir. (Psikiyatri: Psikiyatrik bir hastalık veya kişilik bozukluğu &#91;psikopati&#93;; alkol ve uyuşturucu bağımlılığı olmamak. Nöroloji: Özel güvenlik hizmetini yerine getirmesine engel teşkil edebilecek nörolojik rahatsızlığı olmamak. Göz: Görme engeli, şaşılık, gece körlüğü olmamak. Kulak, Burun, Boğaz &#91;KBB&#93;: Özel güvenlik hizmetini yapmasına engel teşkil edebilecek işitme kaybı olmamak.)\nğ) 7/24 kesintisiz hizmet sunumu gereği gece ve gündüz, iç ve dış mekânlarda vardiyalı sistemde çalışmaya engel durumu bulunmamak.\nh) Cinsiyeti erkek olmak.\n\n[/size][/justify]",
+    "unvan": "KORUMA VE GÜVENLİK GÖREVLİSİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 3
+      },
+      {
+        "il": "ADANA",
+        "kontenjan": 11
+      },
+      {
+        "il": "ANKARA",
+        "kontenjan": 2
+      },
+      {
+        "il": "SİNOP",
+        "kontenjan": 1
+      },
+      {
+        "il": "ERZURUM / YAKUTİYE",
+        "kontenjan": 3
+      },
+      {
+        "il": "KARS / SARIKAMIŞ",
+        "kontenjan": 10
+      },
+      {
+        "il": "MALATYA",
+        "kontenjan": 2
+      },
+      {
+        "il": "SİVAS / DİVRİĞİ",
+        "kontenjan": 4
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "9bf29bf7-7665-46b3-a7a0-16c02625ce57",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "DESTEK PERSONELİ (ŞOFÖR) - B SINIFI EHLİYET ŞARTI OLAN BİRİMLER",
+    "ilanMetni": "[justify][size=14pt][b]Destek Personeli (Şoför) Pozisyonu İçin:[/b]\na) Ortaöğretim (lise) kurumlarının herhangi bir alanından mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Ortaöğretim), KPSSP94 puan türünden asgari 50 (elli) ve üzerinde puan almış olmak.\nc) İlanın yayımlandığı tarihten önce şoförlük işlerinde en az 1 (bir) yıl çalışmış olmak. (Adaylardan tecrübe şartını özel sektördeki çalışmalarından sağlayanların şoför olarak en az 1 yıl çalıştığına dair çalışma belgesi ile bu iş yerlerinde şoför olarak çalıştığını gösteren barkodlu/karekodlu SGK hizmet döküm belgesini &#91;meslek kodu ayrımı yapılmaksızın&#93; sisteme yüklemeleri gerekmektedir. Belge kesinlikle karekodlu ve PDF olarak yüklenecektir; aksi hâlde başvuru geçersiz sayılacaktır. Belgelerdeki eksikliklerin sorumluluğu adaya aittir.)\nç) Atamaya hak kazananların, yetkili sağlık kuruluşlarından ilan tarihinden önceki son 6 (altı) ay içerisinde veya ilan tarihinden sonra alınmış, \"Şoförlük görevini devamlı yapmasına engel olabilecek hastalık ve benzeri engelleri bulunmamaktadır.\" ibareli sağlık kurulu raporunu atamaya esas belgelerin teslimi için belirlenen süre içerisinde ibraz etmeleri gerekmektedir.\nd) En az B sınıfı sürücü belgesine sahip olmak.\n[/size][/justify]",
+    "unvan": "DESTEK PERSONELİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "KIRKLARELİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "KOCAELİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "SAKARYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "TEKİRDAĞ",
+        "kontenjan": 1
+      },
+      {
+        "il": "BURSA / MUSTAFAKEMALPAŞA",
+        "kontenjan": 1
+      },
+      {
+        "il": "BURSA / İZNİK",
+        "kontenjan": 1
+      },
+      {
+        "il": "BURSA / OSMANGAZİ",
+        "kontenjan": 3
+      },
+      {
+        "il": "BURSA",
+        "kontenjan": 3
+      },
+      {
+        "il": "ÇANAKKALE / BAYRAMİÇ",
+        "kontenjan": 1
+      },
+      {
+        "il": "ÇANAKKALE / GELİBOLU",
+        "kontenjan": 1
+      },
+      {
+        "il": "BALIKESİR / AYVALIK",
+        "kontenjan": 1
+      },
+      {
+        "il": "BİLECİK",
+        "kontenjan": 1
+      },
+      {
+        "il": "YALOVA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ŞANLIURFA / SİVEREK",
+        "kontenjan": 1
+      },
+      {
+        "il": "ADIYAMAN / KAHTA",
+        "kontenjan": 1
+      },
+      {
+        "il": "GAZİANTEP / İSLAHİYE",
+        "kontenjan": 1
+      },
+      {
+        "il": "GAZİANTEP",
+        "kontenjan": 1
+      },
+      {
+        "il": "KİLİS / POLATELİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "KİLİS",
+        "kontenjan": 1
+      },
+      {
+        "il": "MARDİN",
+        "kontenjan": 1
+      },
+      {
+        "il": "ŞIRNAK",
+        "kontenjan": 1
+      },
+      {
+        "il": "MANİSA",
+        "kontenjan": 1
+      },
+      {
+        "il": "AYDIN",
+        "kontenjan": 1
+      },
+      {
+        "il": "AFYONKARAHİSAR / ŞUHUT",
+        "kontenjan": 1
+      },
+      {
+        "il": "AFYONKARAHİSAR",
+        "kontenjan": 1
+      },
+      {
+        "il": "DENİZLİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "ESKİŞEHİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "UŞAK",
+        "kontenjan": 1
+      },
+      {
+        "il": "KÜTAHYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "BURDUR / BUCAK",
+        "kontenjan": 1
+      },
+      {
+        "il": "BURDUR / GÖLHİSAR",
+        "kontenjan": 1
+      },
+      {
+        "il": "ISPARTA / EĞİRDİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANTALYA / MURATPAŞA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANTALYA / KEMER",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANTALYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ADANA",
+        "kontenjan": 2
+      },
+      {
+        "il": "HATAY / KIRIKHAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "HATAY",
+        "kontenjan": 1
+      },
+      {
+        "il": "KAYSERİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "MERSİN",
+        "kontenjan": 1
+      },
+      {
+        "il": "NİĞDE / ÇAMARDI",
+        "kontenjan": 1
+      },
+      {
+        "il": "NİĞDE",
+        "kontenjan": 1
+      },
+      {
+        "il": "OSMANİYE",
+        "kontenjan": 1
+      },
+      {
+        "il": "KONYA",
+        "kontenjan": 2
+      },
+      {
+        "il": "KARAMAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "AKSARAY",
+        "kontenjan": 1
+      },
+      {
+        "il": "NEVŞEHİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANKARA / POLATLI",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANKARA",
+        "kontenjan": 2
+      },
+      {
+        "il": "ÇANKIRI",
+        "kontenjan": 1
+      },
+      {
+        "il": "KIRŞEHİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "YOZGAT",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİNOP",
+        "kontenjan": 1
+      },
+      {
+        "il": "KASTAMONU / CİDE",
+        "kontenjan": 1
+      },
+      {
+        "il": "KASTAMONU",
+        "kontenjan": 1
+      },
+      {
+        "il": "KARABÜK",
+        "kontenjan": 1
+      },
+      {
+        "il": "BARTIN",
+        "kontenjan": 1
+      },
+      {
+        "il": "ZONGULDAK / DEVREK",
+        "kontenjan": 1
+      },
+      {
+        "il": "SAMSUN",
+        "kontenjan": 1
+      },
+      {
+        "il": "AMASYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ÇORUM",
+        "kontenjan": 1
+      },
+      {
+        "il": "ORDU",
+        "kontenjan": 1
+      },
+      {
+        "il": "TOKAT / TURHAL",
+        "kontenjan": 1
+      },
+      {
+        "il": "TOKAT",
+        "kontenjan": 1
+      },
+      {
+        "il": "RİZE / ÇAMLIHEMŞİN",
+        "kontenjan": 1
+      },
+      {
+        "il": "RİZE",
+        "kontenjan": 2
+      },
+      {
+        "il": "GİRESUN",
+        "kontenjan": 1
+      },
+      {
+        "il": "TRABZON",
+        "kontenjan": 1
+      },
+      {
+        "il": "ERZURUM",
+        "kontenjan": 1
+      },
+      {
+        "il": "AĞRI",
+        "kontenjan": 1
+      },
+      {
+        "il": "ARDAHAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "BAYBURT",
+        "kontenjan": 1
+      },
+      {
+        "il": "BİNGÖL",
+        "kontenjan": 1
+      },
+      {
+        "il": "ERZİNCAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "IĞDIR",
+        "kontenjan": 1
+      },
+      {
+        "il": "KARS / SARIKAMIŞ",
+        "kontenjan": 1
+      },
+      {
+        "il": "HAKKARİ / YÜKSEKOVA",
+        "kontenjan": 1
+      },
+      {
+        "il": "HAKKARİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİİRT",
+        "kontenjan": 1
+      },
+      {
+        "il": "MUŞ",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİVAS / KANGAL",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİVAS / SUŞEHRİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİVAS / ZARA",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİVAS / DİVRİĞİ",
+        "kontenjan": 2
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "f974b2f8-a122-4e27-94e3-9a3b7e6027e6",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "DESTEK PERSONELİ (ŞOFÖR) - D SINIFI EHLİYET ŞARTI OLAN BİRİMLER",
+    "ilanMetni": "[justify][size=14pt][b]Destek Personeli (Şoför) Pozisyonu İçin:[/b]\na) Ortaöğretim (lise) kurumlarının herhangi bir alanından mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Ortaöğretim), KPSSP94 puan türünden asgari 50 (elli) ve üzerinde puan almış olmak.\nc) İlanın yayımlandığı tarihten önce şoförlük işlerinde en az 1 (bir) yıl çalışmış olmak. (Adaylardan tecrübe şartını özel sektördeki çalışmalarından sağlayanların şoför olarak en az 1 yıl çalıştığına dair çalışma belgesi ile bu iş yerlerinde şoför olarak çalıştığını gösteren barkodlu/karekodlu SGK hizmet döküm belgesini &#91;meslek kodu ayrımı yapılmaksızın&#93; sisteme yüklemeleri gerekmektedir. Belge kesinlikle karekodlu ve PDF olarak yüklenecektir; aksi hâlde başvuru geçersiz sayılacaktır. Belgelerdeki eksikliklerin sorumluluğu adaya aittir.)\nç) Atamaya hak kazananların, yetkili sağlık kuruluşlarından ilan tarihinden önceki son 6 (altı) ay içerisinde veya ilan tarihinden sonra alınmış, \"Şoförlük görevini devamlı yapmasına engel olabilecek hastalık ve benzeri engelleri bulunmamaktadır.\" ibareli sağlık kurulu raporunu atamaya esas belgelerin teslimi için belirlenen süre içerisinde ibraz etmeleri gerekmektedir.\nd) En az D sınıfı sürücü belgesine ve SRC belgesine sahip olmak.\n\n[/size][/justify]",
+    "unvan": "DESTEK PERSONELİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "BAKANLIK MERKEZ TEŞKİLATI / BAKANLIK MERKEZ TEŞKİLATI",
+        "kontenjan": 2
+      },
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 2
+      },
+      {
+        "il": "VAN",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "cab5ab3d-a160-445f-8118-d39fec77cf60",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "DESTEK PERSONELİ (TEMİZLİK)",
+    "ilanMetni": "[justify][size=14pt][b]Destek Personeli (Temizlik) Pozisyonu İçin:[/b]\na) Ortaöğretim (lise) kurumlarının herhangi bir alanından mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Ortaöğretim), KPSSP94 puan türünden asgari 50 (elli) ve üzerinde puan almış olmak.\nc) İlanın yayımlandığı tarihten önce aşağıda yer alan SGK meslek kodlarına ait temizlik işlerinde en az 140 (yüzkırk) gün çalışmış olmak. (Adaylardan tecrübe şartını özel sektördeki çalışmalarından sağlayanların 7133.01, 7133.02, 9112.01, 9112.02, 9112.03, 9112.04, 9112.05, 9112.06, 9112.07, 9112.08, 9112.09, 9112.13, 9112.16, 9112.17, 9112.19, 9121.02, 9123.01, 9312.02, 9332.10, 9412.04, 9622.01, 9622.02, 9613.01, 9613.02, 9613.03, 9613.04, 9613.05 meslek kodlarına ait işlerde çalıştığını gösteren e-Devlet'ten alacakları karekodlu SGK hizmet döküm belgesini sisteme yüklemeleri gerekmektedir. Belge kesinlikle karekodlu ve PDF olarak yüklenecektir; aksi hâlde başvuru geçersiz sayılacaktır. Meslek kodu bulunmayan prim günleri değerlendirmeye alınmayacak olup belgelerdeki eksikliklerin sorumluluğu adaya aittir.)\nç) Atamaya hak kazananların yetkili sağlık kuruluşlarından ilan tarihinden itibaren son 6 (altı) ay içerisinde alınmış \"Bulaşıcı hastalığı ile temizlik görevini devamlı yapmasına engel olabilecek hastalık ve benzeri engelleri bulunmamaktadır.\" ibareli sağlık kurulu raporuna sahip olmaları gerekmektedir.\nd) Genel Müdürlüğün tüm yerleşkelerinin iç ve dış mekânlarında vardiyalı olarak çalışabilmesine ilişkin herhangi bir engeli bulunmamak.\ne) Her türlü temizlik, taşıma ve servis hizmeti işlerini yapmaya engeli bulunmamak.\n \n[/size][/justify]",
+    "unvan": "DESTEK PERSONELİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "BAKANLIK MERKEZ TEŞKİLATI / BAKANLIK MERKEZ TEŞKİLATI",
+        "kontenjan": 12
+      },
+      {
+        "il": "BİLECİK",
+        "kontenjan": 1
+      },
+      {
+        "il": "MANİSA / DEMİRCİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "İZMİR / ÖDEMİŞ",
+        "kontenjan": 1
+      },
+      {
+        "il": "İZMİR / BERGAMA",
+        "kontenjan": 1
+      },
+      {
+        "il": "İZMİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "MUĞLA / MİLAS",
+        "kontenjan": 1
+      },
+      {
+        "il": "MUĞLA / KÖYCEĞİZ",
+        "kontenjan": 1
+      },
+      {
+        "il": "MUĞLA",
+        "kontenjan": 2
+      },
+      {
+        "il": "AFYONKARAHİSAR",
+        "kontenjan": 1
+      },
+      {
+        "il": "KÜTAHYA / DUMLUPINAR",
+        "kontenjan": 1
+      },
+      {
+        "il": "DENİZLİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "ESKİŞEHİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "BURDUR",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANTALYA / MURATPAŞA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANTALYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ADANA",
+        "kontenjan": 1
+      },
+      {
+        "il": "KAYSERİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "MERSİN",
+        "kontenjan": 1
+      },
+      {
+        "il": "KARAMAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "NEVŞEHİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANKARA / POLATLI",
+        "kontenjan": 5
+      },
+      {
+        "il": "ANKARA",
+        "kontenjan": 8
+      },
+      {
+        "il": "SİNOP",
+        "kontenjan": 2
+      },
+      {
+        "il": "SAMSUN",
+        "kontenjan": 2
+      },
+      {
+        "il": "ÇORUM",
+        "kontenjan": 1
+      },
+      {
+        "il": "ARTVİN",
+        "kontenjan": 1
+      },
+      {
+        "il": "GİRESUN",
+        "kontenjan": 1
+      },
+      {
+        "il": "TRABZON",
+        "kontenjan": 1
+      },
+      {
+        "il": "ERZİNCAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "KARS / SARIKAMIŞ",
+        "kontenjan": 5
+      },
+      {
+        "il": "VAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "BİTLİS",
+        "kontenjan": 1
+      },
+      {
+        "il": "MUŞ",
+        "kontenjan": 1
+      },
+      {
+        "il": "MALATYA",
+        "kontenjan": 2
+      },
+      {
+        "il": "SİVAS / DİVRİĞİ",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "2d4c3e43-552c-4219-8084-1a31c329e70e",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "DESTEK PERSONELİ (AŞÇI)",
+    "ilanMetni": "[justify][size=14pt][b]Destek Personeli (Aşçı) Pozisyonu İçin:[/b]\na) Ortaöğretim (lise) kurumlarının herhangi bir alanından mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Ortaöğretim), KPSSP94 puan türünden asgari 50 (elli) ve üzerinde puan almış olmak.\nc) İlanın yayımlandığı tarihten önce aşçılık işlerinde en az 1 (bir) yıl çalışmış olmak. (Adaylardan tecrübe şartını özel sektördeki çalışmalarından sağlayanların aşçı olarak en az 1 yıl çalıştığına dair çalışma belgesi ile bu iş yerlerinde aşçı olarak çalıştığını gösteren barkodlu/karekodlu SGK hizmet döküm belgesini &#91;meslek kodu ayrımı yapılmaksızın&#93; sisteme yüklemeleri gerekmektedir. Belge kesinlikle karekodlu ve PDF olarak yüklenecektir; aksi hâlde başvuru geçersiz sayılacaktır. Belgelerdeki eksikliklerin sorumluluğu adaya aittir.)\nç) Atamaya hak kazananların, yetkili sağlık kuruluşlarından ilan tarihinden önceki son 6 (altı) ay içerisinde veya ilan tarihinden sonra alınmış, “Bulaşıcı hastalığı ile aşçılık görevini devamlı yapmasına engel olabilecek hastalık ve benzeri engelleri bulunmamaktadır.” ibareli sağlık kurulu raporunu atamaya esas belgelerin teslimi için belirlenen süre içerisinde ibraz etmeleri gerekmektedir.\n\n[/size][/justify]",
+    "unvan": "DESTEK PERSONELİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": " BAKANLIK MERKEZ TEŞKİLATI",
+        "kontenjan": 2
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "f39ce3a3-1a15-4898-ac67-794f7516555b",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "MÜHENDİS (BİLGİSAYAR)",
+    "ilanMetni": "[justify][size=14pt][b]Mühendis (Bilgisayar) Pozisyonu İçin:[/b]\na) Bilgisayar Mühendisliği, Bilgisayar Bilimleri Mühendisliği, Bilgisayar Bilimi ve Mühendisliği, Bilişim Sistemleri Mühendisliği, Bilgisayar ve Enformatik Mühendisliği, Kontrol ve Bilgisayar Mühendisliği, Yazılım Mühendisliği, Bilgisayar ve Yazılım Mühendisliği lisans programlarının birinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Lisans), KPSSP3 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n \n[/size][/justify]",
+    "unvan": "MÜHENDİS",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "KARS / SARIKAMIŞ",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "75f703aa-a0bc-4a16-b4ae-3a04f7942ed8",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "MÜHENDİS (HARİTA)",
+    "ilanMetni": "[justify][size=14pt][b]Mühendis (Harita) Pozisyonu İçin:[/b]\na) Jeodezi ve Fotogrametri Mühendisliği, Jeodezi ve Haritacılık Mühendisliği, Harita Mühendisliği, Geomatik Mühendisliği lisans programlarının birinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Lisans), KPSSP3 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n[/size][/justify]",
+    "unvan": "MÜHENDİS",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 1
+      },
+      {
+        "il": "MUĞLA / MARMARİS",
+        "kontenjan": 1
+      },
+      {
+        "il": "BURDUR",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANTALYA / MURATPAŞA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ADANA",
+        "kontenjan": 1
+      },
+      {
+        "il": "BOLU",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "3aa151c4-4c3f-4a5b-8123-78d47fcd08df",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "MÜHENDİS (İNŞAAT)",
+    "ilanMetni": "[justify][size=14pt][b]Mühendis (İnşaat) Pozisyonu İçin:[/b]\na) İnşaat Mühendisliği lisans programından ya da buna denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Lisans), KPSSP3 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n\n\n[/size][/justify]",
+    "unvan": "MÜHENDİS",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "MANİSA",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİNOP",
+        "kontenjan": 1
+      },
+      {
+        "il": "ERZURUM",
+        "kontenjan": 1
+      },
+      {
+        "il": "MALATYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ŞANLIURFA",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "dcaa6217-5e89-411b-be81-4432703ee2ce",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "MÜHENDİS (ELEKTRİK-ELEKTRONİK)",
+    "ilanMetni": "[justify][size=14pt][b]Mühendis (Elektrik-Elektronik) Pozisyonu İçin:[/b]\na) Elektrik Mühendisliği, Elektrik ve Elektronik Mühendisliği, Elektrik-Elektronik Mühendisliği lisans programlarının birinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Lisans), KPSSP3 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n\n[/size][/justify]",
+    "unvan": "MÜHENDİS",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ERZURUM",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "d7128686-c02a-4fe2-9cc7-f9a709ae1423",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "MÜHENDİS (MAKİNE)",
+    "ilanMetni": "[justify][size=14pt][b]Mühendis (Makine) Pozisyonu İçin:[/b]\na) Makine Mühendisliği, Makine ve İmalat Mühendisliği, Makine ve Üretim Mühendisliği, Makine ve Malzeme Mühendisliği lisans programlarının birinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Lisans), KPSSP3 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n\n[/size][/justify]",
+    "unvan": "MÜHENDİS",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ŞANLIURFA",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "1459cc73-3aab-4935-8dc8-a00b98df1bb5",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "MÜHENDİS (SU ÜRÜNLERİ)",
+    "ilanMetni": "[justify][size=14pt][b]Mühendis (Su Ürünleri) Pozisyonu İçin:[/b]\na) Su Ürünleri veya Su Ürünleri Mühendisliği lisans programlarının birinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Lisans), KPSSP3 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n\n[/size][/justify]",
+    "unvan": "MÜHENDİS",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "MUŞ",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "5a19aeb5-2ec8-4c49-83af-0c478e35cea3",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "MÜHENDİS (ORMAN)",
+    "ilanMetni": "[justify][size=14pt][b]Mühendis (Orman) Pozisyonu İçin:[/b]\na) Orman Mühendisliği lisans programından ya da buna denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Lisans), KPSSP3 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n\n[/size][/justify]",
+    "unvan": "MÜHENDİS",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 1
+      },
+      {
+        "il": "EDİRNE",
+        "kontenjan": 1
+      },
+      {
+        "il": "BURSA / OSMANGAZİ",
+        "kontenjan": 2
+      },
+      {
+        "il": "BALIKESİR / BURHANİYE",
+        "kontenjan": 1
+      },
+      {
+        "il": "ŞANLIURFA / SİVEREK",
+        "kontenjan": 1
+      },
+      {
+        "il": "MARDİN / MİDYAT",
+        "kontenjan": 1
+      },
+      {
+        "il": "ŞIRNAK",
+        "kontenjan": 1
+      },
+      {
+        "il": "MANİSA / DEMİRCİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "MUĞLA / DATÇA",
+        "kontenjan": 1
+      },
+      {
+        "il": "KÜTAHYA / DUMLUPINAR",
+        "kontenjan": 1
+      },
+      {
+        "il": "BURDUR",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANTALYA / KAŞ",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANTALYA / FİNİKE",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANTALYA / MANAVGAT",
+        "kontenjan": 2
+      },
+      {
+        "il": "HATAY",
+        "kontenjan": 1
+      },
+      {
+        "il": "NİĞDE",
+        "kontenjan": 1
+      },
+      {
+        "il": "KONYA / EREĞLİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANKARA",
+        "kontenjan": 2
+      },
+      {
+        "il": "BOLU",
+        "kontenjan": 2
+      },
+      {
+        "il": "AMASYA / MERZİFON",
+        "kontenjan": 1
+      },
+      {
+        "il": "ARTVİN / YUSUFELİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "ARDAHAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "BİNGÖL",
+        "kontenjan": 1
+      },
+      {
+        "il": "ERZİNCAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "KARS / SARIKAMIŞ",
+        "kontenjan": 2
+      },
+      {
+        "il": "VAN / GEVAŞ",
+        "kontenjan": 1
+      },
+      {
+        "il": "HAKKARİ / YÜKSEKOVA",
+        "kontenjan": 2
+      },
+      {
+        "il": "BİTLİS / TATVAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "BİTLİS",
+        "kontenjan": 1
+      },
+      {
+        "il": "MUŞ / MALAZGİRT",
+        "kontenjan": 1
+      },
+      {
+        "il": "MALATYA / DOĞANŞEHİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "ELAZIĞ / PALU",
+        "kontenjan": 1
+      },
+      {
+        "il": "TUNCELİ / ÇEMİŞGEZEK",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİVAS / SUŞEHRİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİVAS / DİVRİĞİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "RİZE / ÇAMLIHEMŞİN",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "2166c2e3-cd8b-480d-a6b3-b9cc024cbcaa",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "MÜHENDİS (ORMAN ENDÜSTRİ)",
+    "ilanMetni": "[justify][size=14pt][b]Mühendis (Orman Endüstri) Pozisyonu İçin:[/b]\na) Ağaç İşleri Endüstri Mühendisliği, Ağaç İşleri Endüstrisi Mühendisliği veya Orman Endüstrisi Mühendisliği lisans programlarının birinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Lisans), KPSSP3 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n\n[/size][/justify]",
+    "unvan": "MÜHENDİS",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ISPARTA / EĞİRDİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "RİZE / ÇAMLIHEMŞİN",
+        "kontenjan": 1
+      },
+      {
+        "il": "BAYBURT",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİİRT",
+        "kontenjan": 1
+      },
+      {
+        "il": "BATMAN / KOZLUK",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "7ee5401a-d93c-4bc8-883f-288f112f41f7",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "MÜHENDİS (GIDA)",
+    "ilanMetni": "[justify][size=14pt][b]Mühendis (Gıda) Pozisyonu İçin:[/b]\na) Gıda Mühendisliği veya Gıda İşleme Mühendisliği lisans programlarının birinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Lisans), KPSSP3 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n[/size][/justify]",
+    "unvan": "MÜHENDİS",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "BAKANLIK MERKEZ TEŞKİLATI",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "27ec91ed-8382-433c-876c-1682e68be42a",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "TEKNİKER (AV VE YABAN HAYATI)",
+    "ilanMetni": "[justify][size=14pt][b]Tekniker (Av ve Yaban Hayatı) Pozisyonu İçin:[/b]\na) Av ve Yaban Hayatı, Avcılık ve Yaban Hayatı ön lisans programlarının birinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Önlisans), KPSSP93 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n \n[/size][/justify]",
+    "unvan": "TEKNİKER",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANKARA",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "38dec168-b63c-48db-9607-0d42e2b06144",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "TEKNİKER (MAKİNE)",
+    "ilanMetni": "[justify][size=14pt][b]Tekniker (Makine) Pozisyonu İçin:[/b]\na) Makine, İş Makineleri, Makine Yağları ve Yağlama Teknolojisi, Bilgisayar Destekli Makine, Termik Santral Makineleri ön lisans programlarının birinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Önlisans), KPSSP93 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n[/size][/justify]",
+    "unvan": "TEKNİKER",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "KARS / SARIKAMIŞ",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "72b7d244-fb90-48c9-bcf6-cdd7b3a45fcf",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "TEKNİKER (ELEKTRİK)",
+    "ilanMetni": "[justify][size=14pt][b]Tekniker (Elektrik) Pozisyonu İçin:[/b]\na) Elektrik veya Elektrik Teknolojisi, Elektronik, Elektrik-Elektronik, Endüstriyel Elektronik, Elektronik Teknolojisi, Elektrik ve Elektronik Teknolojisi, Elektrik-Elektronik Teknikerliği, Deniz Elektroniği, Dijital Dönüşüm Elektroniği ön lisans programlarının birinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Önlisans), KPSSP93 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n[/size][/justify]",
+    "unvan": "TEKNİKER",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "BURSA / OSMANGAZİ",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "1f500424-f4a5-40aa-b7a7-78464377f747",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "TEKNİKER (HARİTA)",
+    "ilanMetni": "[justify][size=14pt][b]Tekniker (Harita) Pozisyonu İçin:[/b]\na) Harita, Harita Kadastro, Harita ve Maden Ölçme, Harita Teknikerliği, Harita ve Kadastro ön lisans programlarının birinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Önlisans), KPSSP93 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n\n[/size][/justify]",
+    "unvan": "TEKNİKER",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANTALYA / MURATPAŞA",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "f2a39dba-e5a0-48cb-a343-7552fa0bfb95",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "TEKNİKER (BİLGİSAYAR)",
+    "ilanMetni": "[justify][size=14pt][b]Tekniker (Bilgisayar) Pozisyonu İçin:[/b]\na) Bilgisayar ve Enformasyon Sistemleri, Bilişim Sistemleri ve Teknolojileri, Bilgisayar Teknolojileri ve Yönetimi, Bilgisayar Teknolojisi, Bilgisayar Donanımı, Bilgisayar Teknolojileri ve Bilişim Sistemleri, Muhabere ve Elektronik Bilgi Sistemleri, Bulut Bilişim Operatörlüğü, Bilgisayar Programcılığı, Bilgisayar Programcılığı (İnternet), Bilgisayar Programlama, Bilgisayar Teknolojisi ve Programlama, Web Teknolojileri ve Programlama, Bilgisayar Bilimleri, Arka-Yüz Yazılım Geliştirme, Ön-Yüz Yazılım Geliştirme ön lisans programlarının birinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Önlisans), KPSSP93 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n[/size][/justify]",
+    "unvan": "TEKNİKER",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": " BAKANLIK MERKEZ TEŞKİLATI",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "e462d79f-59d8-43db-87f7-66340fb1e869",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "TEKNİKER (GIDA)",
+    "ilanMetni": "[justify][size=14pt][b]Tekniker (Gıda) Pozisyonu İçin:[/b]\na) Gıda Teknolojisi, Gıda Teknikerliği, Fermantasyon, Fermantasyon Teknikerliği, Fermente Ürünler ön lisans programlarının birinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından onaylanmış yurt içi veya yurt dışı programlardan mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Önlisans), KPSSP93 puan türünden asgari 70 (yetmiş) ve üzerinde puan almış olmak.\nc) Görevini devamlı yapmasına engel olabilecek hastalık, vücut ve akıl sağlığı sorunu bulunmamak. (Adayların sağlık beyan formunu iletmesi yeterli olacaktır.)\n\n[/size][/justify]",
+    "unvan": "TEKNİKER",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": " BAKANLIK MERKEZ TEŞKİLATI",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "5a5f3844-09cc-4eba-96aa-0594ddd8e716",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "TEKNİSYEN (TESİSAT TEKNOLOJİSİ VE İKLİMLENDİRME)",
+    "ilanMetni": "[justify][size=14pt][b]Teknisyen (Tesisat Teknolojisi ve İklimlendirme) Pozisyonu İçin:[/b]\na) Ortaöğretim kurumlarının Tesisat Teknolojisi Alanı ve Dalları ile Tesisat Teknolojisi ve İklimlendirme Alanı ve Dallarından mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Ortaöğretim), KPSSP94 puan türünden asgari 50 (elli) ve üzerinde puan almış olmak.\nc) Atamaya hak kazananların, yetkili sağlık kuruluşlarından ilan tarihinden önceki son 6 (altı) ay içerisinde veya ilan tarihinden sonra alınmış, \"Görevini devamlı yapmasına engel olabilecek hastalık ve benzeri engelleri bulunmamaktadır.\" ibareli sağlık kurulu raporunu atamaya esas belgelerin teslimi için belirlenen süre içerisinde ibraz etmeleri gerekmektedir.\n\n[/size][/justify]",
+    "unvan": "TEKNİSYEN",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": " BAKANLIK MERKEZ TEŞKİLATI",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "90102db9-cccf-42c6-b23c-5dda831cc84c",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "TEKNİSYEN (ELEKTRİK-ELEKTRONİK)",
+    "ilanMetni": "[justify][size=14pt][b]Teknisyen (Elektrik-Elektronik) Pozisyonu İçin:[/b]\na) Ortaöğretim kurumlarının Elektrik-Elektronik Teknolojisi Alani ve Dallarından mezun olmak.\nb) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Ortaöğretim), KPSSP94 puan türünden asgari 50 (elli) ve üzerinde puan almış olmak.\nc) Atamaya hak kazananların, yetkili sağlık kuruluşlarından ilan tarihinden önceki son 6 (altı) ay içerisinde veya ilan tarihinden sonra alınmış, \"Görevini devamlı yapmasına engel olabilecek hastalık ve benzeri engelleri bulunmamaktadır.\" ibareli sağlık kurulu raporunu atamaya esas belgelerin teslimi için belirlenen süre içerisinde ibraz etmeleri gerekmektedir.\n\n[/size][/justify]",
+    "unvan": "TEKNİSYEN",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": " BAKANLIK MERKEZ TEŞKİLATI",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "b35232e8-f6bb-4a08-ab3c-4b915b139d72",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

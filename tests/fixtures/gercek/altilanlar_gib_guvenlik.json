@@ -1,0 +1,73 @@
+[
+  {
+    "ilanBaslik": "SÖZLEŞMELİ KORUMA VE GÜVENLİK GÖREVLİSİ",
+    "ilanMetni": "[justify][size=14pt]SINAV BAŞVURU ŞARTLARI\n-    657 sayılı Devlet Memurları Kanununun 48 inci maddesinin (A) bendinde yer alan genel şartları taşımak,\n-    01.01.2026 tarihi itibarıyla 35 (otuz beş) yaşını doldurmamış olmak (01.01.1991 tarih ve sonraki doğumlular başvurabilecektir.), \n-    Üniversitelerin; Özel Güvenlik ve Koruma, Savunma ve Güvenlik, Güvenlik ön lisans programlarının herhangi birinden mezun olmak, \n-    ÖSYM tarafından 2026 yılında yapılan Kamu Personeli Seçme Sınavına (KPSS Ön Lisans) katılmış ve KPSS P93 puan türünden en az 70 puan almış olmak, \n-    Son başvuru tarihi itibarıyla geçerlilik süresi dolmamış özel güvenlik görevlisi kimlik kartına sahip olmak ve 10.06.2004 tarihli ve 5188 sayılı Özel Güvenlik Hizmetlerine Dair Kanunun 10 uncu maddesinde yer alan diğer şartları taşımak, \n-    Süresi içinde başvuru yapmış olmak.\n \n[/size][/justify]",
+    "unvan": "KORUMA VE GÜVENLİK GÖREVLİSİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ADANA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANKARA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANTALYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "BOLU",
+        "kontenjan": 1
+      },
+      {
+        "il": "DÜZCE",
+        "kontenjan": 1
+      },
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 9
+      },
+      {
+        "il": "İZMİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "KAYSERİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "MARDİN",
+        "kontenjan": 1
+      },
+      {
+        "il": "MERSİN",
+        "kontenjan": 1
+      },
+      {
+        "il": "SAMSUN",
+        "kontenjan": 1
+      },
+      {
+        "il": "TUNCELİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "ZONGULDAK",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Sözlü Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "4cac2840-b8e3-424c-b6f2-ce8655f686f9",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

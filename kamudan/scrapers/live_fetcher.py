@@ -371,6 +371,8 @@ class LiveFetcher:
         try:
             data = resp.json()
             if data is None or (isinstance(data, (dict, list)) and len(data) == 0):
+                if url == GET_ALT_ILAN_INFO_URL and isinstance(data, list) and len(data) == 0:
+                    raise NonFatalJobError(f"Alt ilan kaydı bulunamadı (API boş liste döndürdü): {url}")
                 raise NonFatalJobError(f"Boş JSON yanıtı: {url}")
             return data
         except (json.JSONDecodeError, ValueError) as exc:

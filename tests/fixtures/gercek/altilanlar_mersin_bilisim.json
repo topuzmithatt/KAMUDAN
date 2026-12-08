@@ -1,0 +1,25 @@
+[
+  {
+    "ilanBaslik": "SİSTEM YÖNETİCİ (3 KATI)",
+    "ilanMetni": "[justify][size=14pt]a)    Büyük ölçekli bilgi işlem birimlerinde veya millî güvenliği tehdit edebilecek ya da kamu düzeninin bozulmasına yol açabilecek kritik nitelikteki verilerin bulunduğu kamu kurum ve kuruluşlarında veya en az 5.000 (beş bin) iç kullanıcıya hizmet veren özel sektör kuruluşlarının bilgi işlem birimlerinde, sistem yönetimi alanında en az 5 (beş) yıl mesleki deneyime sahip olduğunu [b]belgelemek[/b]. Belgelendirilemeyen deneyimler dikkate alınmayacaktır.\nb)    Linux ve Microsoft Windows Server işletim sistemlerinin kurulumu, yapılandırılması, yönetimi, güvenlik sıkılaştırması, performans iyileştirmesi, sistem günlüklerinin analizi ve sorun giderme süreçlerinde fiilen görev aldığını [b]belgelemek[/b].\nc)    Sunucu sanallaştırma sistemlerinden (VMware, Hyper-V, Proxmox veya benzeri) en az birinin kurulumu ve yönetimi süreçlerinde fiilen görev aldığını [b]belgelemek[/b].\nd)    Apache HTTP Server veya Nginx web sunucularının kurulumu, yapılandırılması ve sorun giderme süreçlerinde fiilen görev aldığını [b]belgelemek[/b].\ne)    Composer ve npm paket yöneticisine hakim olmak. \nf)    Farklı programlama dilleri ve teknolojilerle geliştirilmiş web uygulamalarının çalıştırıldığı sunucu ortamlarının kurulumu, yapılandırılması, yönetimi, güncellenmesi ve sorunlarının giderilmesi konularında bilgi ve tecrübe sahibi olmak.\ng)    PostgreSQL veritabanı yönetimi ve bakımı konusunda tecrübeli olmak. \nh)    Sunucuların Cluster ve Yüksek Erişilebilirlik yapılanması konusunda çalışmış olmak. \ni)    Veri ve veritabanı yedekleme yöntem ve stratejileri konusunda tecrübeli olmak. \nj)    Storage (Depolama Cihazları) yönetimi yapabilmek. \nk)    İleri seviye bash scripting bilgisine sahip olmak. \nl)    Siber güvenlik bilgi birikimi ile sunucuyu koruma birikimine sahip olmak.  \nm)    Firewall ve Web Application Firewall hakkında bilgi sahibi olmak. \nn)    DNS, DHCP, FTP konularında kurulum, konfigürasyon, upgrade ve sorun çözümleme tecrübelerine sahip olmak. \no)    Sunucu donanımları ve yapılandırması (Disk, Ethernet, hba, raid vb.) hakkında bilgi ve tecrübe sahibi olmak. \np)    Linux sistemlerde docker container ve kubernetes yönetiminde ileri seviye tecrübeye sahip olmak. \nq)    Linux sistemlerde Docker network yönetimi konusunda ileri seviye tecrübeye sahip olmak: IPVLAN (hem L2 hem L3), MACVLAN, Bridge, Overlay. \nr)    Analitik düşünce ve hızlı problem çözme yeteneğine sahip olmak.  \ns)    Hızlı öğrenme ve kendini geliştirme yeteneğine sahip olmak. \nt)    Dokümantasyona önem vermek ve bunu düzenli olarak yapmak.  \nu)    Tercihen aşağıdaki sertifikalardan veya bunların güncel sürüm/muadillerinden (VCP-DCV, CKA, LPIC-2, Microsoft Certified: Windows Server Hybrid Administrator Associate vb.) en az ikisine sahip olduğunu belgelemek.  \nVMware Certified Professional (VCP4)  \nRed Hat Certified Engineer  (RHCE)  \nCertified Ethical Hacker (CEH)  \nMicrosoft Certified Solutions Expert (MCSE)  \nMicrosoft Certified IT Professional (MCITP)  \nMicrosoft Certified Technology Specialist (MCTS)\n \n[/size][/justify]",
+    "unvan": "SİSTEM YÖNETİCİSİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "MERSİN",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Yazılı ve Uygulamalı Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "cddb0c78-fc56-43ef-bd5e-df468fb529ae",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

@@ -18,12 +18,6 @@ from kamudan.models import (
     JobPosition,
     SourceEvidence,
 )
-from kamudan.scrapers.text_parser import (
-    clean_bbcode,
-    has_c_clause_2x_limit_check,
-    has_c_clause_education,
-    is_ranking_only_kpss,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -554,6 +548,13 @@ class JobRepository:
 
         # Extract optional preview text from jobs.raw_data for backward-compatible
         # text-only clause evaluation on legacy DB rows without hardcoded job IDs.
+        from kamudan.scrapers.text_parser import (
+            clean_bbcode,
+            has_c_clause_2x_limit_check,
+            has_c_clause_education,
+            is_ranking_only_kpss,
+        )
+
         job_preview_text = ""
         raw_data_str = job_row["raw_data"]
         if raw_data_str:

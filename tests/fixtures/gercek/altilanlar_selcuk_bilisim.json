@@ -1,0 +1,48 @@
+[
+  {
+    "ilanBaslik": "01- SÖZLEŞMELİ BİLİŞİM PERSONELİ",
+    "ilanMetni": "[justify][size=14pt]a) Belgelendirmek kaydıyla, lisans mezuniyetinden sonra bilişim alanında en az 5 (beş) yıl frontend, backend,  mobil uygulama geliştirme veya Yazılım Mühendisliği alanlarında mesleki tecrübeye sahip olmak. \nb) Modern frontend teknolojileri olan Vue.js, React, Next.js ve Angular frameworklerinin en az birinde ürün geliştirme, mimari iyileştirme ve teknik problem çözme deneyimine sahip olmak; TypeScript, JavaScript, HTML5, CSS3 ve SCSS teknolojilerini ileri düzeyde bilmek. \nc) Geniş kitlelerce kullanılan açık kaynak kullanıcı arayüzü (UI) kütüphaneleri (PrimeNG, PrimeReact, Material UI vb.) ile bileşen geliştirme ve özelleştirme süreçlerinde görev almış olmak; bileşen API'leri, erişilebilirlik (accessibility), duyarlı (responsive) tasarım, performans optimizasyonu ve tema altyapıları konularında tecrübe sahibi olmak. \nç) Yerel büyük dil modelleri (Local LLM), LLM entegrasyonu ve yapay zeka destekli öneri sistemleri konularında tecrübe sahibi olmak. \nd) Kullanıcıların doğal dil tabanlı sohbet arayüzleri (chatbot) üzerinden çeşitli işlem ve hizmet taleplerini gerçekleştirebildiği yapay zeka entegrasyonlu etkileşimli web akışları tasarlamış olmak. \ne) C# ve ASP.NET Core veya Python (Flask/Django) ekosistemlerinde backend (arka uç) geliştirme tecrübesine sahip olmak ve REST API entegrasyonları gerçekleştirebilmek.\nf) Yüksek trafikli dijital platformlarda kritik iş süreçlerinin (kimlik doğrulama vb.) web arayüzüne entegrasyonu konusunda tecrübe sahibi olmak. \ng) AWS ve benzeri bulut servislerini kullanarak otomasyon ve sunucusuz (serverless) mimariler kurabilmek; web performansı ve SEO iyileştirmeleri yapabilmek. \nğ) React Native ile mobil uygulama geliştirme konularında tecrübe sahibi olmak; Swift ve Kotlin ile native iOS ve Android geliştirme süreçleri hakkında bilgi sahibi olmak. \nh) Docker ve Nginx gibi bulut ve altyapı araçlarını kullanabilmek; CI/CD (GitLab CI, GitHub Actions) süreçleri hakkında bilgi ve tecrübe sahibi olmak. \nı) Oracle, SQL ve MongoDB veritabanı sistemleri üzerinde bilgi ve tecrübe sahibi olmak. \n[/size][/justify]",
+    "unvan": "SÖZLEŞMELİ BİLİŞİM PERSONELİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "KONYA / SELÇUKLU",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "\tSözlü/Uygulamalı Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "972641ad-7069-4f90-8ee5-41512496e243",
+        "puansizAsama": 1,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "02- SÖZLEŞMELİ BİLİŞİM PERSONELİ",
+    "ilanMetni": "[justify][size=14pt]a) Belgelendirmek kaydıyla, lisans mezuniyetinden sonra en az 5 (beş) yıl yapay zeka veya Yazılım Mühendisliği alanında mesleki tecrübeye sahip olmak. \nb) Bilgisayarlı görü, anomali tespiti ve zaman serisi analitiği alanlarından en az ikisinde, üretim ortamında çalışan yapay zeka sistemleri geliştirme konusunda deneyim sahibi olmak ve bunu belgelendirmek. \nc) Python programlama dilini ileri seviyede bilmek; PyTorch, TensorFlow, Keras ve Scikit-learn derin öğrenme/makine öğrenmesi kütüphanelerini kullanarak model geliştirme süreçlerinde görev almış olmak.\nç) Doğal Dil İşleme (NLP) ve OpenCV araçları ile görüntü işleme konularında bilgi ve tecrübe sahibi olmak. \nd) Kamera verileri ile nesne tespiti, takibi ve sınıflandırmasına yönelik bilgisayarlı görü yetenekleri geliştirmiş olmak. \ne) Nesnelerin İnterneti (IoT) cihazlarından toplanan operasyonel veriler ve zaman serileri üzerinde tahminleme ile anomali tespit modelleri kurgulayabilmek. \nf) Makine öğrenmesi (ML) modellerini operasyonel verilerle neredeyse gerçek zamanlı (near real-time) işleme sistemlerine entegre edebilmek ve uçtan uca ML yaşam döngüsü (ML lifecycle) konusunda uzman olmak. \ng) Ölçeklenebilir arka uç (backend) sistemleri geliştirebilmek ve Docker gibi konteyner mimarileri ile modern yazılım mühendisliği pratiklerini kullanarak derin öğrenme çözümlerini devreye alma tecrübesine sahip olmak. \nğ) Linux işletim sistemleri ve PostgreSQL ilişkisel veri tabanı yönetim sistemleri üzerinde bilgi ve tecrübe sahibi olmak. \nh) Git tabanlı sürüm kontrol sistemleri ve CI/CD süreçlerini kullanabilmek; geliştirilen yapay zekâ uygulamalarının sürdürülebilir biçimde yönetilmesi ve güncellenmesi konusunda bilgi sahibi olmak\nı) Model hata ayıklama, veri keşfi ve operasyonel analizi desteklemek amacıyla görselleştirme araçları ile veri etiketleme uygulamaları geliştirebilmek. \n[/size][/justify]",
+    "unvan": "SÖZLEŞMELİ BİLİŞİM PERSONELİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "KONYA / SELÇUKLU",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "\tSözlü/Uygulamalı Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "4a5ab945-cf67-46e0-b174-2611ef8738b7",
+        "puansizAsama": 1,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

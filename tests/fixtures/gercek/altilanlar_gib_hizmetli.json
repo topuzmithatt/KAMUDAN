@@ -1,0 +1,133 @@
+[
+  {
+    "ilanBaslik": "SÖZLEŞMELİ DESTEK PERSONELİ (HİZMETLİ)",
+    "ilanMetni": "[justify][size=14pt]SINAV BAŞVURU ŞARTLARI\n-    657 sayılı Devlet Memurları Kanununun 48 inci maddesinin (A) bendinde yer alan genel şartları taşımak,\n-    01.01.2026 tarihi itibarıyla 35 (otuz beş) yaşını doldurmamış olmak (01.01.1991 tarih ve sonraki doğumlular başvurabilecektir.), \n-    Ortaöğretim kurumlarının herhangi bir alanından mezun olmak, \n-    ÖSYM tarafından 2026 yılında yapılan Kamu Personeli Seçme Sınavına (KPSS Ortaöğretim) katılmış ve KPSS P94 puan türünden en az 70 puan almış olmak, \n-    Süresi içinde başvuru yapmış olmak.\n \n[/size][/justify]",
+    "unvan": "HİZMETLİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "GELİR İDARESİ BAŞKANLIĞI (MERKEZ)",
+        "kontenjan": 6
+      },
+      {
+        "il": "ADANA",
+        "kontenjan": 2
+      },
+      {
+        "il": "AĞRI",
+        "kontenjan": 1
+      },
+      {
+        "il": "ANKARA",
+        "kontenjan": 1
+      },
+      {
+        "il": "ARDAHAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "BALIKESİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "BAYBURT",
+        "kontenjan": 1
+      },
+      {
+        "il": "BOLU",
+        "kontenjan": 1
+      },
+      {
+        "il": "BURSA",
+        "kontenjan": 3
+      },
+      {
+        "il": "ISPARTA",
+        "kontenjan": 1
+      },
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 2
+      },
+      {
+        "il": "İZMİR",
+        "kontenjan": 6
+      },
+      {
+        "il": "KARAMAN",
+        "kontenjan": 1
+      },
+      {
+        "il": "KAYSERİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "KONYA",
+        "kontenjan": 2
+      },
+      {
+        "il": "MALATYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "MANİSA",
+        "kontenjan": 2
+      },
+      {
+        "il": "MARDİN",
+        "kontenjan": 1
+      },
+      {
+        "il": "MUŞ",
+        "kontenjan": 1
+      },
+      {
+        "il": "NEVŞEHİR",
+        "kontenjan": 2
+      },
+      {
+        "il": "NİĞDE",
+        "kontenjan": 1
+      },
+      {
+        "il": "ORDU",
+        "kontenjan": 1
+      },
+      {
+        "il": "SAMSUN",
+        "kontenjan": 1
+      },
+      {
+        "il": "SİNOP",
+        "kontenjan": 1
+      },
+      {
+        "il": "ŞANLIURFA",
+        "kontenjan": 1
+      },
+      {
+        "il": "TRABZON",
+        "kontenjan": 1
+      },
+      {
+        "il": "TUNCELİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "YALOVA",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Sözlü Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "bd1db95c-ed5b-4c6a-b273-cedf91df556e",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

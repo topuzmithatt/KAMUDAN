@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import hashlib
+import html
 import json
 import logging
 import re
@@ -23,11 +24,11 @@ KPSS_YEAR_TYPE_REGEX = re.compile(
     re.IGNORECASE,
 )
 KPSS_MIN_SCORE_PREFIX_REGEX = re.compile(
-    r"(?:en az|asgari|taban)\s*(\d+(?:[.,]\d+)?)(?:\s*\([^)]*\))?\s*puan",
+    r"(?:en az|asgari|taban)\s*(\d+(?:[.,]\d+)?)(?:\s*\([^)]*\))?(?:\s*(?:ve\s+üzeri(?:nde)?|ve\s+uzeri(?:nde)?|ve\s+üstü(?:nde)?|ve\s+ustu(?:nde)?|\+))?\s*puan",
     re.IGNORECASE,
 )
 KPSS_MIN_SCORE_POSTFIX_REGEX = re.compile(
-    r"(\d+(?:[.,]\d+)?)\s*(?:ve\s+üzeri|ve\s+uzeri|\+|üzeri|uzeri)\s*puan",
+    r"(\d+(?:[.,]\d+)?)(?:\s*\([^)]*\))?\s*(?:ve\s+üzeri(?:nde)?|ve\s+uzeri(?:nde)?|ve\s+üstü(?:nde)?|ve\s+ustu(?:nde)?|\+|üzeri|uzeri)\s*puan",
     re.IGNORECASE,
 )
 KPSS_MIN_SCORE_POSTFIX2_REGEX = re.compile(
@@ -106,7 +107,7 @@ def is_ranking_only_kpss(text: str) -> bool:
 
 
 C_CLAUSE_REGEX = re.compile(
-    r"\(\s*b\s*\)\s*bendinde\s+belirtilenler",
+    r"(?:\(\s*b\s*\)\s*bendinde\s+belirtilenler|\(\s*b\s*\)\s*(?:veya|ve)\s*\(\s*c\s*\)\s*(?:bendinde|f[ıi]kras[ıi]nda))",
     re.IGNORECASE,
 )
 
@@ -118,7 +119,8 @@ def has_c_clause_education(text: str) -> bool:
 
 
 C_CLAUSE_2X_REGEX = re.compile(
-    r"tavan[ıi]n[ıi]n\s*2\s*kat[ıi]\s*i[çc]in\s*ba[şs]vuru\s*yapabilirler",
+    r"(?:tavan[ıi]n[ıi]n\s*2\s*kat[ıi]\s*i[çc]in\s*ba[şs]vuru\s*yapabilirler"
+    r"|tavan[ıi]n[ıi]n\s*2\s*(?:\(\s*iki\s*\)\s*)?kat[ıi][^\.\n;]{0,140}\(\s*c\s*\)\s*(?:bendinde|f[ıi]kras[ıi]nda))",
     re.IGNORECASE,
 )
 
@@ -147,15 +149,99 @@ def is_informative_line(norm_line: str) -> bool:
 
 
 def clean_bbcode(text: str) -> str:
-    """Remove BBCode tags, replace non-breaking spaces, and normalize spacing."""
+    """Remove BBCode tags, unescape HTML entities, replace non-breaking spaces, and normalize spacing."""
     if not text:
         return ""
     cleaned = text.replace("\u00A0", " ")
     cleaned = BBCODE_TAGS_REGEX.sub("", cleaned)
+    cleaned = html.unescape(cleaned)
+    cleaned = cleaned.replace("\u00A0", " ")
     cleaned = re.sub(r"[ \t]+", " ", cleaned)
     cleaned = re.sub(r" *\n *", "\n", cleaned)
     cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
     return cleaned.strip()
+
+
+def _is_non_education_line(raw_line: str, norm_line: str) -> bool:
+    """Filter out KPSS ranking paragraphs and post-graduation experience lines from education candidates."""
+    has_explicit_grad_phrase = any(
+        k in norm_line
+        for k in (
+            "bölümlerinden mezun",
+            "programlarından mezun",
+            "programından mezun",
+            "programlarının birinden mezun",
+            "programlarının herhangi birinden mezun",
+            "alanlarından mezun",
+            "alanından mezun",
+            "alanı ve dallarından mezun",
+            "fakültesinden mezun",
+            "fakültesini bitirmiş",
+            "okullarından mezun",
+            "lise mezunu",
+            "ortaöğretim mezunu",
+            "önlisans mezunu",
+            "ön lisans mezunu",
+            "lisans mezunu",
+        )
+    )
+    # Reject KPSS/YDS ranking formula paragraphs
+    if not has_explicit_grad_phrase and (
+        is_weighted_kpss_formula(raw_line)
+        or (
+            "kpss" in norm_line
+            and any(k in norm_line for k in ("sıralama", "siralama", "yüzde yetmiş", "yuzde yetmis", "%70", "% 70"))
+        )
+    ):
+        return True
+
+    # Reject post-graduation work experience sentences ("lisans mezuniyetinden sonra ... yıl ... tecrübe")
+    if not has_explicit_grad_phrase and (
+        "mezuniyetinden sonra" in norm_line
+        or "mezuniyet sonrası" in norm_line
+        or (
+            any(k in norm_line for k in ("tecrübe", "tecrube", "deneyim"))
+            and "mezun olmak" not in norm_line
+            and "bitirmiş olmak" not in norm_line
+        )
+    ):
+        return True
+
+    return False
+
+
+def _is_generic_table_reference(norm_text: str) -> bool:
+    """Check if an education line only points generically to an external table (e.g., Tablo I / Ek-1)."""
+    if ("tablo" in norm_text and "belirtilen" in norm_text) or (
+        "ekteki" in norm_text and any(k in norm_text for k in ("belirtilen", "yer alan", "tabloda", "listede"))
+    ):
+        return True
+    return False
+
+
+def _is_external_education_reference(norm_text: str) -> bool:
+    """Check if education requirement only references an external regulation clause or attached table without listing programs."""
+    if "ekteki" in norm_text and any(k in norm_text for k in ("belirtilen", "yer alan", "tabloda", "listede")):
+        return True
+    if re.search(
+        r"maddesinin\s*\(\s*[bc]\s*\)\s*(?:veya\s*\(\s*c\s*\)\s*)?(?:fıkrasında|fıkrasının|bendinde|bendinin)\s*(?:sayılan|belirtilen)\s*(?:bölümlerden|alanlardan|programlardan)",
+        norm_text,
+    ):
+        return True
+    return False
+
+
+def _extract_age_limit(norm_text: str) -> str | None:
+    """Extract upper age limit phrasing (e.g., '35 (otuz beş) yaşını doldurmamış olmak')."""
+    age_m = (
+        re.search(r"(\d{2})\s*(?:\([^)]*\)\s*)?yaşını\s*(?:doldurmamış|bitirmemiş)\s*olmak", norm_text)
+        or re.search(r"\(\s*(\d{2})\s*\)\s*yaşını\s*(?:doldurmamış|bitirmemiş)\s*olmak", norm_text)
+        or re.search(r"(\d{2})\s*(?:\([^)]*\)\s*)?yaşından\s*gün\s*almamış", norm_text)
+        or re.search(r"(?:en fazla|en çok)\s*(\d{2})\s*(?:\([^)]*\)\s*)?yaş", norm_text)
+    )
+    if age_m:
+        return f"en fazla {age_m.group(1)} yaş"
+    return None
 
 
 def compute_text_hash(text: str) -> str:
@@ -455,9 +541,9 @@ class PositionTextParser:
                 continue
 
             # A3: Yaş Şartı
-            age_m = re.search(r"(\d{2})\s*yaşını\s*(?:doldurmamış|bitirmemiş)\s*olmak", norm_line) or re.search(r"(?:en fazla|en çok)\s*(\d{2})\s*yaş", norm_line)
-            if age_m:
-                parsed.age_limit = f"en fazla {age_m.group(1)} yaş"
+            age_limit = _extract_age_limit(norm_line)
+            if age_limit:
+                parsed.age_limit = age_limit
                 line_categorized = True
 
             # A3: Askerlik Şartı
@@ -491,7 +577,13 @@ class PositionTextParser:
                 line_categorized = True
 
             # Certificates
-            if "belgesi" in norm_line or "kimlik kartı" in norm_line or "sertifika" in norm_line:
+            if (
+                "belgesi" in norm_line
+                or "kimlik kartı" in norm_line
+                or "sertifika" in norm_line
+                or "ruhsatname" in norm_line
+                or "avukatlık ruhsatı" in norm_line
+            ):
                 parsed.certificates.append(line)
                 line_categorized = True
 
@@ -503,11 +595,12 @@ class PositionTextParser:
             # Education requirement candidate lines
             if (
                 "mezun" in norm_line
+                or "bitirmiş olmak" in norm_line
                 or "öğrenim dalı" in norm_line
                 or "ogrenim dali" in norm_line
                 or "öğrenim düzeyi" in norm_line
                 or "ogrenim duzeyi" in norm_line
-            ):
+            ) and not _is_non_education_line(line, norm_line):
                 edu_lines.append(line)
                 line_categorized = True
 
@@ -519,6 +612,10 @@ class PositionTextParser:
         # Supplement from preview_text if not present in sub-position
         if preview_text:
             prev_norm = normalize_tr(preview_text)
+            if not parsed.age_limit:
+                prev_age = _extract_age_limit(prev_norm)
+                if prev_age:
+                    parsed.age_limit = prev_age
             if not parsed.foreign_lang:
                 yds_m = re.search(r"\b(?:YDS|e-YDS|Yabancı Dil Bilgisi Seviye Tespit Sınavı)[^\n\r\.]+", preview_text, re.IGNORECASE)
                 if yds_m:
@@ -601,8 +698,27 @@ class PositionTextParser:
             prev_lines = [l.strip(" \t\r") for l in preview_text.split("\n") if l.strip(" \t\r")]
             for pl in prev_lines:
                 pl_norm = normalize_tr(pl)
-                if ("mezun" in pl_norm or "fakülte" in pl_norm or "fakulte" in pl_norm) and any(
-                    k in pl_norm for k in ("lisans", "dört yıllık", "dort yillik", "önlisans", "ön lisans", "ortaöğretim", "lise", "bölümlerinden", "programlarından")
+                if (
+                    ("mezun" in pl_norm or "bitirmiş olmak" in pl_norm or "fakülte" in pl_norm or "fakulte" in pl_norm)
+                    and any(
+                        k in pl_norm
+                        for k in (
+                            "lisans",
+                            "dört yıllık",
+                            "dort yillik",
+                            "önlisans",
+                            "ön lisans",
+                            "ortaöğretim",
+                            "lise",
+                            "bölümlerinden",
+                            "bölümlerden",
+                            "programlarından",
+                            "programlardan",
+                            "alanlarından",
+                            "alanlardan",
+                        )
+                    )
+                    and not _is_non_education_line(pl, pl_norm)
                 ):
                     edu_lines.append(pl)
 
@@ -615,7 +731,9 @@ class PositionTextParser:
             combined += " " + preview_text
         comb_norm = normalize_tr(combined)
 
-        primary_edu_line = edu_lines[0]
+        # Prefer concrete program/department lines over generic "Tablo I / Ek-1" pointer lines
+        concrete_edu_lines = [l for l in edu_lines if not _is_generic_table_reference(normalize_tr(l))]
+        primary_edu_line = concrete_edu_lines[0] if concrete_edu_lines else edu_lines[0]
         parsed.education_condition_raw = primary_edu_line
         norm_line = normalize_tr(primary_edu_line)
 
@@ -650,12 +768,22 @@ class PositionTextParser:
                 parsed.field_statuses["education_code"] = FieldStatus.VERIFIED.value
             return
 
-        clean_edu = re.sub(r"^[a-zçğıöşü\d]+[\)\.]\s*", "", primary_edu_line, flags=re.IGNORECASE).strip()
+        clean_edu = re.sub(
+            r"^(?:[-•*]\s+|[a-zçğıöşü]{1,2}\s*[\)\.]\s*|\d+\s*[\)\.\-]\s*)",
+            "",
+            primary_edu_line,
+            flags=re.IGNORECASE,
+        ).strip()
         norm_edu = normalize_tr(clean_edu)
-        without_parens = re.sub(r"\([^)]*\)", "", norm_edu).strip()
+        without_parens = " ".join(re.sub(r"\([^)]*\)", "", norm_edu).split()).strip()
+        without_generic_any = re.sub(
+            r"herhangi\s+bir\s+(?:alan[ıi]ndan|alan[ıi]|dal[ıi]ndan|dal[ıi]|bölümünden|bölümü|program[ıi]ndan|program[ıi])",
+            "",
+            without_parens,
+        )
 
         has_specific_field = any(
-            k in without_parens
+            k in without_generic_any
             for k in (
                 "alanı", "alani", "dalları", "dallari",
                 "alanından", "alanindan", "alanlarından", "alanlarindan",
@@ -669,7 +797,7 @@ class PositionTextParser:
         # 2. Check special rules:
         # Rule a: "Herhangi bir ortaöğretim" / "Lise veya dengi" -> 2001 (A1 & A2)
         is_general_lise = any(
-            p in norm_edu
+            p in without_parens
             for p in (
                 "herhangi bir ortaöğretim",
                 "herhangi bir ortaogretim",
@@ -696,16 +824,19 @@ class PositionTextParser:
             parsed.field_statuses["education_code"] = FieldStatus.VERIFIED.value
             return
 
-        # Rule b: "Herhangi bir önlisans" -> 3001
-        if any(
-            p in norm_line
-            for p in (
-                "herhangi bir önlisans",
-                "herhangi bir ön lisans",
-                "önlisans programlarının herhangi birinden",
-                "ön lisans programlarının herhangi birinden",
+        # Rule b: "Herhangi bir önlisans" -> 3001 (ONLY when no specific program list precedes it)
+        is_general_onlisans = (
+            "herhangi bir önlisans" in without_parens
+            or "herhangi bir ön lisans" in without_parens
+            or bool(
+                re.match(
+                    r"^(?:(?:yükseköğretim|yükseköğrenim)\s+kurumlar[ıi]n[ıi]n\s+|üniversitelerin\s*;?\s*|meslek\s+yüksekokullar[ıi]n[ıi]n\s+)?"
+                    r"(?:herhangi\s+bir\s+)?ön\s*lisans\s+(?:program(?:[ıi]|lar[ıi]n)?(?:[ıi]n)?\s*(?:herhangi\s+)?(?:birinden|dan)|bölüm(?:ü|lerin)?\s*(?:herhangi\s+)?(?:birinden|den)|mezun)",
+                    without_parens,
+                )
             )
-        ):
+        )
+        if is_general_onlisans:
             parsed.qualification_codes = ["3001"]
             parsed.education_condition_tree = ConditionNode(
                 node_id=f"pos_{position_index}_n1",
@@ -716,15 +847,19 @@ class PositionTextParser:
             parsed.field_statuses["education_code"] = FieldStatus.VERIFIED.value
             return
 
-        # Rule c: "Herhangi bir lisans" -> 4001
-        if any(
-            p in norm_line
-            for p in (
-                "herhangi bir lisans",
-                "lisans programlarının herhangi birinden",
-                "fakültelerin herhangi bir",
+        # Rule c: "Herhangi bir lisans" -> 4001 (ONLY when no specific program list precedes it)
+        is_general_lisans = (
+            "herhangi bir lisans" in without_parens
+            or "fakültelerin herhangi bir" in without_parens
+            or bool(
+                re.match(
+                    r"^(?:en\s+az\s+(?:dört|dort|4)\s+yıllık\s+)?(?:(?:yükseköğretim|yükseköğrenim)\s+kurumlar[ıi]n[ıi]n\s+|üniversitelerin\s*;?\s*|fakültelerin\s+)?"
+                    r"(?:herhangi\s+bir\s+)?lisans\s+(?:program(?:[ıi]|lar[ıi]n)?(?:[ıi]n)?\s*(?:herhangi\s+)?(?:birinden|dan)|bölüm(?:ü|lerin)?\s*(?:herhangi\s+)?(?:birinden|den)|mezun)",
+                    without_parens,
+                )
             )
-        ):
+        )
+        if is_general_lisans:
             parsed.qualification_codes = ["4001"]
             parsed.education_condition_tree = ConditionNode(
                 node_id=f"pos_{position_index}_n1",
@@ -745,6 +880,20 @@ class PositionTextParser:
                 description="İmam Hatip Alanı (2049)",
             ).to_dict()
             parsed.field_statuses["education_code"] = FieldStatus.VERIFIED.value
+            return
+
+        # Rule e: External regulation/table reference without an inline closed program list
+        if _is_external_education_reference(norm_edu):
+            tree = ConditionNode(
+                node_id=f"pos_{position_index}_ext_ref",
+                node_type=ConditionNodeType.UNRESOLVED,
+                value=primary_edu_line,
+                description=f"Dış yönetmelik/tablo atfı: {primary_edu_line[:120]}",
+            ).to_dict()
+            tree["is_external_reference"] = True
+            parsed.qualification_codes = []
+            parsed.education_condition_tree = tree
+            parsed.field_statuses["education_code"] = FieldStatus.IN_SOURCE_UNPARSED.value
             return
 
         # 3. Match against qualifications table via exact matching
@@ -785,29 +934,54 @@ class PositionTextParser:
 
         # 2. Normalize and strip prefixes/suffixes to extract candidate programs
         norm = normalize_tr(raw_text)
-        norm = re.sub(r"^[a-zçğıöşü0-9]+\s*[\)\.\-]\s*", "", norm).strip()
+        # Strip leading list markers (e.g. "- ", "a) ", "1. ", "1- ") without breaking hyphenated names like "iklimlendirme-soğutma"
+        norm = re.sub(r"^(?:[-•*]\s+|[a-zçğıöşü]{1,2}\s*[\)\.]\s*|\d+\s*[\)\.\-]\s*)", "", norm).strip()
+        # Strip inline announcement code preamble (e.g. "a1 ilan kodundan; geçerli kpss p14-... puanı bulunmak ve ...")
+        norm = re.sub(r"^[a-z]\d+\s+ilan\s+kodundan\s*;\s*.*?\bve\s+", "", norm).strip()
         norm = re.sub(r"\(\s*lise\s+(?:ve|veya)\s+dengi\s*\)", "", norm).strip()
-        norm_clean = re.sub(r"^(?:yükseköğretim|ortaöğretim)\s+kurumlar[iı]n[iı]n\s+", "", norm)
+
         norm_clean = (
-            norm_clean.replace("ön lisans", "önlisans")
+            norm.replace("ön lisans", "önlisans")
             .replace(" ya da ", " veya ")
             .replace(" mezunu olmak", " mezun olmak")
         )
 
-        # Strip legal / preamble prefixes
-        norm_clean = re.sub(r"^(?:fakültelerin|üniversitelerin|en az)\s+(?:dört|dort|4)\s+yıllık\s+(?:lisans\s+eğitimi\s+veren\s+)?", "", norm_clean)
-        norm_clean = re.sub(r"^(?:fakültelerin|üniversitelerin)\s+", "", norm_clean)
-        norm_clean = re.sub(r"\s+(?:ya da|veya)\s+bunlara\s+denkliği.*", "", norm_clean)
-        norm_clean = re.sub(r"\s+ile\s+bunlara\s+denkliği.*", "", norm_clean)
+        # Strip legal / institutional preamble prefixes
+        norm_clean = re.sub(
+            r"^(?:yükseköğrenim\s+kurumlar[ıi]na\s+bağl[ıi]\s+(?:lisans|önlisans|ortaöğretim)\s+programlar[ıi]ndan\s*;?\s*)",
+            "",
+            norm_clean,
+        )
+        norm_clean = re.sub(r"^(?:yükseköğretim|yükseköğrenim|ortaöğretim)\s+kurumlar[ıi]n[ıi]n\s+", "", norm_clean)
+        norm_clean = re.sub(
+            r"^(?:fakültelerin|üniversitelerin|en az)\s+(?:dört|dort|4)\s+yıllık\s+(?:lisans\s+eğitimi\s+veren\s+)?(?:bir\s+)?",
+            "",
+            norm_clean,
+        )
+        norm_clean = re.sub(r"^(?:fakültelerin|üniversitelerin)\s*;?\s*", "", norm_clean)
+
+        # Normalize explicit "hukuk fakültesini bitirmiş olmak" / "hukuk fakültesi mezunu" -> "hukuk"
+        norm_clean = re.sub(
+            r"\bhukuk\s+fakültesi(?:ni|nden)?\s+(?:bitirmiş|mezun)\s+olmak.*",
+            "hukuk",
+            norm_clean,
+        )
+
+        # Strip YÖK equivalency tails BEFORE suffix stripping so trailing "lisans programından/birinden" is cleanly removed
+        norm_clean = re.sub(
+            r"\s+(?:ya da|veya|ile)\s+(?:buna|bunlara)\s+denkliği.*",
+            "",
+            norm_clean,
+        )
         norm_clean = re.sub(r"\s+(?:bölümlerinden|fakültelerinden).*", "", norm_clean)
 
         core = re.sub(
-            r"\s+(?:lisans|önlisans|ortaöğretim)\s+programlar(?:[iı]n)?[iı]n\s+birinden\s+mezun\s+olmak.*",
+            r"\s+(?:lisans|önlisans|ortaöğretim)?\s*programlar(?:[ıi]n)?[ıi]n\s+(?:herhangi\s+)?birinden(?:\s+mezun\s+olmak)?.*",
             "",
             norm_clean,
         )
         core = re.sub(
-            r"\s+(?:lisans|önlisans|ortaöğretim)\s+program(?:[iı]n)?dan\s+mezun\s+olmak.*",
+            r"\s+(?:lisans|önlisans|ortaöğretim)?\s*program(?:[ıi]n)?dan(?:\s+mezun\s+olmak)?.*",
             "",
             core,
         )
@@ -817,17 +991,21 @@ class PositionTextParser:
             core,
         )
         core = re.sub(
-            r"\s+(?:alan[iı]ndan|alan[iı]\s+ve\s+dallar[iı]ndan|bölümünden)\s+mezun\s+olmak.*",
+            r"\s+(?:alan[ıi]ndan|alan[ıi]\s+ve\s+dallar[ıi]ndan|bölümünden)\s+mezun\s+olmak.*",
             "",
             core,
         )
-        core = re.sub(r"\s+mezun\s+olmak.*", "", core).strip(" \t\r\n,;.")
+        core = re.sub(r"\s+(?:mezun|bitirmiş)\s+olmak.*", "", core).strip(" \t\r\n,;.")
 
         raw_candidates = [c.strip() for c in re.split(r",|\s+veya\s+", core) if c.strip()]
         candidates = []
         for rc in raw_candidates:
-            sub_parts = re.split(r"(?<=mühendisliği)\s+ve\s+", rc, flags=re.I)
-            candidates.extend(sp.strip() for sp in sub_parts if sp.strip())
+            # Split "X ile Y" into separate candidates unless it's the official program "internet ile pazarlama"
+            ile_parts = [rc] if "internet ile pazarlama" in rc else [p.strip() for p in re.split(r"\s+ile\s+", rc) if p.strip()]
+            for ip in ile_parts:
+                ip_clean = re.sub(r"\s+alan[ıi]\s+ve\s+dallar[ıi](?:ndan)?$", "", ip).strip(" \t\r\n,;.")
+                sub_parts = re.split(r"(?<=mühendisliği)\s+ve\s+", ip_clean, flags=re.I)
+                candidates.extend(sp.strip() for sp in sub_parts if sp.strip())
         if not candidates and core:
             candidates = [core]
 

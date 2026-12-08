@@ -1,0 +1,57 @@
+[
+  {
+    "ilanBaslik": "SÖZLEŞMELİ AVUKAT",
+    "ilanMetni": "[justify][size=14pt]SINAV BAŞVURU ŞARTLARI\n-    657 sayılı Devlet Memurları Kanununun 48 inci maddesinin (A) bendinde yer alan genel şartları taşımak,\n-    01.01.2026 tarihi itibarıyla 35 (otuz beş) yaşını doldurmamış olmak (01.01.1991 tarih ve sonraki doğumlular başvurabilecektir.), \n-    En az dört yıllık lisans eğitimi veren bir hukuk fakültesini bitirmiş olmak, \n-    Başvuru tarihinin son günü itibarıyla avukatlık ruhsatnamesine sahip olmak,\n-    ÖSYM tarafından 2026 yılında yapılan (B) Grubu Kamu Personeli Seçme Sınavına (KPSS Lisans) katılmış ve KPSS P3 puan türünden en az 70 puan almış olmak, \n-    Süresi içinde başvuru yapmış olmak.\n[/size][/justify]",
+    "unvan": "AVUKAT",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANKARA",
+        "kontenjan": 2
+      },
+      {
+        "il": "BURSA",
+        "kontenjan": 2
+      },
+      {
+        "il": "DENİZLİ",
+        "kontenjan": 1
+      },
+      {
+        "il": "ERZURUM",
+        "kontenjan": 1
+      },
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 10
+      },
+      {
+        "il": "İZMİR",
+        "kontenjan": 1
+      },
+      {
+        "il": "MALATYA",
+        "kontenjan": 1
+      },
+      {
+        "il": "SAMSUN",
+        "kontenjan": 2
+      },
+      {
+        "il": "ŞANLIURFA",
+        "kontenjan": 2
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Sözlü Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "2e4b8099-97f4-47a4-9cf1-257368498710",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

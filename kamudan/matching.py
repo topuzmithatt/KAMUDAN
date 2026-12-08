@@ -282,6 +282,18 @@ class MatchingEngine:
 
         # EK 4b & Aşama 8.1: Program name exact match & elimination check for multi-program / unresolved positions
         pos_programs = self._extract_position_programs(position)
+
+        # External regulation/table reference (only when no concrete inline/title program list exists):
+        # never eliminate level-matching candidates; mark cautiously as BELİRSİZ.
+        if (
+            not pos_programs
+            and isinstance(position.education_condition_tree, dict)
+            and position.education_condition_tree.get("is_external_reference")
+        ):
+            uncertain_fields.append("education")
+            evidence_notes.append("Öğrenim şartı dış yönetmelik veya ek tablo atfı içeriyor; ilan metnini okuyun.")
+            return
+
         is_multi_named_or_unresolved = getattr(position, "is_education_unresolved", False) or len(pos_programs) > 1
         if is_multi_named_or_unresolved and pos_programs:
             user_programs = [p.program_name for p in profile.programs if p.program_name]
