@@ -992,7 +992,6 @@ async def finalize_edit(
     summary = format_profile_summary(profile)
     text = (
         f"✅ *{notice_text}*\n\n"
-        f"📊 *Güncel Profiliniz:*\n\n"
         f"{summary}\n\n"
         "Başka bir alanı düzenlemek isterseniz aşağıdaki düğmeleri kullanabilirsiniz:"
     )
@@ -1019,7 +1018,6 @@ async def cancel_edit(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
     summary = format_profile_summary(profile)
     text = (
         "❌ *Alan düzenlemesi iptal edildi.* Profilinizde hiçbir değişiklik yapılmadı.\n\n"
-        f"📊 *Mevcut Profiliniz:*\n\n"
         f"{summary}"
     )
     keyboard = get_durum_keyboard()
@@ -1115,6 +1113,7 @@ def get_durum_conversation_handler() -> ConversationHandler:
             CommandHandler("iptal", cancel_command),
             CallbackQueryHandler(cancel_edit, pattern=r"^cancel:edit$"),
         ],
+        allow_reentry=True,
         per_user=True,
         per_chat=True,
     )

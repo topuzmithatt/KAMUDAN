@@ -183,7 +183,7 @@ def test_migration_v5_upgrades_v4_database_without_data_loss(temp_db_path: Path)
     with get_db_connection(temp_db_path) as conn:
         cur = conn.cursor()
         cur.execute("SELECT MAX(version) FROM schema_migrations")
-        assert cur.fetchone()[0] == 5
+        assert cur.fetchone()[0] >= 5
 
         cur.execute("SELECT name FROM schema_migrations WHERE version = 5")
         assert cur.fetchone()["name"] == "v5_job_meta_and_links"

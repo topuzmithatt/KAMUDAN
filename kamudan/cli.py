@@ -974,7 +974,7 @@ def run_explain(
         cur.execute("SELECT MAX(version) FROM schema_migrations")
         ver_row = cur.fetchone()
         version = ver_row[0] if ver_row else None
-        if version != 5:
+        if version is None or version < 5:
             print(f"HATA: Veritabanı şema sürümü v5 değil (mevcut: v{version if version is not None else 'yok'}).", file=sys.stderr)
             return 1
     except sqlite3.Error as exc:

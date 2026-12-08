@@ -68,6 +68,7 @@ def get_main_menu_keyboard(has_profile: bool = True) -> InlineKeyboardMarkup:
         buttons = [
             [InlineKeyboardButton(text="👤 Profilimi Görüntüle / Düzenle", callback_data="menu:durum")],
             [InlineKeyboardButton(text="📢 İlanları Listele", callback_data="menu:jobs")],
+            [InlineKeyboardButton(text="🔔 Bildirim Ayarları", callback_data="menu:bildirim")],
             [InlineKeyboardButton(text="ℹ️ Yardım", callback_data="menu:help")],
         ]
     else:

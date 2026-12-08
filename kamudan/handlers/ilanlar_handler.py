@@ -36,25 +36,30 @@ PAGE_SIZE = 5
 MAX_TELEGRAM_MSG_LEN = 4096
 
 
-def split_telegram_message(text: str, max_length: int = MAX_TELEGRAM_MSG_LEN) -> list[str]:
-    """Split a long markdown message into chunks that fit within Telegram limits."""
-    if len(text) <= max_length:
-        return [text]
+_CARD_SEP = "━━━━━━━━━━━━━━━━━━━━━"
+_BARE_UNPARSED_HEADING_RE = re.compile(
+    r"^(?:sınav\s+başvuru\s+şartları|başvuru\s+şartları|genel\s+şartlar|özel\s+şartlar|"
+    r"aranan\s+nitelikler|genel\s+ve\s+özel\s+şartlar|sınava\s+katılma\s+(?:koşulları|şartları)|"
+    r"diğer\s+şartlar|istenen\s+belgeler)[\s:;\.]*$",
+    re.IGNORECASE,
+)
 
+
+def _split_lines_fallback(text: str, max_length: int) -> list[str]:
+    """Fallback line-by-line splitter when a single block exceeds max_length."""
     chunks: list[str] = []
     lines = text.split("\n")
     current_chunk: list[str] = []
     current_len = 0
 
     for line in lines:
-        line_len = len(line) + 1  # newline
+        line_len = len(line) + 1
         if current_len + line_len > max_length:
             if current_chunk:
                 chunks.append("\n".join(current_chunk))
                 current_chunk = []
                 current_len = 0
-            # If a single line exceeds max_length
-            if line_len > max_length:
+            while len(line) > max_length:
                 chunks.append(line[:max_length])
                 line = line[max_length:]
         current_chunk.append(line)
@@ -62,7 +67,57 @@ def split_telegram_message(text: str, max_length: int = MAX_TELEGRAM_MSG_LEN) ->
 
     if current_chunk:
         chunks.append("\n".join(current_chunk))
+    return chunks
 
+
+def split_telegram_message(text: str, max_length: int = MAX_TELEGRAM_MSG_LEN) -> list[str]:
+    """Split a long Telegram message on card boundaries so individual cards are never cut in half."""
+    if len(text) <= max_length:
+        return [text]
+
+    if _CARD_SEP not in text:
+        return _split_lines_fallback(text, max_length)
+
+    # Split into logical blocks around card separators, keeping section headers with the following card
+    raw_parts = text.split(_CARD_SEP)
+    blocks: list[str] = [raw_parts[0].rstrip("\n")]
+    for part in raw_parts[1:]:
+        card_block = f"{_CARD_SEP}{part}".rstrip("\n")
+        # Move trailing section header (e.g. "<b>🟡 Doğrulanamayanlar (2)</b>") from previous block onto this card
+        prev_lines = blocks[-1].split("\n")
+        trailing_headers: list[str] = []
+        while prev_lines and (
+            not prev_lines[-1].strip()
+            or prev_lines[-1].strip().startswith(("<b>🟢", "<b>🟡", "<b>🔴"))
+        ):
+            line = prev_lines.pop()
+            if line.strip():
+                trailing_headers.insert(0, line)
+        if trailing_headers:
+            blocks[-1] = "\n".join(prev_lines).rstrip("\n")
+            card_block = "\n".join(trailing_headers) + "\n" + card_block
+        blocks.append(card_block)
+
+    blocks = [b for b in blocks if b.strip()]
+    chunks: list[str] = []
+    current = ""
+    for block in blocks:
+        candidate = f"{current}\n{block}" if current else block
+        if len(candidate) <= max_length:
+            current = candidate
+        else:
+            if current:
+                chunks.append(current)
+                current = ""
+            if len(block) <= max_length:
+                current = block
+            else:
+                sub_chunks = _split_lines_fallback(block, max_length)
+                chunks.extend(sub_chunks[:-1])
+                current = sub_chunks[-1]
+
+    if current:
+        chunks.append(current)
     return chunks
 
 
@@ -948,10 +1003,19 @@ def format_all_conditions_message(job: Job, pos: JobPosition) -> str:
         if any(w in txt.lower() for w in ["görev tanımı", "görev tanimi", "görevler"]):
             continue
         cat, clean_txt = categorize_uncontrolled_item(txt)
+        # Strip leading list markers ("- ", "• ", "• - ") so we never render double bullets
+        clean_txt = re.sub(r"^(?:[-•*–—]\s+)+", "", clean_txt).strip()
+        if not clean_txt:
+            continue
         # Cap text at 300 characters
         if len(clean_txt) > 300:
             clean_txt = clean_txt[:297] + "..."
         if cat in ("Ayrıştırılamayan maddeler", "Diğer"):
+            # Skip pure bare section headings or dangling intro lines with no condition content
+            if _BARE_UNPARSED_HEADING_RE.match(clean_txt):
+                continue
+            if len(clean_txt) < 80 and re.search(r"(?:pozisyonu|kadrosu)\s+için\s*[:;]?$", clean_txt, re.IGNORECASE):
+                continue
             unparsed_items.append(clean_txt)
         else:
             categorized.setdefault(cat, []).append(clean_txt)

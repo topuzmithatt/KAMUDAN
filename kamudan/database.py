@@ -328,3 +328,39 @@ def init_db(db_path: Path | str | None = None) -> None:
                 """
             )
             logger.info("Migration v5 applied successfully.")
+
+        # Migration v6: Opt-in automatic notification settings and delivery deduplication tables
+        cur.execute("SELECT version FROM schema_migrations WHERE version = 6")
+        if not cur.fetchone():
+            logger.info("Applying migration v6 (notification settings and delivery deduplication)...")
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS user_notification_settings (
+                    user_id INTEGER PRIMARY KEY,
+                    enabled INTEGER NOT NULL DEFAULT 0,
+                    include_uncertain INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT NOT NULL,
+                    FOREIGN KEY (user_id) REFERENCES users(telegram_id) ON DELETE CASCADE
+                );
+
+                CREATE TABLE IF NOT EXISTS notification_deliveries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    source_position_id TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    notified_at TEXT NOT NULL,
+                    UNIQUE(user_id, source_position_id),
+                    FOREIGN KEY (user_id) REFERENCES users(telegram_id) ON DELETE CASCADE
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_notification_deliveries_user
+                    ON notification_deliveries(user_id);
+                """
+            )
+            conn.execute(
+                """
+                INSERT INTO schema_migrations (version, applied_at, name)
+                VALUES (6, datetime('now'), 'v6_notifications');
+                """
+            )
+            logger.info("Migration v6 applied successfully.")

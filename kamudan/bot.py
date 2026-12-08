@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 import sys
 
@@ -15,8 +17,15 @@ from telegram.ext import (
     ContextTypes,
 )
 
-from kamudan.config import KAMUDAN_DB, TELEGRAM_BOT_TOKEN
+from kamudan.config import (
+    AUTO_FETCH_LIVE,
+    AUTO_NOTIFY_ENABLED,
+    AUTO_NOTIFY_INTERVAL_MINUTES,
+    KAMUDAN_DB,
+    TELEGRAM_BOT_TOKEN,
+)
 from kamudan.database import init_db
+from kamudan.handlers.bildirim_handler import bildirim_callback_handler, bildirim_command
 from kamudan.handlers.durum_handler import get_durum_conversation_handler
 from kamudan.handlers.help_handler import cancel_command, help_command
 from kamudan.handlers.ilanlar_handler import (
@@ -27,6 +36,7 @@ from kamudan.handlers.ilanlar_handler import (
 from kamudan.handlers.profile_handler import get_profile_conversation_handler
 from kamudan.handlers.start_handler import start_command
 from kamudan.logging_config import setup_logging
+from kamudan.services.notification_service import NotificationService
 
 logger = logging.getLogger("kamudan.bot")
 
@@ -69,7 +79,67 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> N
             logger.warning("Hata bildirimi kullanıcıya iletilemedi: %s", type(exc).__name__)
 
 
-def build_application(token: str | None = None) -> Application:
+def _run_scheduled_live_fetch() -> int:
+    """Run polite live Kariyer Kapısı fetch respecting built-in cooldown and DB backup rules."""
+    from kamudan.scrapers.live_fetcher import run_live_fetch
+
+    return run_live_fetch(
+        confirm_live=True,
+        max_ilan=10,
+        write=True,
+        db_path=str(KAMUDAN_DB),
+        allow_production=True,
+        yes=True,
+    )
+
+
+async def _auto_notification_loop(
+    app: Application,
+    interval_minutes: int,
+    fetch_live: bool = False,
+    initial_delay_seconds: float = 15.0,
+) -> None:
+    """Periodic background loop that optionally fetches live jobs and sends opt-in notifications."""
+    interval_seconds = max(60, int(interval_minutes) * 60)
+    logger.info(
+        "Otomatik bildirim zamanlayıcısı başlatıldı (aralık=%s dk, canlı çekim=%s).",
+        interval_minutes,
+        fetch_live,
+    )
+    try:
+        if initial_delay_seconds > 0:
+            await asyncio.sleep(initial_delay_seconds)
+        while True:
+            if fetch_live:
+                try:
+                    rc = await asyncio.to_thread(_run_scheduled_live_fetch)
+                    logger.info("Zamanlanmış canlı ilan kontrolü tamamlandı (rc=%s).", rc)
+                except Exception as exc:
+                    logger.warning("Zamanlanmış canlı ilan kontrolü hata verdi: %s", type(exc).__name__)
+
+            try:
+                summary = await NotificationService().dispatch_all_pending(app.bot)
+                logger.info(
+                    "Otomatik bildirim döngüsü tamamlandı: users=%s, sent=%s, errors=%s",
+                    summary["users_checked"],
+                    summary["messages_sent"],
+                    summary["errors"],
+                )
+            except Exception as exc:
+                logger.warning("Otomatik bildirim döngüsü hata verdi: %s", type(exc).__name__)
+
+            await asyncio.sleep(interval_seconds)
+    except asyncio.CancelledError:
+        logger.info("Otomatik bildirim zamanlayıcısı durduruldu.")
+        raise
+
+
+def build_application(
+    token: str | None = None,
+    enable_auto_notify: bool | None = None,
+    notify_interval_minutes: int | None = None,
+    fetch_live: bool | None = None,
+) -> Application:
     """Build and configure the Telegram application with all command and conversation handlers."""
     effective_token = token or TELEGRAM_BOT_TOKEN
     if not effective_token:
@@ -78,7 +148,32 @@ def build_application(token: str | None = None) -> Application:
             ".env dosyasını veya ortam değişkenlerini kontrol edin."
         )
 
-    app = ApplicationBuilder().token(effective_token).build()
+    auto_notify = AUTO_NOTIFY_ENABLED if enable_auto_notify is None else enable_auto_notify
+    interval = AUTO_NOTIFY_INTERVAL_MINUTES if notify_interval_minutes is None else max(1, int(notify_interval_minutes))
+    do_fetch_live = AUTO_FETCH_LIVE if fetch_live is None else fetch_live
+
+    builder = ApplicationBuilder().token(effective_token)
+
+    if auto_notify:
+        async def _post_init(application: Application) -> None:
+            application.bot_data["_auto_notify_task"] = asyncio.create_task(
+                _auto_notification_loop(
+                    application,
+                    interval_minutes=interval,
+                    fetch_live=do_fetch_live,
+                )
+            )
+
+        async def _post_shutdown(application: Application) -> None:
+            task = application.bot_data.pop("_auto_notify_task", None)
+            if task and not task.done():
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+
+        builder = builder.post_init(_post_init).post_shutdown(_post_shutdown)
+
+    app = builder.build()
 
     # Register handlers
     app.add_handler(CommandHandler("start", start_command))
@@ -87,6 +182,8 @@ def build_application(token: str | None = None) -> Application:
     app.add_handler(CommandHandler("ilanlar", ilanlar_command))
     app.add_handler(CallbackQueryHandler(ilanlar_command, pattern=r"^menu:jobs$"))
     app.add_handler(CallbackQueryHandler(ilanlar_callback_handler, pattern=r"^(?:ilan_|sart:)"))
+    app.add_handler(CommandHandler("bildirim", bildirim_command))
+    app.add_handler(CallbackQueryHandler(bildirim_callback_handler, pattern=r"^(?:bildirim:[a-z_]+|menu:bildirim)$"))
     app.add_handler(CallbackQueryHandler(start_profil_callback_handler, pattern=r"^start_profil$"))
     app.add_handler(CommandHandler("yardim", help_command))
     app.add_handler(CallbackQueryHandler(help_command, pattern=r"^menu:help$"))

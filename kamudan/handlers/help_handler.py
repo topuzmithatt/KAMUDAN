@@ -16,6 +16,7 @@ HELP_TEXT = """
 • */durum* - Mevcut profilinizi görüntüler ve her alanı (eğitim, bölüm, KPSS kayıtları, şehir, genel ilan izni) ayrı ayrı düzenlemenizi sağlar.
 • */profil* - Profilinizi sıfırdan oluşturur veya baştan düzenler.
 • */ilanlar* - Profilinizle eşleşen kamu personeli alım ilanlarını listeler.
+• */bildirim* - Yeni eşleşen ilanlar için otomatik bildirim tercihlerinizi yönetir ve test bildirimi gönderir.
 • */yardim* - Bu bilgilendirme mesajını gösterir.
 • */iptal* - Devam eden herhangi bir profil veya durum akışını güvenle iptal eder.
 

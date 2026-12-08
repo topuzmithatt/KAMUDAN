@@ -210,7 +210,7 @@ def validate_write_target(
                 "Lütfen --allow-production ekleyin veya farklı bir test veritabanı belirtin."
             )
         schema_ver = get_db_schema_version(target_path)
-        if schema_ver != 5:
+        if schema_ver is None or schema_ver < 5:
             ver_str = f"v{schema_ver}" if schema_ver is not None else "tanımsız/yok"
             return False, (
                 f"HATA: Hedef veritabanının şema sürümü ({ver_str}) v5 değil.\n"

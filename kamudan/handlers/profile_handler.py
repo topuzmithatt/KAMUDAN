@@ -162,7 +162,7 @@ async def high_school_type_selected(update: Update, context: ContextTypes.DEFAUL
         await query.edit_message_text(
             "✅ *Düz Lise* seçildi. Yalnızca 2001 nitelik kodlu genel ortaöğretim kadrolarıyla eşleştirileceksiniz.\n\n"
             f"📅 *KPSS Yılı (Adım 2/5)*\n"
-            f"Lütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: 2024, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
+            f"Lütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: {curr_year}, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
             parse_mode="Markdown",
         )
         return STATE_KPSS_YEAR
@@ -237,7 +237,7 @@ async def meslek_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await query.edit_message_text(
             f"✅ Alan kodları onaylandı: {', '.join(codes)}\n\n"
             f"📅 *KPSS Yılı (Adım 2/5)*\n"
-            f"Lütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: 2024, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
+            f"Lütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: {curr_year}, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
             parse_mode="Markdown",
         )
         return STATE_KPSS_YEAR
@@ -400,7 +400,7 @@ async def program_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         await query.edit_message_text(
             f"✅ Bölüm ve kodlar onaylandı.\n\n"
             f"📅 *KPSS Yılı (Adım 2/5)*\n"
-            f"Lütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: 2024, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
+            f"Lütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: {curr_year}, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
             parse_mode="Markdown",
         )
         return STATE_KPSS_YEAR
@@ -438,7 +438,7 @@ async def program_select_code(update: Update, context: ContextTypes.DEFAULT_TYPE
         await query.edit_message_text(
             f"✅ *{code}* kodu seçildi ({prog_name}).\n\n"
             f"📅 *KPSS Yılı (Adım 2/5)*\n"
-            f"Lütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: 2024, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
+            f"Lütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: {curr_year}, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
             parse_mode="Markdown",
         )
         return STATE_KPSS_YEAR
@@ -455,7 +455,7 @@ async def program_select_code(update: Update, context: ContextTypes.DEFAULT_TYPE
         await query.edit_message_text(
             "⚠️ Program kodsuz kaydedildi. İlan eşleştirmelerinde bölüm şartı 'belirsiz' sayılacaktır.\n\n"
             f"📅 *KPSS Yılı (Adım 2/5)*\n"
-            f"Lütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: 2024, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
+            f"Lütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: {curr_year}, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
             parse_mode="Markdown",
         )
         return STATE_KPSS_YEAR
@@ -499,7 +499,7 @@ async def program_suggestion(update: Update, context: ContextTypes.DEFAULT_TYPE)
             ]
             curr_year = get_max_kpss_year()
             await query.edit_message_text(
-                f"📅 *KPSS Yılı (Adım 2/5)*\nLütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: 2024, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
+                f"📅 *KPSS Yılı (Adım 2/5)*\nLütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: {curr_year}, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
                 parse_mode="Markdown",
             )
             return STATE_KPSS_YEAR
@@ -515,7 +515,7 @@ async def program_suggestion(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await query.edit_message_text(
             "⚠️ Program kodsuz kaydedildi. İlan eşleştirmelerinde bölüm şartı 'belirsiz' sayılacaktır.\n\n"
             f"📅 *KPSS Yılı (Adım 2/5)*\n"
-            f"Lütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: 2024, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
+            f"Lütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: {curr_year}, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
             parse_mode="Markdown",
         )
         return STATE_KPSS_YEAR
@@ -541,7 +541,7 @@ async def graduate_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     await update.message.reply_text(
         f"✅ Program kaydedildi: *{term}*\n\n"
         f"📅 *KPSS Yılı (Adım 2/5)*\n"
-        f"Lütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: 2024, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
+        f"Lütfen KPSS sınav yılınızı 4 haneli olarak yazın (Örn: {curr_year}, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
         parse_mode="Markdown",
     )
     return STATE_KPSS_YEAR
@@ -571,7 +571,7 @@ async def kpss_year_input(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         year = int(raw)
     except ValueError:
         await update.message.reply_text(
-            f"⚠️ Lütfen yalnızca 4 haneli tam sayı bir yıl yazın (Örn: 2024, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
+            f"⚠️ Lütfen yalnızca 4 haneli tam sayı bir yıl yazın (Örn: {curr_year}, Geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
             reply_markup=get_skip_keyboard(skip_data="skip:kpss", text="⏭️ KPSS Kaydım Yok / Atla"),
         )
         return STATE_KPSS_YEAR
@@ -841,6 +841,7 @@ def get_profile_conversation_handler() -> ConversationHandler:
             CommandHandler("iptal", cancel_command),
             CallbackQueryHandler(cancel_command, pattern=r"^menu:cancel$"),
         ],
+        allow_reentry=True,
         per_user=True,
         per_chat=True,
     )

@@ -102,6 +102,11 @@ KPSS_YEAR_STRICT_MATCH: bool = os.getenv("KPSS_YEAR_STRICT_MATCH", "true").lower
 # Logging Configuration
 LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO").upper()
 
+# Automatic Notification Configuration (strictly opt-in via env and per-user /bildirim setting)
+AUTO_NOTIFY_ENABLED: bool = os.getenv("AUTO_NOTIFY_ENABLED", "false").lower() in ("true", "1", "yes")
+AUTO_NOTIFY_INTERVAL_MINUTES: int = max(1, int(os.getenv("AUTO_NOTIFY_INTERVAL_MINUTES", "360")))
+AUTO_FETCH_LIVE: bool = os.getenv("AUTO_FETCH_LIVE", "false").lower() in ("true", "1", "yes")
+
 # Domain constants
 QUALIFICATION_SOURCE_VERSION: str = "t1d03072026"
 PROVINCES_FILE: Path = DATA_DIR / "provinces.json"
