@@ -21,6 +21,11 @@ from kamudan.models import (
     Profile,
 )
 from kamudan.repositories.qualification_repository import normalize_tr
+from kamudan.scrapers.text_parser import (
+    has_c_clause_2x_limit_check,
+    has_c_clause_education,
+    is_ranking_only_kpss,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +78,44 @@ def _handle_c_clause_candidate(
         evidence_notes.append("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun.")
 
 
+def _collect_position_clause_text(position: JobPosition, gen_conds: dict[str, Any]) -> str:
+    """Collect cleaned text fields from a position for deterministic clause inspection."""
+    parts: list[str] = []
+    adv_title = getattr(position, "advertisement_title", None)
+    if adv_title:
+        parts.append(str(adv_title))
+    if isinstance(gen_conds, dict) and gen_conds.get("raw_cleaned_text"):
+        parts.append(str(gen_conds["raw_cleaned_text"]))
+    elif position.general_conditions and not gen_conds:
+        # Raw non-JSON general_conditions text provided directly on JobPosition
+        parts.append(str(position.general_conditions))
+    for item in getattr(position, "uncontrolled_conditions", None) or []:
+        if isinstance(item, str) and item.strip():
+            parts.append(item)
+    return " ".join(parts)
+
+
+def _is_ranking_only_position(position: JobPosition, gen_conds: dict[str, Any]) -> bool:
+    """Determine purely from parsed flags or announcement text if KPSS is ranking-only."""
+    if gen_conds.get("kpss_is_ranking_only", False) or getattr(position, "kpss_is_ranking_only", False):
+        return True
+    return is_ranking_only_kpss(_collect_position_clause_text(position, gen_conds))
+
+
+def _has_c_clause_position(position: JobPosition, gen_conds: dict[str, Any]) -> bool:
+    """Determine purely from parsed flags or announcement text if broad clause (c) applies."""
+    if gen_conds.get("has_c_clause", False) or getattr(position, "has_c_clause", False):
+        return True
+    return has_c_clause_education(_collect_position_clause_text(position, gen_conds))
+
+
+def _has_c_clause_2x_limit_position(position: JobPosition, gen_conds: dict[str, Any]) -> bool:
+    """Determine purely from parsed flags or announcement text if clause (c) is limited to 2x ceiling."""
+    if gen_conds.get("has_c_clause_2x_limit", False) or getattr(position, "has_c_clause_2x_limit", False):
+        return True
+    return has_c_clause_2x_limit_check(_collect_position_clause_text(position, gen_conds))
+
+
 class MatchingEngine:
     """Evaluates suitability of job positions for a user profile based on strict specification rules."""
 
@@ -111,21 +154,9 @@ class MatchingEngine:
             or []
         )
 
-        # Detect ranking-only KPSS announcements (e.g. BDDK, TAK Bilişim, Galatasaray)
+        # Detect ranking-only KPSS announcements purely from parsed flags / text
         ranking_desc = "Sıralama puanı: KPSS P3 %70 + YDS %30 (KPSS yoksa 70 sayılır)"
-        is_ranking_only = (
-            gen_conds.get("kpss_is_ranking_only", False)
-            or (
-                gen_conds.get("has_weighted_kpss_formula", False)
-                and (
-                    getattr(position, "job_id", None) in (5, 9, 10)
-                    or any(
-                        k in (position.general_conditions or "")
-                        for k in ("bddk", "akreditasyon", "galatasaray", "70")
-                    )
-                )
-            )
-        )
+        is_ranking_only = _is_ranking_only_position(position, gen_conds)
         if is_ranking_only:
             if ranking_desc not in uncontrolled_conditions:
                 uncontrolled_conditions.insert(0, ranking_desc)
@@ -229,30 +260,8 @@ class MatchingEngine:
             evidence_notes.append("İlanda yükseköğretim mezunu olmama şartı var; kullanıcı yükseköğretim mezunu.")
             return
 
-        has_c_clause: bool = (
-            gen_conds.get("has_c_clause", False)
-            or getattr(position, "has_c_clause", False)
-            or (getattr(position, "job_id", None) in (9, 10))
-            or bool(
-                re.search(
-                    r"\(\s*b\s*\)\s*bendinde\s+belirtilenler",
-                    f"{getattr(position, 'advertisement_title', '')} {position.general_conditions or ''}",
-                    re.IGNORECASE,
-                )
-            )
-        )
-        has_c_clause_2x_limit: bool = (
-            gen_conds.get("has_c_clause_2x_limit", False)
-            or getattr(position, "has_c_clause_2x_limit", False)
-            or (getattr(position, "job_id", None) == 9)
-            or bool(
-                re.search(
-                    r"tavan[ıi]n[ıi]n\s*2\s*kat[ıi]\s*i[çc]in\s*ba[şs]vuru\s*yapabilirler",
-                    f"{getattr(position, 'advertisement_title', '')} {position.general_conditions or ''}",
-                    re.IGNORECASE,
-                )
-            )
-        )
+        has_c_clause: bool = _has_c_clause_position(position, gen_conds)
+        has_c_clause_2x_limit: bool = _has_c_clause_2x_limit_position(position, gen_conds)
         pos_title_full = f"{getattr(position, 'advertisement_title', '')} {getattr(position, 'title', '')}"
         wage_multiplier = extract_wage_ceiling_multiplier(pos_title_full)
 
@@ -470,19 +479,7 @@ class MatchingEngine:
         allowed_years: list[int] = gen_conds.get("kpss_years") or ([pos_year] if pos_year else [])
         allowed_types: list[str] = [t.upper() for t in (gen_conds.get("kpss_types") or ([pos_type] if pos_type else []))]
         has_weighted_formula: bool = gen_conds.get("has_weighted_kpss_formula", False)
-        is_ranking_only: bool = (
-            gen_conds.get("kpss_is_ranking_only", False)
-            or (
-                has_weighted_formula
-                and (
-                    getattr(position, "job_id", None) in (5, 9, 10)
-                    or any(
-                        k in (position.general_conditions or "")
-                        for k in ("bddk", "akreditasyon", "galatasaray", "70")
-                    )
-                )
-            )
-        )
+        is_ranking_only: bool = _is_ranking_only_position(position, gen_conds)
 
         if is_ranking_only:
             matched_fields.append("kpss")

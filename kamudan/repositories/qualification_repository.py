@@ -41,8 +41,12 @@ def normalize_tr(text: str) -> str:
 class QualificationRepository:
     """Repository handling official qualification codes (nitelik kodları)."""
 
-    def __init__(self, db_path: Path | str | None = None) -> None:
+    def __init__(self, db_path: Path | str | None = None, read_only: bool = False) -> None:
         self.db_path = db_path
+        self.read_only = read_only
+
+    def _connect(self):
+        return get_db_connection(self.db_path, read_only=self.read_only)
 
     def record_source_version(self, source_version: str) -> None:
         """Record imported source version."""
@@ -101,38 +105,48 @@ class QualificationRepository:
 
     def find_by_code(self, code: str) -> list[Qualification]:
         """Fetch all qualification entries associated with a code."""
-        with get_db_connection(self.db_path) as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                """
-                SELECT id, level, code, education_condition_raw, field_code, branch_no,
-                       field_branch_name, program_names_derived, graduate_field_codes, source_version
-                FROM qualifications
-                WHERE code = ?
-                """,
-                (code.strip(),),
-            )
-            return [self._row_to_model(row) for row in cursor.fetchall()]
+        try:
+            with self._connect() as conn:
+                cursor = conn.cursor()
+                cursor.execute(
+                    """
+                    SELECT id, level, code, education_condition_raw, field_code, branch_no,
+                           field_branch_name, program_names_derived, graduate_field_codes, source_version
+                    FROM qualifications
+                    WHERE code = ?
+                    """,
+                    (code.strip(),),
+                )
+                return [self._row_to_model(row) for row in cursor.fetchall()]
+        except (FileNotFoundError, sqlite3.OperationalError):
+            if self.read_only:
+                return []
+            raise
 
     def search_vocational_field(self, search_term: str) -> list[Qualification]:
         """Search ortaöğretim meslek lisesi alan / dal adı."""
         norm_search = normalize_tr(search_term)
-        with get_db_connection(self.db_path) as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                """
-                SELECT id, level, code, education_condition_raw, field_code, branch_no,
-                       field_branch_name, program_names_derived, graduate_field_codes, source_version
-                FROM qualifications
-                WHERE level = 'ortaogretim'
-                """
-            )
-            results: list[Qualification] = []
-            for row in cursor.fetchall():
-                fb_name = row["field_branch_name"] or ""
-                if norm_search in normalize_tr(fb_name):
-                    results.append(self._row_to_model(row))
-            return results
+        try:
+            with self._connect() as conn:
+                cursor = conn.cursor()
+                cursor.execute(
+                    """
+                    SELECT id, level, code, education_condition_raw, field_code, branch_no,
+                           field_branch_name, program_names_derived, graduate_field_codes, source_version
+                    FROM qualifications
+                    WHERE level = 'ortaogretim'
+                    """
+                )
+                results: list[Qualification] = []
+                for row in cursor.fetchall():
+                    fb_name = row["field_branch_name"] or ""
+                    if norm_search in normalize_tr(fb_name):
+                        results.append(self._row_to_model(row))
+                return results
+        except (FileNotFoundError, sqlite3.OperationalError):
+            if self.read_only:
+                return []
+            raise
 
     def search_programs(self, level: str, search_term: str) -> list[tuple[str, str, str]]:
         """
@@ -140,33 +154,38 @@ class QualificationRepository:
         Returns list of tuples: (matched_program_name, qualification_code, education_condition_raw)
         """
         norm_search = normalize_tr(search_term)
-        with get_db_connection(self.db_path) as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                """
-                SELECT code, education_condition_raw, program_names_derived
-                FROM qualifications
-                WHERE level = ?
-                """,
-                (level,),
-            )
-            exact_matches: list[tuple[str, str, str]] = []
-            partial_matches: list[tuple[str, str, str]] = []
+        try:
+            with self._connect() as conn:
+                cursor = conn.cursor()
+                cursor.execute(
+                    """
+                    SELECT code, education_condition_raw, program_names_derived
+                    FROM qualifications
+                    WHERE level = ?
+                    """,
+                    (level,),
+                )
+                exact_matches: list[tuple[str, str, str]] = []
+                partial_matches: list[tuple[str, str, str]] = []
 
-            for row in cursor.fetchall():
-                code = row["code"]
-                cond_raw = row["education_condition_raw"]
-                programs: list[str] = json.loads(row["program_names_derived"] or "[]")
+                for row in cursor.fetchall():
+                    code = row["code"]
+                    cond_raw = row["education_condition_raw"]
+                    programs: list[str] = json.loads(row["program_names_derived"] or "[]")
 
-                for prog in programs:
-                    norm_prog = normalize_tr(prog)
-                    if norm_prog == norm_search:
-                        exact_matches.append((prog, code, cond_raw))
-                    elif norm_search in norm_prog or norm_prog in norm_search:
-                        partial_matches.append((prog, code, cond_raw))
+                    for prog in programs:
+                        norm_prog = normalize_tr(prog)
+                        if norm_prog == norm_search:
+                            exact_matches.append((prog, code, cond_raw))
+                        elif norm_search in norm_prog or norm_prog in norm_search:
+                            partial_matches.append((prog, code, cond_raw))
 
-            # Prioritize exact matches over substring matches
-            return exact_matches if exact_matches else partial_matches
+                # Prioritize exact matches over substring matches
+                return exact_matches if exact_matches else partial_matches
+        except (FileNotFoundError, sqlite3.OperationalError):
+            if self.read_only:
+                return []
+            raise
 
     def suggest_similar_programs(self, level: str, search_term: str, limit: int = 5) -> list[str]:
         """Suggest close program names when no direct match is found."""
@@ -184,27 +203,37 @@ class QualificationRepository:
 
     def get_all_distinct_programs(self, level: str) -> list[str]:
         """Fetch all distinct derived program names for an education level."""
-        with get_db_connection(self.db_path) as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                "SELECT program_names_derived FROM qualifications WHERE level = ?",
-                (level,),
-            )
-            distinct: set[str] = set()
-            for row in cursor.fetchall():
-                progs: list[str] = json.loads(row["program_names_derived"] or "[]")
-                distinct.update(p.strip() for p in progs if p.strip())
-            return sorted(distinct)
+        try:
+            with self._connect() as conn:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "SELECT program_names_derived FROM qualifications WHERE level = ?",
+                    (level,),
+                )
+                distinct: set[str] = set()
+                for row in cursor.fetchall():
+                    progs: list[str] = json.loads(row["program_names_derived"] or "[]")
+                    distinct.update(p.strip() for p in progs if p.strip())
+                return sorted(distinct)
+        except (FileNotFoundError, sqlite3.OperationalError):
+            if self.read_only:
+                return []
+            raise
 
     def count(self, level: str | None = None) -> int:
         """Count qualifications in database, optionally filtered by level."""
-        with get_db_connection(self.db_path) as conn:
-            cursor = conn.cursor()
-            if level:
-                cursor.execute("SELECT COUNT(*) FROM qualifications WHERE level = ?", (level,))
-            else:
-                cursor.execute("SELECT COUNT(*) FROM qualifications")
-            return cursor.fetchone()[0]
+        try:
+            with self._connect() as conn:
+                cursor = conn.cursor()
+                if level:
+                    cursor.execute("SELECT COUNT(*) FROM qualifications WHERE level = ?", (level,))
+                else:
+                    cursor.execute("SELECT COUNT(*) FROM qualifications")
+                return cursor.fetchone()[0]
+        except (FileNotFoundError, sqlite3.OperationalError):
+            if self.read_only:
+                return 0
+            raise
 
     def _row_to_model(self, row: sqlite3.Row) -> Qualification:
         return Qualification(
@@ -223,23 +252,28 @@ class QualificationRepository:
     def find_codes_by_program(self, program: str, level: str | None = None) -> list[Qualification]:
         """Lookup qualifications matching a program name."""
         norm_prog = normalize_tr(program)
-        with get_db_connection(self.db_path) as conn:
-            cursor = conn.cursor()
-            if level:
-                cursor.execute(
-                    "SELECT id, level, code, education_condition_raw, field_code, branch_no, field_branch_name, program_names_derived, graduate_field_codes, source_version FROM qualifications WHERE level = ?",
-                    (level,),
-                )
-            else:
-                cursor.execute(
-                    "SELECT id, level, code, education_condition_raw, field_code, branch_no, field_branch_name, program_names_derived, graduate_field_codes, source_version FROM qualifications"
-                )
-            results = []
-            for row in cursor.fetchall():
-                progs = json.loads(row["program_names_derived"] or "[]")
-                if any(norm_prog == normalize_tr(p) or norm_prog in normalize_tr(p) for p in progs):
-                    results.append(self._row_to_model(row))
-            return results
+        try:
+            with self._connect() as conn:
+                cursor = conn.cursor()
+                if level:
+                    cursor.execute(
+                        "SELECT id, level, code, education_condition_raw, field_code, branch_no, field_branch_name, program_names_derived, graduate_field_codes, source_version FROM qualifications WHERE level = ?",
+                        (level,),
+                    )
+                else:
+                    cursor.execute(
+                        "SELECT id, level, code, education_condition_raw, field_code, branch_no, field_branch_name, program_names_derived, graduate_field_codes, source_version FROM qualifications"
+                    )
+                results = []
+                for row in cursor.fetchall():
+                    progs = json.loads(row["program_names_derived"] or "[]")
+                    if any(norm_prog == normalize_tr(p) or norm_prog in normalize_tr(p) for p in progs):
+                        results.append(self._row_to_model(row))
+                return results
+        except (FileNotFoundError, sqlite3.OperationalError):
+            if self.read_only:
+                return []
+            raise
 
     def resolve_qualification_codes(
         self,

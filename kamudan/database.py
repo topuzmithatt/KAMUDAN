@@ -157,9 +157,28 @@ CREATE INDEX IF NOT EXISTS idx_job_pos_qual_code ON job_position_qualifications(
 
 
 @contextmanager
-def get_db_connection(db_path: Path | str | None = None) -> Generator[sqlite3.Connection, None, None]:
-    """Provide a transactional SQLite database connection with row factory and foreign keys."""
+def get_db_connection(
+    db_path: Path | str | None = None,
+    read_only: bool = False,
+) -> Generator[sqlite3.Connection, None, None]:
+    """Provide a SQLite database connection (transactional RW by default, or strict URI mode=ro)."""
     resolved = resolve_db_path(str(db_path)) if db_path else KAMUDAN_DB
+    if read_only:
+        if not resolved.exists():
+            raise FileNotFoundError(f"Veritabanı dosyası bulunamadı: {resolved}")
+        conn = sqlite3.connect(
+            f"file:{resolved.as_posix()}?mode=ro",
+            uri=True,
+            timeout=30.0,
+            detect_types=sqlite3.PARSE_DECLTYPES | sqlite3.PARSE_COLNAMES,
+        )
+        conn.row_factory = sqlite3.Row
+        try:
+            yield conn
+        finally:
+            conn.close()
+        return
+
     conn = sqlite3.connect(
         str(resolved),
         timeout=30.0,

@@ -18,6 +18,12 @@ from kamudan.models import (
     JobPosition,
     SourceEvidence,
 )
+from kamudan.scrapers.text_parser import (
+    clean_bbcode,
+    has_c_clause_2x_limit_check,
+    has_c_clause_education,
+    is_ranking_only_kpss,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -546,6 +552,20 @@ class JobRepository:
         pos_rows = cursor.fetchall()
         positions: list[JobPosition] = []
 
+        # Extract optional preview text from jobs.raw_data for backward-compatible
+        # text-only clause evaluation on legacy DB rows without hardcoded job IDs.
+        job_preview_text = ""
+        raw_data_str = job_row["raw_data"]
+        if raw_data_str:
+            try:
+                raw_meta = json.loads(raw_data_str)
+                if isinstance(raw_meta, dict):
+                    preview_obj = raw_meta.get("preview")
+                    if isinstance(preview_obj, dict) and preview_obj.get("ilanMetni"):
+                        job_preview_text = clean_bbcode(str(preview_obj["ilanMetni"]))
+            except (json.JSONDecodeError, TypeError):
+                job_preview_text = ""
+
         for p_row in pos_rows:
             p_id = p_row["id"]
             cursor.execute(
@@ -559,6 +579,7 @@ class JobRepository:
 
             fs = json.loads(p_row["field_statuses"] or "{}")
             gc_raw = p_row["general_conditions"]
+            gc_effective = gc_raw
             prohibit_higher = False
             kpss_req = True
             uncontrolled = []
@@ -571,13 +592,23 @@ class JobRepository:
                             kpss_req = bool(gc_dict["kpss_required"])
                         if "uncontrolled_conditions" in gc_dict:
                             uncontrolled = list(gc_dict["uncontrolled_conditions"])
-                        is_ranking_only = (
-                            gc_dict.get("kpss_is_ranking_only", False)
-                            or (
-                                gc_dict.get("has_weighted_kpss_formula", False)
-                                and job_id in (5, 9, 10)
-                            )
-                        )
+
+                        combined_text = f"{job_preview_text} {gc_dict.get('raw_cleaned_text') or ''}".strip()
+                        gc_enriched = False
+                        if "kpss_is_ranking_only" not in gc_dict and combined_text:
+                            gc_dict["kpss_is_ranking_only"] = is_ranking_only_kpss(combined_text)
+                            gc_enriched = True
+                        if "has_c_clause" not in gc_dict and combined_text:
+                            gc_dict["has_c_clause"] = has_c_clause_education(combined_text)
+                            gc_enriched = True
+                        if "has_c_clause_2x_limit" not in gc_dict and combined_text:
+                            gc_dict["has_c_clause_2x_limit"] = has_c_clause_2x_limit_check(combined_text)
+                            gc_enriched = True
+
+                        if gc_enriched:
+                            gc_effective = json.dumps(gc_dict, ensure_ascii=False)
+
+                        is_ranking_only = bool(gc_dict.get("kpss_is_ranking_only", False))
                         if is_ranking_only:
                             ranking_desc = "Sıralama puanı: KPSS P3 %70 + YDS %30 (KPSS yoksa 70 sayılır)"
                             if ranking_desc not in uncontrolled:
@@ -601,7 +632,7 @@ class JobRepository:
                 kpss_year=p_row["kpss_year"],
                 quota=p_row["quota"],
                 city=p_row["city"],
-                general_conditions=p_row["general_conditions"],
+                general_conditions=gc_effective,
                 field_statuses=fs,
                 source_evidences=evidences,
                 qualification_codes=codes,

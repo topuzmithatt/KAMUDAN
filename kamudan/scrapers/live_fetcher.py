@@ -555,7 +555,10 @@ def process_jobs_pipeline(
     target_path = Path(db_path).resolve() if (write and db_path) else None
     is_prod = is_production_database(target_path) if target_path else False
 
-    q_repo = QualificationRepository(db_path) if (write and db_path) else QualificationRepository()
+    if write and db_path:
+        q_repo = QualificationRepository(db_path)
+    else:
+        q_repo = QualificationRepository(db_path, read_only=True)
 
     # If writing to a non-production DB, initialize schema and qualifications before adapting
     if write and target_path and not is_prod:

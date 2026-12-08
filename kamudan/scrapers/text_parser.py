@@ -535,19 +535,6 @@ class PositionTextParser:
                     parsed.kpss_formula_desc = "%70 KPSS + %30 Yabancı Dil ağırlıklı sıralama"
                     parsed.kpss_min_score = None
 
-            full_to_check = (preview_text or "") + " " + " ".join(lines)
-            if parsed.has_weighted_kpss_formula and is_ranking_only_kpss(full_to_check):
-                parsed.kpss_is_ranking_only = True
-                parsed.kpss_ranking_desc = "Sıralama puanı: KPSS P3 %70 + YDS %30 (KPSS yoksa 70 sayılır)"
-                if parsed.kpss_ranking_desc not in parsed.uncontrolled_conditions:
-                    parsed.uncontrolled_conditions.insert(0, parsed.kpss_ranking_desc)
-
-            if has_c_clause_education(full_to_check):
-                parsed.has_c_clause = True
-
-            if has_c_clause_2x_limit_check(full_to_check):
-                parsed.has_c_clause_2x_limit = True
-
             # Multi-year or single year in preview
             if not parsed.kpss_years:
                 multi_year_m = re.search(r"\b(202[4-6])\s*(?:veya|ve|,|/)\s*(202[4-6])\b", preview_text, re.IGNORECASE)
@@ -579,6 +566,26 @@ class PositionTextParser:
                     if parsed.kpss_type is None and parsed.kpss_types:
                         parsed.kpss_type = parsed.kpss_types[0]
                         parsed.field_statuses["kpss_type"] = FieldStatus.VERIFIED.value
+
+        # Always evaluate text-based special clauses across both preview and sub-position lines
+        full_to_check = f"{preview_text or ''} {' '.join(lines)}".strip()
+        if full_to_check:
+            if not parsed.has_weighted_kpss_formula and is_weighted_kpss_formula(full_to_check):
+                parsed.has_weighted_kpss_formula = True
+                parsed.kpss_formula_desc = "%70 KPSS + %30 Yabancı Dil ağırlıklı sıralama"
+                parsed.kpss_min_score = None
+
+            if is_ranking_only_kpss(full_to_check):
+                parsed.kpss_is_ranking_only = True
+                parsed.kpss_ranking_desc = "Sıralama puanı: KPSS P3 %70 + YDS %30 (KPSS yoksa 70 sayılır)"
+                if parsed.kpss_ranking_desc not in parsed.uncontrolled_conditions:
+                    parsed.uncontrolled_conditions.insert(0, parsed.kpss_ranking_desc)
+
+            if has_c_clause_education(full_to_check):
+                parsed.has_c_clause = True
+
+            if has_c_clause_2x_limit_check(full_to_check):
+                parsed.has_c_clause_2x_limit = True
 
         # Resolve educational requirements from collected candidate lines
         self._resolve_education(edu_lines, parsed, position_index, preview_text=preview_text)
@@ -838,7 +845,10 @@ class PositionTextParser:
         cand_matches: dict[str, set[str]] = {cand: set() for cand in candidates}
 
         try:
-            with get_db_connection(self.q_repo.db_path) as conn:
+            with get_db_connection(
+                self.q_repo.db_path,
+                read_only=getattr(self.q_repo, "read_only", False),
+            ) as conn:
                 cursor = conn.cursor()
                 cursor.execute(
                     "SELECT code, level, field_branch_name, education_condition_raw, program_names_derived FROM qualifications WHERE level = ?",
@@ -893,7 +903,7 @@ class PositionTextParser:
                         db_core = re.sub(r"\s+mezun\s+olmak.*", "", db_core).strip(" \t\r\n,;.")
                         if cand_norm == db_core:
                             cand_matches[cand].add(code)
-        except sqlite3.Error as exc:
+        except (sqlite3.Error, FileNotFoundError) as exc:
             logger.warning("DB match error: %s", type(exc).__name__)
 
         # 4. Analyze candidate match results:

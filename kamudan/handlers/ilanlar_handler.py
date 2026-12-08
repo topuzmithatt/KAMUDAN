@@ -75,7 +75,7 @@ def is_ranking_only_position(pos: JobPosition | None) -> bool:
     if pos.general_conditions:
         try:
             gc = json.loads(pos.general_conditions)
-            if isinstance(gc, dict) and (gc.get("kpss_is_ranking_only") or gc.get("has_weighted_kpss_formula")):
+            if isinstance(gc, dict) and gc.get("kpss_is_ranking_only"):
                 return True
         except (json.JSONDecodeError, TypeError):
             pass
