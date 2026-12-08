@@ -1,0 +1,209 @@
+[
+  {
+    "ilanBaslik": "PSİKOLOG (PS01)",
+    "ilanMetni": "[justify][size=14pt]Yükseköğretim Kurumlarının Psikoloji Lisans Mezunu\nOlmak. Belgelendirmek Şartıyla Sağlık Bakanlığı tarafından\nKlinik Psikolog Olarak Tescilli Olmak,\n- 2026 Yılı Kamu Personeli Seçme Sınavından En Az Yetmiş (70)\nPuan Almış Olmak,\n- Sağlık Kültür ve Spor Daire Başkanlığında Görevlendirilecektir.\n[/size][/justify]",
+    "unvan": "PSİKOLOG",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANTALYA / ALANYA",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "b5350539-952f-402f-ad2a-4c3bf8de1855",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "MÜHENDİS (MÜH01)",
+    "ilanMetni": "[justify][size=14pt]- Yükseköğretim Kurumlarının Makine Mühendisliği, Makine ve\nİmalat Mühendisliği, Makine ve Malzeme Mühendisliği Lisans\nProgramlarının Birinden Mezun Olmak,\n- Son Başvuru Tarihi İtibariyle 35 Yaşını Doldurmamış Olmak,\n- 2026 Yılı Kamu Personeli Seçme Sınavından En Az Yetmiş (70)\nPuan Almış Olmak,\n- Görevini Devamlı Yapmasına Engel Teşkil Edecek Sağlık Problemi\nBulunmamak.\n[/size][/justify]",
+    "unvan": "MÜHENDİS",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANTALYA / ALANYA",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "8c15de51-1291-4103-8b36-50aca86740bd",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "TEKNİKER (TK01)",
+    "ilanMetni": "[justify][size=14pt]- Yükseköğretim Kurumlarının Biyomedikal Cihaz Teknolojisi,\nBiyomedikal Bilimler Ön Lisans Programından Mezun Olmak,\n- Son Başvuru Tarihi İtibariyle 35 Yaşını Doldurmamış Olmak,\n- 2026 Yılı Kamu Personeli Seçme Sınavından En Az Altmış (60)\nPuan Almış Olmak,\n- Görevini Devamlı Yapmasına Engel Teşkil Edecek Sağlık Problemi\nBulunmamak,\n- Yükseköğretim Kurumlarında Örgün Öğretim Öğrencisi Olarak\nKaydı Bulunmamak. (Açık Öğretim Hariç)\n[/size][/justify]",
+    "unvan": "TEKNİKER",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANTALYA / ALANYA",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "9b51c39a-26f8-4bac-a89e-8caa860833fd",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "SAĞLIK TEKNİKERİ (ST01)",
+    "ilanMetni": "[justify][size=14pt]- Yükseköğretim Kurumlarının Ağız ve Diş Sağlığı Ön Lisans\nProgramından Mezun Olmak,\n- Son Başvuru Tarihi İtibariyle 35 Yaşını Doldurmamış Olmak,\n- 2026 Yılı Kamu Personeli Seçme Sınavından En Az Altmış (60)\nPuan Almış Olmak,\n- Görevini Devamlı Yapmasına Engel Teşkil Edecek Sağlık Problemi\nBulunmamak,\n- Yükseköğretim Kurumlarında Örgün Öğretim Öğrencisi Olarak\nKaydı Bulunmamak. (Açık Öğretim Hariç)\n[/size][/justify]",
+    "unvan": "SAĞLIK TEKNİKERİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANTALYA / ALANYA",
+        "kontenjan": 6
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "9cb21d17-5d20-4e72-bf0e-52401197c28b",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "SAĞLIK TEKNİKERİ (ST02)",
+    "ilanMetni": "[justify][size=14pt]- Yükseköğretim Kurumlarının Tıbbi Laboratuvar Teknikleri, Sağlık\nLaboratuvarı, Tıbbi Laboratuvar, Tıbbi Laboratuvar Teknikerliği,\nTıbbi Laboratuvar Teknolojisi Ön Lisans Programından Mezun\nOlmak,\n- Son Başvuru Tarihi İtibariyle 35 Yaşını Doldurmamış Olmak,\n- 2026 Yılı Kamu Personeli Seçme Sınavından En Az Altmış (60)\nPuan Almış Olmak,\n- Görevini Devamlı Yapmasına Engel Teşkil Edecek Sağlık Problemi\nBulunmamak,\n- Yükseköğretim Kurumlarında Örgün Öğretim Öğrencisi Olarak\nKaydı Bulunmamak. (Açık Öğretim Hariç)\n[/size][/justify]",
+    "unvan": "SAĞLIK TEKNİKERİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANTALYA / ALANYA",
+        "kontenjan": 2
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "c9918249-b02d-4587-8b12-9ffc5cb68c55",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "SAĞLIK TEKNİKERİ (ST03)",
+    "ilanMetni": "[justify][size=14pt]- Yükseköğretim Kurumlarının İlk ve Acil Yardım, Acil Bakım\nTeknikerliği, Acil Tıp Teknikerliği, Acil Yardım, Acil Yardım\nTeknikerliği, Ambulans ve Acil Bakım Teknikerliği, Ambulans ve\nAcil Yardım, Paramedik Ön Lisans Programından Mezun Olmak,\n- Son Başvuru Tarihi İtibariyle 35 Yaşını Doldurmamış Olmak,\n- Görevini Devamlı Yapmasına Engel Teşkil Edecek Sağlık Problemi\nBulunmamak,\n- 2026 Yılı Kamu Personeli Seçme Sınavından En Az Altmış (60)\nPuan Almış Olmak,\n- Yükseköğretim Kurumlarında Örgün Öğretim Öğrencisi Olarak\nKaydı Bulunmamak. (Açık Öğretim Hariç)\n[/size][/justify]",
+    "unvan": "SAĞLIK TEKNİKERİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANTALYA / ALANYA",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "b0e0af09-5388-4357-823d-1ab721f6f38b",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "BÜRO PERSONELİ (BR01)",
+    "ilanMetni": "[justify][size=14pt]- Kamu Yönetimi, Uluslararası İlişkiler, İktisat, İşletme, Maliye,\nÇalışma Ekonomisi ve Endüstri İlişkileri, Siyaset Bilimi ve Kamu\nYönetimi Bölümlerinin Herhangi Birinden Lisans Mezunu Olmak.\n- 2026 Yılı Kamu Personeli Seçme Sınavından En Az Altmış (60) Puan\nAlmış Olmak.\n- Yükseköğretim Kurumlarında Örgün Öğretim Öğrencisi Olarak\nKaydı Bulunmamak. (Açık Öğretim Hariç)\n[/size][/justify]",
+    "unvan": "BÜRO PERSONELİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANTALYA / ALANYA",
+        "kontenjan": 5
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "3db2af4e-6be5-4f5e-9181-5bbbdc03c25e",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "BÜRO PERSONELİ (BR02)",
+    "ilanMetni": "[justify][size=14pt]- Kamu Yönetimi, Uluslararası İlişkiler, İktisat, İşletme, Maliye,\nÇalışma Ekonomisi ve Endüstri İlişkileri, Siyaset Bilimi ve Kamu\nYönetimi Bölümlerinin Herhangi Birinden Lisans Mezunu Olmak.\n- 2026 Yılı Kamu Personeli Seçme Sınavından En Az Altmış (60) Puan\nAlmış Olmak.\n- Yükseköğretim Kurumlarında Örgün Öğretim Öğrencisi Olarak\nKaydı Bulunmamak. (Açık Öğretim Hariç)\n- Akseki Meslek Yüksekokulunda Görevlendirilecektir.\n[/size][/justify]",
+    "unvan": "BÜRO PERSONELİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANTALYA / ALANYA",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "922f472c-432d-4f9a-9093-6f3fca4bc45c",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "DESTEK PERSONELİ (DP01) (KADIN) ",
+    "ilanMetni": "[justify][size=14pt]- Herhangi Bir Ortaöğretim Kurumundan Mezun Olmak,\n- 2026 Yılı Kamu Personeli Seçme Sınavından En Az Altmış (60)\nPuan Almış Olmak,\n- Bu Pozisyona İlişkin Diğer Koşullar, Aranan Özel Şartlar Kısmında\nBelirtilmiştir.\n- Üst Öğrenim Mezunu Olmamak veya Yükseköğretim Kurumlarında\nAktif/Pasif Örgün Eğitim Öğrencisi Kaydı Bulunmamak.\n[/size][/justify]",
+    "unvan": "DESTEK PERSONELİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANTALYA / ALANYA",
+        "kontenjan": 5
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "b808f745-d445-4f20-a87a-e50a6ba6a2a9",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

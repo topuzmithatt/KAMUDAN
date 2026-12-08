@@ -1,0 +1,71 @@
+[
+  {
+    "ilanBaslik": "HM HEMŞİRE ",
+    "ilanMetni": "[justify][size=14pt]•    Hemşirelik Bölümü Lisans mezunu olmak.\n•    2026 KPSS P3 puan türünden 70 ve üzeri puan almış olmak.\n•    Üniversitemiz Hastaneleri bünyesinde görev yapacaktır.\n[/size][/justify]",
+    "unvan": "HEMŞİRE",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 56
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "ff014041-93fa-4cdc-8752-81d558467bde",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "D.P.HB.H. Destek Personeli (Hasta Bakımı ve Temizliği-Erkek) ",
+    "ilanMetni": "[justify][size=14pt]•    Ortaöğretim (lise ve dengi) kurumlarının hasta ve yaşlı hizmetleri alanı ve dallarının birinden mezun olmak.\n•    2026 KPSS P94 puan türünden 50 ve üzeri puan almış olmak. \n•    Üniversitemiz Hastaneleri bünyesinde görev yapacaktır.\n[/size][/justify]",
+    "unvan": "DESTEK PERSONELİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "c822f1e7-6e22-4842-9e06-d7fc3aaea740",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "TN.R. Teknisyen (Makine Bakım Onarım Teknisyeni) ",
+    "ilanMetni": "[justify][size=14pt]•    Meslek Liselerinin Makine Teknolojisi alanı Makine Bakım Onarım dalından mezun olmak.\n•    2026 KPSS P94 puan türünden en az 50 ve üzeri puan almış olmak.\n•    Üniversitemiz Avcılar Yerleşkesi bünyesinde görev yapacaktır.\n\n \n[/size][/justify]",
+    "unvan": "MAKİNA TEKNİSYENİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "İSTANBUL",
+        "kontenjan": 2
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "f1c27b61-b31c-452e-9e40-64652e474c56",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

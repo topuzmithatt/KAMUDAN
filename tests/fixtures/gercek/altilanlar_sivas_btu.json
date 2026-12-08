@@ -1,0 +1,48 @@
+[
+  {
+    "ilanBaslik": "TS1-Teknisyen (Erkek)",
+    "ilanMetni": "[justify][size=14pt]* Ortaöğretim kurumlarının “Makine Teknolojisi” veya “Makine ve Tasarım Teknolojisi” alanlarının birinden mezun olmak.\n* 2026 KPSS (P94) puanı en az 60 puan ve üzeri olmak.\n[color=black]* Son başvuru tarihi itibarıyla 35 yaşını doldurmamış olmak[/color].\n* Bir yükseköğretim kurumunda ön lisans, lisans örgün eğitiminde aktif-pasif öğrenci kaydı olmamak. (Açık öğretim ve uzaktan öğretim öğrencileri başvuru yapabilir)\n* Vardiyalı çalışma sistemine uygun olmak ve vardiyalı çalışmasına engel teşkil edecek herhangi bir durumu bulunmamak.\n* Tehlikeli işlerde çalışabilir ibaresi olan sağlık kurulu raporu. (Bu belge yalnızca yerleşmeye hak kazanan kişiden istenecektir. Başvuru aşamasında gerek yoktur.)       \n[/size][/justify]",
+    "unvan": "TEKNİSYEN",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "SİVAS / MERKEZ",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "21a053fb-c337-4f51-be76-df60cb14557f",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "TS2-Teknisyen (Erkek)",
+    "ilanMetni": "[justify][size=14pt]* Ortaöğretim kurumlarının “Makine Teknolojisi” veya “Makine ve Tasarım Teknolojisi” alanlarının birinden mezun olmak.\n* 2026 KPSS (P94) puanı en az 60 puan ve üzeri olmak.\n* [color=black]Son başvuru tarihi itibarıyla 35 yaşını doldurmamış olmak[/color].\n* Lise mezuniyet tarihinden sonra “Freze Tezgâhı Ayarcı-Operatörü (Metal İşçiliği)”, “CNC Freze Tezgâhı Operatörü”, “Bilgisayarlı Nümerik Kontrol (CNC) Teknisyeni” veya “Bilgisayarlı Makine (CNC Operatörü)” mesleklerinden birinde veya birkaçında toplam en az 2 (iki) yıl çalışmış olmak ve bu deneyimi e-Devlet üzerinden alınacak barkodlu SGK Tescil ve Hizmet Dökümü ile belgelendirmek.\n* Bir yükseköğretim kurumunda ön lisans, lisans örgün eğitiminde aktif-pasif öğrenci kaydı olmamak. (Açık öğretim ve uzaktan öğretim öğrencileri başvuru yapabilir)\n* Vardiyalı çalışma sistemine uygun olmak ve vardiyalı çalışmasına engel teşkil edecek herhangi bir durumu bulunmamak.\n* Tehlikeli işlerde çalışabilir ibaresi olan sağlık kurulu raporu. (Bu belge yalnızca yerleşmeye hak kazanan kişiden istenecektir. Başvuru aşamasında gerek yoktur.) \n[/size][/justify]",
+    "unvan": "TEKNİSYEN",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "SİVAS / MERKEZ",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "b10340b1-70fb-47a0-b2f4-1416ae1c2d8e",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

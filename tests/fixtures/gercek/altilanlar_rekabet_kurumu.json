@@ -1,0 +1,126 @@
+[
+  {
+    "ilanBaslik": "Rekabet Uzman Yardımcılığı (Genel)",
+    "ilanMetni": "[justify][size=14pt][b]ÖĞRENİM DALLARI VE KONTENJANLAR : [/b]\n1) (15 kişilik) Rekabet uzman yardımcılığı (genel) kadrosu için; iktisat, siyasal bilgiler, işletme, iktisadi ve idari bilimler fakültelerinden veya işletme mühendisliği ya da endüstri mühendisliği bölümlerinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından kabul edilen yurt içindeki veya yurt dışındaki öğretim kurumlarından mezun olmak.\n[b]SINAVA KATILMA KOŞULLARI [/b]\nSınava katılacak olan adayların;\n1) 657 sayılı Devlet Memurları Kanunu’nun 48’inci maddesinde yer alan genel şartları taşımaları,\n2) Yukarıda belirtilen yükseköğretim kurumlarından ya da bunlara denkliği Yükseköğretim Kurulu tarafından kabul edilen yurt içindeki veya yurt dışındaki öğretim kurumlarından mezun olmaları,\n3) Sınavın yapıldığı yılın Ocak ayının birinci günü itibarıyla 35 (otuz beş) yaşını doldurmamış olmaları,\n4) Görevini devamlı yapmalarına engel olabilecek bir hastalıklarının bulunmaması,\n5) Son başvuru tarihi itibarıyla 2025 - 2026 Kamu Personel Seçme Sınavlarından:\n Rekabet uzman yardımcılığı (genel) kadrosu için; KPSS P19, KPSS P24, KPSS P26, KPSS P27, KPSS P28, KPSS P33, KPSS P38 veya KPSS P41 puan türlerinin herhangi birinden en az 80 (seksen) puan almaları ve başvuruda bulunanlardan en yüksek puanlı 300 (üç yüz) kişi içerisinde bulunmaları gerekmektedir.\n \n[/size][/justify]",
+    "unvan": "REKABET UZMAN YARDIMCISI",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANKARA / ÇANKAYA",
+        "kontenjan": 15
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Yazılı",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "8b818d86-e248-44d4-9613-9a7fce4e8041",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      },
+      {
+        "asamaAdi": "Sözlü",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "9cee980c-dde1-46fd-9e4d-88d0915547e2",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "Rekabet Uzman Yardımcılığı (İktisat)",
+    "ilanMetni": "[justify][size=14pt][b]ÖĞRENİM DALLARI VE KONTENJANLAR :[/b]\n1) (15 kişilik) Rekabet uzman yardımcılığı (iktisat) kadrosu için; iktisat, işletme, ekonometri, istatistik, istatistik ve bilgisayar, matematik ve bilgisayar, matematik mühendisliği bölümlerinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından kabul edilen yurt içindeki veya yurt dışındaki öğretim kurumlarından mezun olmak. \n[b]SINAVA KATILMA KOŞULLARI [/b]\nSınava katılacak olan adayların;\n1) 657 sayılı Devlet Memurları Kanunu’nun 48’inci maddesinde yer alan genel şartları taşımaları,\n2) Yukarıda belirtilen yükseköğretim kurumlarından ya da bunlara denkliği Yükseköğretim Kurulu tarafından kabul edilen yurt içindeki veya yurt dışındaki öğretim kurumlarından mezun olmaları,\n3) Sınavın yapıldığı yılın Ocak ayının birinci günü itibarıyla 35 (otuz beş) yaşını doldurmamış olmaları,\n4) Görevini devamlı yapmalarına engel olabilecek bir hastalıklarının bulunmaması,\n5) Son başvuru tarihi itibarıyla 2025 - 2026 Kamu Personel Seçme Sınavlarından:\n    Rekabet uzman yardımcılığı (iktisat) kadrosu için; KPSS P1, KPSS P12, KPSS P13, KPSS P14, KPSS P15 veya KPSS P16 puan türlerinin herhangi birinden en az 80 (seksen) puan almaları ve başvuruda bulunanlardan en yüksek puanlı 300 (üç yüz) kişi içerisinde bulunmaları gerekmektedir.\n \n[/size][/justify]",
+    "unvan": "REKABET UZMAN YARDIMCISI",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANKARA / ÇANKAYA",
+        "kontenjan": 15
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Yazılı",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "14f042fc-36ed-459b-a5f5-7af338b995e7",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      },
+      {
+        "asamaAdi": "Sözlü",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "d213aebe-9c43-4396-90b9-7ef64a2a4ebe",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "Rekabet Uzman Yardımcılığı (Hukuk)",
+    "ilanMetni": "[justify][size=14pt][b]ÖĞRENİM DALLARI VE KONTENJANLAR : [/b]\n  1) (15 kişilik) Rekabet uzman yardımcılığı (hukuk) kadrosu için; hukuk fakültelerinden ya da buna denkliği Yükseköğretim Kurulu tarafından kabul edilen yurt içindeki veya yurt dışındaki öğretim kurumlarından mezun olmak. \n[b]SINAVA KATILMA KOŞULLARI [/b]\nSınava katılacak olan adayların;\n1) 657 sayılı Devlet Memurları Kanunu’nun 48’inci maddesinde yer alan genel şartları taşımaları,\n2) Yukarıda belirtilen yükseköğretim kurumlarından ya da bunlara denkliği Yükseköğretim Kurulu tarafından kabul edilen yurt içindeki veya yurt dışındaki öğretim kurumlarından mezun olmaları,\n3) Sınavın yapıldığı yılın Ocak ayının birinci günü itibarıyla 35 (otuz beş) yaşını doldurmamış olmaları,\n4) Görevini devamlı yapmalarına engel olabilecek bir hastalıklarının bulunmaması,\n5) Son başvuru tarihi itibarıyla 2025 - 2026 Kamu Personel Seçme Sınavlarından:\n Rekabet uzman yardımcılığı (hukuk) kadrosu için; KPSS P4, KPSS P5, KPSS P6 veya KPSS P7 puan türünden en az 80 (seksen) puan almaları ve başvuruda bulunanlardan en yüksek puanlı 300 (üç yüz) kişi içerisinde bulunmaları gerekmektedir.\n\n\n\n \n[/size][/justify]",
+    "unvan": "REKABET UZMAN YARDIMCISI",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANKARA / ÇANKAYA",
+        "kontenjan": 15
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Yazılı",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "f443f521-947e-47a2-8723-6260325d9756",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      },
+      {
+        "asamaAdi": "Sözlü",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "00838a63-3f9f-4303-9d90-3129bb68e67c",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "Rekabet Uzman Yardımcılığı (Bilişim)",
+    "ilanMetni": "[justify][size=14pt][b]ÖĞRENİM DALLARI VE KONTENJANLAR : [/b]\n1) (10 kişilik) Rekabet uzman yardımcılığı (bilişim) kadrosu için; bilgisayar mühendisliği, adli bilişim mühendisliği, yazılım mühendisliği, yapay zekâ mühendisliği bölümlerinden ya da bunlara denkliği Yükseköğretim Kurulu tarafından kabul edilen yurt içindeki veya yurt dışındaki öğretim kurumlarından mezun olmak. \n[b]SINAVA KATILMA KOŞULLARI [/b]\nSınava katılacak olan adayların;\n1) 657 sayılı Devlet Memurları Kanunu’nun 48’inci maddesinde yer alan genel şartları taşımaları,\n2) Yukarıda belirtilen yükseköğretim kurumlarından ya da bunlara denkliği Yükseköğretim Kurulu tarafından kabul edilen yurt içindeki veya yurt dışındaki öğretim kurumlarından mezun olmaları,\n3) Sınavın yapıldığı yılın Ocak ayının birinci günü itibarıyla 35 (otuz beş) yaşını doldurmamış olmaları,\n4) Görevini devamlı yapmalarına engel olabilecek bir hastalıklarının bulunmaması,\n5) Son başvuru tarihi itibarıyla 2025 - 2026 Kamu Personel Seçme Sınavlarından:\n   Rekabet uzman yardımcılığı (bilişim) kadrosu için; KPSS P1 veya KPSS P2 puan türünden en az 80 (seksen) puan almaları ve başvuruda bulunanlardan en yüksek puanlı 200 (iki yüz) kişi içerisinde bulunmaları gerekmektedir.\n \n[/size][/justify]",
+    "unvan": "REKABET UZMAN YARDIMCISI",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANKARA / ÇANKAYA",
+        "kontenjan": 10
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Yazılı",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "2bf93534-34d2-4e2d-94c7-5f55edc1aa6b",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      },
+      {
+        "asamaAdi": "Sözlü",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "3bb61c2f-d840-4d2f-b4bb-c852abe4e48d",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      }
+    ]
+  }
+]

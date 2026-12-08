@@ -1,0 +1,117 @@
+[
+  {
+    "ilanBaslik": "01-HEMŞİRE:",
+    "ilanMetni": "[justify][size=14pt]- Yükseköğretim Kurumlarının Lisans düzeyinde eğitim veren ilgili bölümlerinden mezun olmak.\n-Üniversitemiz Tıp Fakültesi Hastanesinde görev yapacaktır.\n[/size][/justify]",
+    "unvan": "HEMŞİRE",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "KONYA / SELÇUKLU",
+        "kontenjan": 12
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "67658831-0a18-416d-9133-e803a7d9f268",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "02-DİYETİSYEN:",
+    "ilanMetni": "[justify][size=14pt]-Yükseköğretim Kurumlarının Beslenme ve Diyetetik bölümünden mezun olmak.\n-Üniversitemiz Tıp Fakültesi Hastanesinde görev yapacaktır.\n[/size][/justify]",
+    "unvan": "DİYETİSYEN",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "KONYA / SELÇUKLU",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "8d3de708-d8de-4bb1-8fb3-a5b1bee8f588",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": " 03-SAĞLIK TEKNİKERİ: (DİŞ PROTEZ TEKNİKERİ)",
+    "ilanMetni": "[justify][size=14pt]-Yükseköğretim Kurumlarının Önlisans düzeyinde eğitim veren Diş Protez, Diş Protez Teknikerliği, Diş Protez Teknolojisi programlarının birinden mezun olmak.\n-Üniversitemiz Nezahat Keleşoğlu Diş Hekimliği Fakültesinde görev yapacaktır.\n[/size][/justify]",
+    "unvan": "SAĞLIK TEKNİKERİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "KONYA / SELÇUKLU",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "ede0f577-5637-4758-a281-c00a5529edb0",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "04-DESTEK PERSONELİ (HİZMETLİ):",
+    "ilanMetni": "[justify][size=14pt]- Ortaöğretim mezunu olmak.\n- 657 sayılı DMK Hizmetli kadrosu tanımına göre çalıştırılacaktır.\n- Vardiyalı çalışmaya engel durumu bulunmamak.\n- Üniversitemiz merkez kampüs veya ilçelerdeki birimlerde görev yapacaktır.\n[/size][/justify]",
+    "unvan": "DESTEK PERSONELİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "KONYA / SELÇUKLU",
+        "kontenjan": 3
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "602f2c31-313d-4ca4-89fc-10f74f64bb97",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "05-DESTEK PERSONELİ (TEMİZLİK GÖREVLİSİ):",
+    "ilanMetni": "[justify][size=14pt]- Ortaöğretim mezunu olmak.\n- 657 sayılı DMK Hizmetli kadrosu tanımına göre çalıştırılacaktır.\n- Vardiyalı çalışmaya engel durumu bulunmamak.\n- Üniversitemiz Tıp Fakültesi Hastanesinde görev yapacaktır.\n[/size][/justify]",
+    "unvan": "DESTEK PERSONELİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "KONYA / SELÇUKLU",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "bf4c7d5b-d70f-4c28-b9f5-f92f8b7dd947",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

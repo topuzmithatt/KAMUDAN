@@ -701,13 +701,18 @@ class MatchingEngine:
             "ogretmenligi", "ogretmenlik", "öğretmenliği", "öğretmenlik",
             "teknolojisi", "teknolojileri",
         }
+        def _canon(s: str) -> str:
+            folded = s.replace("â", "a").replace("î", "i").replace("û", "u")
+            return re.sub(r"[\s\-\u2010\u2011\u2012\u2013\u2014\u2015]+", " ", folded).strip()
+
         norm_u = normalize_tr(user_prog)
         if not norm_u:
             return False, False
+        canon_u = _canon(norm_u)
 
-        # Exact match check
+        # Exact match check (circumflex- and hyphen/space-insensitive)
         for p in pos_progs:
-            if norm_u == normalize_tr(p):
+            if canon_u == _canon(normalize_tr(p)):
                 return True, True
 
         # Tokenize user program
