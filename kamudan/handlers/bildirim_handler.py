@@ -22,6 +22,7 @@ def _build_bildirim_view(user_id: int, db_path: str | None = None) -> tuple[str,
 
     status_badge = "🔔 <b>AÇIK</b>" if settings.enabled else "🔕 <b>KAPALI</b>"
     uncertain_badge = "Açık" if settings.include_uncertain else "Kapalı"
+    deadline_badge = "Açık" if settings.remind_deadline else "Kapalı"
     if AUTO_NOTIFY_ENABLED:
         fetch_note = "canlı Kariyer Kapısı + DB" if AUTO_FETCH_LIVE else "DB"
         sched_line = f"⏱️ <b>Otomatik Kontrol:</b> Her {AUTO_NOTIFY_INTERVAL_MINUTES} dakikada bir ({fetch_note})"
@@ -32,9 +33,11 @@ def _build_bildirim_view(user_id: int, db_path: str | None = None) -> tuple[str,
         "🔔 <b>OTOMATİK İLAN BİLDİRİM AYARLARI</b>\n\n"
         f"• <b>Durum:</b> {status_badge}\n"
         f"• <b>Doğrulanamayan (🟡) İlanları Bildir:</b> {uncertain_badge}\n"
+        f"• <b>Son 48 Saat Hatırlatıcısı (⏰):</b> {deadline_badge}\n"
         f"• <b>Daha Önce Bildirilen Pozisyon:</b> {delivered_count}\n"
         f"{sched_line}\n\n"
-        "Bildirimler açıkken profilinizle yeni eşleşen aktif bir ilan sisteme girdiğinde size yalnızca bir kez gönderilir."
+        "Bildirimler açıkken profilinizle yeni eşleşen aktif bir ilan sisteme girdiğinde veya "
+        "eşleşen/kaydedilen bir ilanın son başvurusuna 48 saat kaldığında size yalnızca bir kez haber verilir."
     )
 
     toggle_label = "🔕 Bildirimleri Kapat" if settings.enabled else "🔔 Bildirimleri Aç"
@@ -43,11 +46,17 @@ def _build_bildirim_view(user_id: int, db_path: str | None = None) -> tuple[str,
         if settings.include_uncertain
         else "🟡 Doğrulanamayanları Bildir: Kapalı"
     )
+    deadline_label = (
+        "⏰ Son 48 Saat Hatırlatıcı: Açık"
+        if settings.remind_deadline
+        else "⏰ Son 48 Saat Hatırlatıcı: Kapalı"
+    )
 
     keyboard = InlineKeyboardMarkup(
         [
             [InlineKeyboardButton(toggle_label, callback_data="bildirim:toggle")],
             [InlineKeyboardButton(uncertain_label, callback_data="bildirim:toggle_uncertain")],
+            [InlineKeyboardButton(deadline_label, callback_data="bildirim:toggle_deadline")],
             [InlineKeyboardButton("🧪 Test Bildirimi Gönder", callback_data="bildirim:test")],
             [InlineKeyboardButton("🔄 Şimdi Yeni İlanları Kontrol Et", callback_data="bildirim:check_now")],
             [InlineKeyboardButton("🗑️ Bildirim Geçmişini Sıfırla", callback_data="bildirim:reset")],
@@ -127,6 +136,18 @@ async def bildirim_callback_handler(update: Update, context: ContextTypes.DEFAUL
         await query.edit_message_text(text, reply_markup=keyboard, parse_mode="HTML")
         return
 
+    if data == "bildirim:toggle_deadline":
+        current = repo.get_settings(user.id)
+        updated = repo.set_settings(user.id, remind_deadline=not current.remind_deadline)
+        await query.answer(
+            "Son 48 saat başvuru hatırlatıcısı açıldı."
+            if updated.remind_deadline
+            else "Son 48 saat başvuru hatırlatıcısı kapatıldı."
+        )
+        text, keyboard = _build_bildirim_view(user.id)
+        await query.edit_message_text(text, reply_markup=keyboard, parse_mode="HTML")
+        return
+
     if data == "bildirim:test":
         await query.answer("Test bildirimi hazırlanıyor...")
         sent = await svc.send_test_notification(context.bot, user.id)
@@ -137,12 +158,18 @@ async def bildirim_callback_handler(update: Update, context: ContextTypes.DEFAUL
         return
 
     if data == "bildirim:check_now":
-        await query.answer("Yeni ilanlar kontrol ediliyor...")
+        await query.answer("Yeni ilanlar ve son başvurular kontrol ediliyor...")
         sent_count = await svc.dispatch_for_user(context.bot, user.id)
+        reminder_count = await svc.dispatch_deadline_reminders_for_user(context.bot, user.id)
+        parts_msg = []
         if sent_count > 0:
-            await query.message.reply_text(f"✅ {sent_count} yeni uygun pozisyon bildirimi gönderildi.")
+            parts_msg.append(f"{sent_count} yeni uygun pozisyon bildirimi")
+        if reminder_count > 0:
+            parts_msg.append(f"{reminder_count} son başvuru hatırlatıcısı")
+        if parts_msg:
+            await query.message.reply_text(f"✅ {' ve '.join(parts_msg)} gönderildi.")
         else:
-            await query.message.reply_text("ℹ️ Şu an daha önce bildirilmemiş yeni bir eşleşen ilan bulunmuyor.")
+            await query.message.reply_text("ℹ️ Şu an daha önce bildirilmemiş yeni bir eşleşen ilan veya yaklaşan son başvuru bulunmuyor.")
         text, keyboard = _build_bildirim_view(user.id)
         try:
             await query.edit_message_text(text, reply_markup=keyboard, parse_mode="HTML")

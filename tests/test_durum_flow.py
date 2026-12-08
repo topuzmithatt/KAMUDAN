@@ -18,6 +18,7 @@ from kamudan.handlers.durum_handler import (
     STATE_EDIT_KPSS_MENU,
     STATE_EDIT_KPSS_SCORE,
     STATE_EDIT_KPSS_SELECT_RECORD,
+    STATE_EDIT_KPSS_FIELD_MENU,
     STATE_EDIT_KPSS_TYPE,
     STATE_EDIT_KPSS_YEAR,
     STATE_EDIT_PROG_CONFIRM,
@@ -29,6 +30,7 @@ from kamudan.handlers.durum_handler import (
     edit_cities_input,
     edit_edu_confirm,
     edit_edu_selected,
+    edit_kpss_field_choice,
     edit_kpss_menu_action,
     edit_kpss_score_input,
     edit_kpss_select_record,
@@ -172,10 +174,15 @@ async def test_edit_single_field_kpss_year_others_remain(seeded_user_profile: Pr
     s2 = await edit_kpss_menu_action(up_edit_list, context)
     assert s2 == STATE_EDIT_KPSS_SELECT_RECORD
 
-    # 3. Select first record (index 0)
+    # 3. Select first record (index 0) -> opens field selector
     up_sel = make_mock_update_callback(user_id, "kpss_sel:0")
     s3 = await edit_kpss_select_record(up_sel, context)
-    assert s3 == STATE_EDIT_KPSS_YEAR
+    assert s3 == STATE_EDIT_KPSS_FIELD_MENU
+
+    # 3b. Choose full record sequential edit
+    up_field = make_mock_update_callback(user_id, "kpss_field:all")
+    s3b = await edit_kpss_field_choice(up_field, context)
+    assert s3b == STATE_EDIT_KPSS_YEAR
 
     # 4. Enter new valid year: 2025
     up_year = make_mock_update_message(user_id, "2025")

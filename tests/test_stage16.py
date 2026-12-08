@@ -281,7 +281,7 @@ def test_migration_v6_idempotent_and_compatible_with_live_fetcher(tmp_path: Path
     with get_db_connection(str(db_file), read_only=True) as conn:
         cur = conn.cursor()
         cur.execute("SELECT MAX(version) FROM schema_migrations")
-        assert cur.fetchone()[0] == 6
+        assert cur.fetchone()[0] >= 6
         cur.execute("SELECT name FROM sqlite_master WHERE type='table'")
         tables = {r[0] for r in cur.fetchall()}
         assert "user_notification_settings" in tables
@@ -436,8 +436,10 @@ def test_main_menu_and_application_register_bildirim_handlers() -> None:
 
     cb_patterns = [h.pattern.pattern for h in handlers if isinstance(h, CallbackQueryHandler) and h.pattern]
     assert any("bildirim" in p for p in cb_patterns)
-    assert app_default.post_init is None
+    assert app_default.post_init is not None
+    assert app_default.bot_data["auto_notify_enabled"] is False
 
     app_auto = build_application(token="123456:TESTTOKEN", enable_auto_notify=True, notify_interval_minutes=30)
     assert app_auto.post_init is not None
     assert app_auto.post_shutdown is not None
+    assert app_auto.bot_data["auto_notify_enabled"] is True

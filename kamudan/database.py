@@ -364,3 +364,50 @@ def init_db(db_path: Path | str | None = None) -> None:
                 """
             )
             logger.info("Migration v6 applied successfully.")
+
+        # Migration v7: User position actions (saved/hidden/applied) & deadline reminders
+        cur.execute("SELECT version FROM schema_migrations WHERE version = 7")
+        if not cur.fetchone():
+            logger.info("Applying migration v7 (user position actions and deadline reminders)...")
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS user_position_actions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    source_position_id TEXT NOT NULL,
+                    action TEXT NOT NULL CHECK(action IN ('saved', 'hidden', 'applied')),
+                    created_at TEXT NOT NULL,
+                    UNIQUE(user_id, source_position_id, action),
+                    FOREIGN KEY (user_id) REFERENCES users(telegram_id) ON DELETE CASCADE
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_user_position_actions_user
+                    ON user_position_actions(user_id);
+
+                CREATE TABLE IF NOT EXISTS deadline_reminder_deliveries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    source_position_id TEXT NOT NULL,
+                    reminder_window TEXT NOT NULL,
+                    reminded_at TEXT NOT NULL,
+                    UNIQUE(user_id, source_position_id, reminder_window),
+                    FOREIGN KEY (user_id) REFERENCES users(telegram_id) ON DELETE CASCADE
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_deadline_reminders_user
+                    ON deadline_reminder_deliveries(user_id);
+                """
+            )
+            cur.execute("PRAGMA table_info(user_notification_settings)")
+            notif_cols = {col["name"] for col in cur.fetchall()}
+            if "remind_deadline" not in notif_cols:
+                conn.execute(
+                    "ALTER TABLE user_notification_settings ADD COLUMN remind_deadline INTEGER NOT NULL DEFAULT 1;"
+                )
+            conn.execute(
+                """
+                INSERT INTO schema_migrations (version, applied_at, name)
+                VALUES (7, datetime('now'), 'v7_position_actions_and_deadline_reminders');
+                """
+            )
+            logger.info("Migration v7 applied successfully.")

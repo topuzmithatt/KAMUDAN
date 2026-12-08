@@ -66,10 +66,11 @@ logger = logging.getLogger(__name__)
     STATE_EDIT_KPSS_TYPE,
     STATE_EDIT_KPSS_SCORE,
     STATE_EDIT_KPSS_SELECT_RECORD,
+    STATE_EDIT_KPSS_FIELD_MENU,
     STATE_EDIT_ALLOW_GEN,
     STATE_EDIT_CITIES_INPUT,
     STATE_EDIT_CITIES_CONFIRM,
-) = range(19)
+) = range(20)
 
 
 async def durum_entry(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -203,13 +204,26 @@ async def handle_edit_menu_choice(update: Update, context: ContextTypes.DEFAULT_
         return STATE_EDIT_ALLOW_GEN
 
     elif data == "edit:cities":
+        draft["cities_mode"] = "replace"
         curr_cities = "Tümü (81 İl)" if profile.has_all_cities else ", ".join(sorted(profile.city_names))
+        city_buttons: list[list[InlineKeyboardButton]] = []
+        if not profile.has_all_cities:
+            city_buttons.append(
+                [
+                    InlineKeyboardButton(text="➕ Mevcutlara Şehir Ekle", callback_data="cities_mode:add"),
+                    InlineKeyboardButton(text="➖ Şehir Çıkar", callback_data="cities_mode:remove"),
+                ]
+            )
+            city_buttons.append(
+                [InlineKeyboardButton(text="🌍 Tüm İller (81 İl) Yap", callback_data="cities_quick:all")]
+            )
+        city_buttons.append([InlineKeyboardButton(text="❌ Vazgeç", callback_data="cancel:edit")])
         await query.edit_message_text(
             f"🗺️ *Şehir Tercihlerini Değiştir*\n\n"
             f"• Mevcut Tercih: *{curr_cities}*\n\n"
-            "Lütfen tercih ettiğiniz il veya illeri virgülle ayırarak yazın (Örn: *Ankara, İzmir*).\n"
-            "Tüm illeri seçmek için *Tümü* yazabilirsiniz:",
-            reply_markup=get_cancel_keyboard(),
+            "Tüm listeyi değiştirmek için il adlarını virgülle ayırarak yazın (Örn: *Ankara, İzmir* veya *Tümü*).\n"
+            "Mevcut şehirlerinize tek tek ekleme/çıkarma yapmak için aşağıdaki düğmeleri kullanabilirsiniz:",
+            reply_markup=InlineKeyboardMarkup(city_buttons),
             parse_mode="Markdown",
         )
         return STATE_EDIT_CITIES_INPUT
@@ -738,31 +752,130 @@ async def edit_kpss_select_record(update: Update, context: ContextTypes.DEFAULT_
                 update, context, f"KPSS kaydı ({removed.kpss_year} {removed.kpss_type or ''}) başarıyla silindi."
             )
         return await cancel_edit(update, context)
-    else:  # edit
+    else:  # edit -> ask WHICH field of this KPSS record to edit
+        if idx >= len(profile.kpss_records):
+            return await cancel_edit(update, context)
         draft["editing_kpss_idx"] = idx
-        curr_year = get_max_kpss_year()
+        draft["kpss_edit_field"] = None
         curr_rec = profile.kpss_records[idx]
+        type_str = curr_rec.kpss_type or "Belirtilmemiş"
+        score_str = f"{curr_rec.kpss_score:.2f}" if curr_rec.kpss_score is not None else "Puansız"
+        keyboard = InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton(f"📅 Sadece Yılı Değiştir ({curr_rec.kpss_year})", callback_data="kpss_field:year")],
+                [InlineKeyboardButton(f"🏷️ Sadece Puan Türünü Değiştir ({type_str})", callback_data="kpss_field:type")],
+                [InlineKeyboardButton(f"📊 Sadece Puanı Değiştir ({score_str})", callback_data="kpss_field:score")],
+                [InlineKeyboardButton("🔄 Tümünü Sırayla Güncelle", callback_data="kpss_field:all")],
+                [InlineKeyboardButton("❌ Vazgeç", callback_data="cancel:edit")],
+            ]
+        )
+        await query.edit_message_text(
+            f"✏️ *KPSS Kaydı Düzenleme*\n\n"
+            f"• Seçilen Kayıt: *{curr_rec.kpss_year} {type_str} — {score_str}*\n\n"
+            "Yalnızca değiştirmek istediğiniz alanı seçin:",
+            reply_markup=keyboard,
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_KPSS_FIELD_MENU
+
+
+async def edit_kpss_field_choice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle single-field vs full-record KPSS edit selection."""
+    query = update.callback_query
+    await query.answer()
+    data = query.data or ""
+
+    if data == "cancel:edit":
+        return await cancel_edit(update, context)
+
+    profile: Profile = context.user_data.get("current_profile")
+    draft = context.user_data.setdefault("edit_draft", {})
+    idx = draft.get("editing_kpss_idx", 0)
+    if not profile or idx >= len(profile.kpss_records):
+        return await cancel_edit(update, context)
+
+    curr_rec = profile.kpss_records[idx]
+    curr_year = get_max_kpss_year()
+    field_key = data.replace("kpss_field:", "")
+    draft["kpss_edit_field"] = field_key
+
+    if field_key in ("year", "all"):
+        kb_rows = []
+        if field_key == "all":
+            kb_rows.append([InlineKeyboardButton(f"⏭️ Mevcut Yılı Koru ({curr_rec.kpss_year})", callback_data="keep:kpss_year")])
+        kb_rows.append([InlineKeyboardButton("❌ Vazgeç", callback_data="cancel:edit")])
         await query.edit_message_text(
             f"📅 *KPSS Sınav Yılı Güncelleme*\n\n"
             f"Mevcut Yıl: *{curr_rec.kpss_year}*\n"
-            f"Lütfen yeni 4 haneli sınav yılını yazın ({MIN_KPSS_YEAR} - {curr_year}):",
-            reply_markup=get_cancel_keyboard(),
+            f"Lütfen yeni 4 haneli sınav yılını yazın (Örn: *{curr_year}*, geçerli aralık: {MIN_KPSS_YEAR} - {curr_year}):",
+            reply_markup=InlineKeyboardMarkup(kb_rows),
             parse_mode="Markdown",
         )
         return STATE_EDIT_KPSS_YEAR
 
+    if field_key == "type":
+        type_str = curr_rec.kpss_type or "Belirtilmemiş"
+        await query.edit_message_text(
+            f"🏷️ *KPSS Puan Türü Güncelleme*\n\n"
+            f"Mevcut Puan Türü: *{type_str}*\n"
+            "Lütfen yeni puan türünüzü yazın (Örn: *P3, P93, P94, P1, P10*):",
+            reply_markup=get_cancel_keyboard(),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_KPSS_TYPE
+
+    if field_key == "score":
+        score_str = f"{curr_rec.kpss_score:.2f}" if curr_rec.kpss_score is not None else "Puansız"
+        keyboard = InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton("⏭️ Puansız Kaydet / Kaldır", callback_data="skip:score")],
+                [InlineKeyboardButton("❌ Vazgeç", callback_data="cancel:edit")],
+            ]
+        )
+        await query.edit_message_text(
+            f"📊 *KPSS Puanı Güncelleme*\n\n"
+            f"Kayıt: *{curr_rec.kpss_year} {curr_rec.kpss_type or ''}* | Mevcut Puan: *{score_str}*\n"
+            "Lütfen yeni puanınızı yazın (Örn: *82.54*):",
+            reply_markup=keyboard,
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_KPSS_SCORE
+
+    return await cancel_edit(update, context)
+
 
 async def edit_kpss_year_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Handle KPSS exam year text input in edit mode."""
+    profile: Profile = context.user_data.get("current_profile")
+    draft = context.user_data.setdefault("edit_draft", {})
+
     if update.callback_query:
         query = update.callback_query
         await query.answer()
         data = query.data or ""
         if data in ("clear:kpss_year", "clear:kpss"):
-            profile: Profile = context.user_data.get("current_profile")
             profile.kpss_records = []
             UserRepository().clear_kpss_records(profile.user_id)
             return await finalize_edit(update, context, "KPSS kayıtları kaldırıldı.")
+        if data == "keep:kpss_year" and draft.get("kpss_op") == "edit":
+            idx = draft.get("editing_kpss_idx", 0)
+            if profile and idx < len(profile.kpss_records):
+                curr_rec = profile.kpss_records[idx]
+                draft["kpss_input_year"] = curr_rec.kpss_year
+                kb_rows = []
+                if curr_rec.kpss_type:
+                    kb_rows.append(
+                        [InlineKeyboardButton(f"⏭️ Mevcut Türü Koru ({curr_rec.kpss_type})", callback_data="keep:kpss_type")]
+                    )
+                kb_rows.append([InlineKeyboardButton("❌ Vazgeç", callback_data="cancel:edit")])
+                await query.edit_message_text(
+                    f"✅ Sınav Yılı korundu: *{curr_rec.kpss_year}*\n\n"
+                    "🏷️ *KPSS Puan Türü*\n"
+                    "Lütfen puan türünüzü girin (Örn: *P3, P93, P94, P1, P10*):",
+                    reply_markup=InlineKeyboardMarkup(kb_rows),
+                    parse_mode="Markdown",
+                )
+                return STATE_EDIT_KPSS_TYPE
         return await cancel_edit(update, context)
 
     raw = (update.message.text or "").strip()
@@ -783,14 +896,31 @@ async def edit_kpss_year_input(update: Update, context: ContextTypes.DEFAULT_TYP
         )
         return STATE_EDIT_KPSS_YEAR
 
-    draft = context.user_data.setdefault("edit_draft", {})
+    # Single-field year update: save immediately without re-asking type & score!
+    if draft.get("kpss_op") == "edit" and draft.get("kpss_edit_field") == "year":
+        idx = draft.get("editing_kpss_idx", 0)
+        if profile and idx < len(profile.kpss_records):
+            profile.kpss_records[idx].kpss_year = year
+            if idx == 0:
+                profile.kpss_year = year
+            UserRepository().save_profile(profile)
+            return await finalize_edit(update, context, f"KPSS sınav yılı {year} olarak güncellendi.")
+
     draft["kpss_input_year"] = year
+
+    kb_rows = []
+    if draft.get("kpss_op") == "edit":
+        idx = draft.get("editing_kpss_idx", 0)
+        if profile and idx < len(profile.kpss_records) and profile.kpss_records[idx].kpss_type:
+            cur_t = profile.kpss_records[idx].kpss_type
+            kb_rows.append([InlineKeyboardButton(f"⏭️ Mevcut Türü Koru ({cur_t})", callback_data="keep:kpss_type")])
+    kb_rows.append([InlineKeyboardButton("❌ Vazgeç", callback_data="cancel:edit")])
 
     await update.message.reply_text(
         f"✅ Sınav Yılı: *{year}*\n\n"
         "🏷️ *KPSS Puan Türü*\n"
         "Lütfen puan türünüzü girin (Örn: *P3, P93, P94, P1, P10*):",
-        reply_markup=get_cancel_keyboard(),
+        reply_markup=InlineKeyboardMarkup(kb_rows),
         parse_mode="Markdown",
     )
     return STATE_EDIT_KPSS_TYPE
@@ -798,7 +928,39 @@ async def edit_kpss_year_input(update: Update, context: ContextTypes.DEFAULT_TYP
 
 async def edit_kpss_type_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Handle KPSS score type text input in edit mode."""
+    profile: Profile = context.user_data.get("current_profile")
+    draft = context.user_data.setdefault("edit_draft", {})
+
     if update.callback_query:
+        query = update.callback_query
+        await query.answer()
+        data = query.data or ""
+        if data == "keep:kpss_type" and draft.get("kpss_op") == "edit":
+            idx = draft.get("editing_kpss_idx", 0)
+            if profile and idx < len(profile.kpss_records) and profile.kpss_records[idx].kpss_type:
+                curr_rec = profile.kpss_records[idx]
+                draft["kpss_input_type"] = curr_rec.kpss_type
+                year = draft.get("kpss_input_year", curr_rec.kpss_year)
+                kb_rows = []
+                if curr_rec.kpss_score is not None:
+                    kb_rows.append(
+                        [
+                            InlineKeyboardButton(
+                                f"⏭️ Mevcut Puanı Koru ({curr_rec.kpss_score:.2f})",
+                                callback_data="keep:kpss_score",
+                            )
+                        ]
+                    )
+                kb_rows.append([InlineKeyboardButton("⏭️ Puansız Kaydet / Atla", callback_data="skip:score")])
+                kb_rows.append([InlineKeyboardButton("❌ Vazgeç", callback_data="cancel:edit")])
+                await query.edit_message_text(
+                    f"✅ Puan Türü korundu: *{curr_rec.kpss_type}*\n\n"
+                    f"📊 *KPSS Puanı*\n"
+                    f"Lütfen *{year} {curr_rec.kpss_type}* puanınızı yazın (Örn: *82.5*):",
+                    reply_markup=InlineKeyboardMarkup(kb_rows),
+                    parse_mode="Markdown",
+                )
+                return STATE_EDIT_KPSS_SCORE
         return await cancel_edit(update, context)
 
     raw = (update.message.text or "").strip().upper()
@@ -810,15 +972,31 @@ async def edit_kpss_type_input(update: Update, context: ContextTypes.DEFAULT_TYP
         )
         return STATE_EDIT_KPSS_TYPE
 
-    draft = context.user_data.setdefault("edit_draft", {})
+    # Single-field type update: save immediately without re-asking year & score!
+    if draft.get("kpss_op") == "edit" and draft.get("kpss_edit_field") == "type":
+        idx = draft.get("editing_kpss_idx", 0)
+        if profile and idx < len(profile.kpss_records):
+            profile.kpss_records[idx].kpss_type = raw
+            UserRepository().save_profile(profile)
+            return await finalize_edit(update, context, f"KPSS puan türü {raw} olarak güncellendi.")
+
     draft["kpss_input_type"] = raw
     year = draft.get("kpss_input_year")
+
+    kb_rows = []
+    if draft.get("kpss_op") == "edit":
+        idx = draft.get("editing_kpss_idx", 0)
+        if profile and idx < len(profile.kpss_records) and profile.kpss_records[idx].kpss_score is not None:
+            cur_s = profile.kpss_records[idx].kpss_score
+            kb_rows.append([InlineKeyboardButton(f"⏭️ Mevcut Puanı Koru ({cur_s:.2f})", callback_data="keep:kpss_score")])
+    kb_rows.append([InlineKeyboardButton("⏭️ Puansız Kaydet / Atla", callback_data="skip:score")])
+    kb_rows.append([InlineKeyboardButton("❌ Vazgeç", callback_data="cancel:edit")])
 
     await update.message.reply_text(
         f"✅ Puan Türü: *{raw}*\n\n"
         f"📊 *KPSS Puanı*\n"
         f"Lütfen *{year} {raw}* puanınızı yazın (Örn: *82.5* veya düğmeye tıklayarak atlayın):",
-        reply_markup=get_skip_keyboard(skip_data="skip:score", text="⏭️ Puansız Kaydet / Atla"),
+        reply_markup=InlineKeyboardMarkup(kb_rows),
         parse_mode="Markdown",
     )
     return STATE_EDIT_KPSS_SCORE
@@ -836,6 +1014,10 @@ async def edit_kpss_score_input(update: Update, context: ContextTypes.DEFAULT_TY
         data = query.data or ""
         if data == "cancel:edit":
             return await cancel_edit(update, context)
+        elif data == "keep:kpss_score" and draft.get("kpss_op") == "edit":
+            idx = draft.get("editing_kpss_idx", 0)
+            if profile and idx < len(profile.kpss_records):
+                score = profile.kpss_records[idx].kpss_score
         elif data in ("clear:kpss_score", "skip:score"):
             score = None
     else:
@@ -860,9 +1042,19 @@ async def edit_kpss_score_input(update: Update, context: ContextTypes.DEFAULT_TY
     if draft.get("kpss_op") == "edit":
         idx = draft.get("editing_kpss_idx", 0)
         if idx < len(profile.kpss_records):
-            profile.kpss_records[idx].kpss_year = draft["kpss_input_year"]
-            profile.kpss_records[idx].kpss_type = draft["kpss_input_type"]
+            if draft.get("kpss_edit_field") == "score":
+                profile.kpss_records[idx].kpss_score = score
+                if idx == 0:
+                    profile.kpss_score = score
+                UserRepository().save_profile(profile)
+                score_label = f"{score:.2f}" if score is not None else "Puansız"
+                return await finalize_edit(update, context, f"KPSS puanınız {score_label} olarak güncellendi.")
+            profile.kpss_records[idx].kpss_year = draft.get("kpss_input_year", profile.kpss_records[idx].kpss_year)
+            profile.kpss_records[idx].kpss_type = draft.get("kpss_input_type", profile.kpss_records[idx].kpss_type)
             profile.kpss_records[idx].kpss_score = score
+            if idx == 0:
+                profile.kpss_year = profile.kpss_records[idx].kpss_year
+                profile.kpss_score = score
             UserRepository().save_profile(profile)
             return await finalize_edit(update, context, "KPSS sınav kaydınız başarıyla güncellendi.")
     else:
@@ -901,8 +1093,51 @@ async def edit_allow_gen_selected(update: Update, context: ContextTypes.DEFAULT_
 
 # ---------------- Cities Edit Handlers ----------------
 
+async def edit_cities_action(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle quick city mode buttons (add/remove/all) without re-entering the full list."""
+    query = update.callback_query
+    await query.answer()
+    data = query.data or ""
+    profile: Profile = context.user_data.get("current_profile")
+    draft = context.user_data.setdefault("edit_draft", {})
+    if not profile:
+        return await cancel_edit(update, context)
+
+    if data == "cities_quick:all":
+        all_cities, _, _ = CityService().parse_and_validate("Tümü")
+        profile.cities = [UserCity(user_id=profile.user_id, city_name=c, is_all=True) for c in all_cities]
+        UserRepository().save_profile(profile)
+        return await finalize_edit(update, context, "Şehir tercihleriniz Tümü (81 İl) olarak güncellendi.")
+
+    if data == "cities_mode:add":
+        draft["cities_mode"] = "add"
+        curr = ", ".join(sorted(profile.city_names))
+        await query.edit_message_text(
+            f"➕ *Mevcut Şehirlere Ekle*\n\n"
+            f"• Mevcut Şehirleriniz: *{curr}*\n\n"
+            "Eklemek istediğiniz il veya illeri virgülle ayırarak yazın (Örn: *İzmir, Bursa*):",
+            reply_markup=get_cancel_keyboard(),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_CITIES_INPUT
+
+    if data == "cities_mode:remove":
+        draft["cities_mode"] = "remove"
+        curr = ", ".join(sorted(profile.city_names))
+        await query.edit_message_text(
+            f"➖ *Mevcut Şehirlerden Çıkar*\n\n"
+            f"• Mevcut Şehirleriniz: *{curr}*\n\n"
+            "Çıkarmak istediğiniz il veya illeri virgülle ayırarak yazın:",
+            reply_markup=get_cancel_keyboard(),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_CITIES_INPUT
+
+    return await cancel_edit(update, context)
+
+
 async def edit_cities_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Handle city preferences text input in edit mode."""
+    """Handle city preferences text input in edit mode (replace, add, or remove)."""
     raw_text = (update.message.text or "").strip()
     if not raw_text:
         await update.message.reply_text("Lütfen en az bir şehir adı veya 'Tümü' yazın:")
@@ -925,6 +1160,25 @@ async def edit_cities_input(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         return STATE_EDIT_CITIES_INPUT
 
     draft = context.user_data.setdefault("edit_draft", {})
+    profile: Profile | None = context.user_data.get("current_profile")
+    mode = draft.get("cities_mode", "replace")
+
+    if mode == "add" and profile and not profile.has_all_cities and not is_all:
+        merged = sorted(set(profile.city_names) | set(valid_cities))
+        valid_cities = merged
+        is_all = len(merged) >= 81
+    elif mode == "remove" and profile and not profile.has_all_cities and not is_all:
+        remaining = sorted(set(profile.city_names) - set(valid_cities))
+        if not remaining:
+            await update.message.reply_text(
+                "⚠️ En az 1 şehir tercihi kalmalıdır (veya *Tümü* yazabilirsiniz). Lütfen tekrar deneyin:",
+                reply_markup=get_cancel_keyboard(),
+                parse_mode="Markdown",
+            )
+            return STATE_EDIT_CITIES_INPUT
+        valid_cities = remaining
+        is_all = False
+
     draft["pending_cities"] = valid_cities
     draft["pending_is_all"] = is_all
 
@@ -1086,22 +1340,26 @@ def get_durum_conversation_handler() -> ConversationHandler:
             STATE_EDIT_KPSS_SELECT_RECORD: [
                 CallbackQueryHandler(edit_kpss_select_record, pattern=r"^(kpss_sel:|cancel:edit)"),
             ],
+            STATE_EDIT_KPSS_FIELD_MENU: [
+                CallbackQueryHandler(edit_kpss_field_choice, pattern=r"^(kpss_field:|cancel:edit)"),
+            ],
             STATE_EDIT_KPSS_YEAR: [
-                CallbackQueryHandler(edit_kpss_year_input, pattern=r"^(clear:kpss_year|clear:kpss|cancel:edit)$"),
+                CallbackQueryHandler(edit_kpss_year_input, pattern=r"^(clear:kpss_year|clear:kpss|keep:kpss_year|cancel:edit)$"),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, edit_kpss_year_input),
             ],
             STATE_EDIT_KPSS_TYPE: [
                 MessageHandler(filters.TEXT & ~filters.COMMAND, edit_kpss_type_input),
-                CallbackQueryHandler(cancel_edit, pattern=r"^cancel:edit$"),
+                CallbackQueryHandler(edit_kpss_type_input, pattern=r"^(keep:kpss_type|cancel:edit)$"),
             ],
             STATE_EDIT_KPSS_SCORE: [
-                CallbackQueryHandler(edit_kpss_score_input, pattern=r"^(clear:kpss_score|skip:score|cancel:edit)$"),
+                CallbackQueryHandler(edit_kpss_score_input, pattern=r"^(clear:kpss_score|skip:score|keep:kpss_score|cancel:edit)$"),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, edit_kpss_score_input),
             ],
             STATE_EDIT_ALLOW_GEN: [
                 CallbackQueryHandler(edit_allow_gen_selected, pattern=r"^(gen_edit:|cancel:edit)"),
             ],
             STATE_EDIT_CITIES_INPUT: [
+                CallbackQueryHandler(edit_cities_action, pattern=r"^(cities_mode:|cities_quick:)"),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, edit_cities_input),
                 CallbackQueryHandler(cancel_edit, pattern=r"^cancel:edit$"),
             ],

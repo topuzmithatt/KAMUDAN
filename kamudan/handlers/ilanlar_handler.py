@@ -27,6 +27,10 @@ from kamudan.models import (
     Profile,
 )
 from kamudan.repositories.job_repository import JobRepository
+from kamudan.repositories.position_action_repository import (
+    PositionActionRepository,
+    position_action_key,
+)
 from kamudan.repositories.qualification_repository import QualificationRepository
 from kamudan.repositories.user_repository import UserRepository
 
@@ -34,6 +38,131 @@ logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 5
 MAX_TELEGRAM_MSG_LEN = 4096
+
+FILTER_ALL = "all"
+FILTER_MATCH = "match"
+FILTER_SAVED = "saved"
+FILTER_APPLIED = "applied"
+FILTER_NEW = "new"
+FILTER_NOKPSS = "nokpss"
+FILTER_HIDDEN = "hidden"
+
+VALID_FILTERS = frozenset({
+    FILTER_ALL,
+    FILTER_MATCH,
+    FILTER_SAVED,
+    FILTER_APPLIED,
+    FILTER_NEW,
+    FILTER_NOKPSS,
+    FILTER_HIDDEN,
+})
+
+_ACTION_CODE_MAP = {
+    "s": "saved",
+    "a": "applied",
+    "h": "hidden",
+}
+
+_TR_FOLD_TABLE = str.maketrans({
+    "İ": "i",
+    "I": "i",
+    "ı": "i",
+    "ğ": "g",
+    "Ğ": "g",
+    "ü": "u",
+    "Ü": "u",
+    "ş": "s",
+    "Ş": "s",
+    "ö": "o",
+    "Ö": "o",
+    "ç": "c",
+    "Ç": "c",
+})
+
+
+def _fold_turkish(text: str) -> str:
+    return text.translate(_TR_FOLD_TABLE).lower().strip()
+
+
+def _is_job_recent(
+    job: Job,
+    now: datetime.datetime | datetime.date | str | None = None,
+    days: int = 3,
+) -> bool:
+    """Return True if job.application_start or job.created_at is within `days` of now."""
+    if now is None:
+        ref = datetime.datetime.now()
+    elif isinstance(now, datetime.datetime):
+        ref = now.replace(tzinfo=None)
+    elif isinstance(now, datetime.date):
+        ref = datetime.datetime(now.year, now.month, now.day, 23, 59, 59)
+    else:
+        try:
+            ref = datetime.datetime.fromisoformat(str(now).replace("Z", "+00:00")).replace(tzinfo=None)
+        except ValueError:
+            ref = datetime.datetime.now()
+
+    for raw_dt in (job.application_start, job.created_at):
+        if not raw_dt or not str(raw_dt).strip():
+            continue
+        s = str(raw_dt).strip()
+        try:
+            if len(s) == 10 and s[4] == "-" and s[7] == "-":
+                dt = datetime.datetime.fromisoformat(f"{s}T00:00:00")
+            else:
+                dt = datetime.datetime.fromisoformat(s.replace("Z", "+00:00")).replace(tzinfo=None)
+            delta_days = (ref - dt).total_seconds() / 86400.0
+            if -1.0 <= delta_days <= float(days):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def _is_position_nokpss(pos: JobPosition) -> bool:
+    """Return True if a position does not require KPSS (matching card display logic)."""
+    return (not getattr(pos, "kpss_required", True)) or (pos.kpss_type is None and pos.kpss_year is None)
+
+
+def _matches_search_query(job: Job, pos: JobPosition, query: str) -> bool:
+    """Case/diacritic-insensitive token search across institution, title, city, and ilan_no."""
+    tokens = [t for t in _fold_turkish(query).split() if t]
+    if not tokens:
+        return True
+    _, _, _, iln_no = extract_job_links_and_meta(job)
+    haystack = _fold_turkish(
+        " ".join(
+            str(x)
+            for x in (
+                job.institution or "",
+                job.title or "",
+                pos.title or "",
+                pos.advertisement_title or "",
+                pos.city or "",
+                iln_no or "",
+            )
+            if x
+        )
+    )
+    return all(tok in haystack for tok in tokens)
+
+
+def build_position_action_buttons(
+    user_id: int,
+    pos_id: int | str,
+    active_actions: set[str],
+    origin: str,
+) -> list[InlineKeyboardButton]:
+    """Build compact Save / Applied / Hide toggle buttons for detail or notification cards."""
+    save_lbl = "⭐ Kaydedildi" if "saved" in active_actions else "⭐ Kaydet"
+    applied_lbl = "✅ Başvuruldu" if "applied" in active_actions else "✅ Başvurdum"
+    hide_lbl = "👁️ Göster" if "hidden" in active_actions else "🙈 Gizle"
+    pid = str(pos_id)[:20]
+    return [
+        InlineKeyboardButton(save_lbl, callback_data=f"ilan_act:{user_id}:{pid}:s:{origin}"),
+        InlineKeyboardButton(applied_lbl, callback_data=f"ilan_act:{user_id}:{pid}:a:{origin}"),
+        InlineKeyboardButton(hide_lbl, callback_data=f"ilan_act:{user_id}:{pid}:h:{origin}"),
+    ]
 
 
 _CARD_SEP = "━━━━━━━━━━━━━━━━━━━━━"
@@ -477,7 +606,13 @@ def format_card_uncontrolled_summary(pos: JobPosition) -> str:
     return line1 + line2
 
 
-def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_page: int) -> str:
+def format_position_card(
+    job: Job,
+    pos: JobPosition,
+    res: MatchResult,
+    index_on_page: int,
+    user_actions: set[str] | None = None,
+) -> str:
     """Format an individual position into a clean, informative Telegram card using HTML."""
     matched_str = _format_matched_fields(res, pos)
     unv_conf_str = _format_unverified_conflicted_fields(res)
@@ -522,9 +657,21 @@ def format_position_card(job: Job, pos: JobPosition, res: MatchResult, index_on_
     else:
         status_badge = "🔴 Uyumsuz"
 
+    action_badges = ""
+    if user_actions:
+        tags = []
+        if "saved" in user_actions:
+            tags.append("⭐")
+        if "applied" in user_actions:
+            tags.append("✅ Başvuruldu")
+        if "hidden" in user_actions:
+            tags.append("🙈 Gizli")
+        if tags:
+            action_badges = " · " + " ".join(tags)
+
     card = (
         "━━━━━━━━━━━━━━━━━━━━━\n"
-        f"<b>{index_on_page}. {html.escape(card_title)}</b> ({status_badge})\n"
+        f"<b>{index_on_page}. {html.escape(card_title)}</b> ({status_badge}{action_badges})\n"
         f"{ilan_no_line}"
         f"🏢 <b>Kurum:</b> {html.escape(inst_str)}\n"
         f"📅 <b>Son Başvuru:</b> {html.escape(end_str)}\n"
@@ -756,6 +903,18 @@ async def ilanlar_command(
             await update.callback_query.message.reply_text(msg, reply_markup=keyboard, parse_mode="HTML")
         return
 
+    search_query: str | None = None
+    if getattr(context, "args", None):
+        search_query = " ".join(str(a) for a in context.args).strip() or None
+    if hasattr(context, "user_data") and isinstance(context.user_data, dict):
+        if search_query:
+            context.user_data["ilanlar_query"] = search_query
+        else:
+            context.user_data.pop("ilanlar_query", None)
+
+    if update.callback_query:
+        await update.callback_query.answer()
+
     await render_ilanlar_page(
         update=update,
         context=context,
@@ -765,6 +924,8 @@ async def ilanlar_command(
         is_edit=False,
         service=service,
         now=now,
+        filter_mode=FILTER_ALL,
+        search_query=search_query,
     )
 
 
@@ -777,25 +938,102 @@ async def render_ilanlar_page(
     is_edit: bool = False,
     service: IlanlarService | None = None,
     now: datetime.datetime | datetime.date | str | None = None,
+    filter_mode: str = FILTER_ALL,
+    search_query: str | None = None,
 ) -> None:
-    """Render a paginated page of job listings in HTML."""
+    """Render a paginated page of job listings in HTML with quick filters and actions."""
     service = service or IlanlarService()
     profile = service.get_user_profile(user_id)
     if profile is None:
         return
 
+    if filter_mode not in VALID_FILTERS:
+        filter_mode = FILTER_ALL
+
+    if search_query is None and hasattr(context, "user_data") and isinstance(context.user_data, dict):
+        search_query = context.user_data.get("ilanlar_query") or None
+
     matched, unverified, incompatible, hidden_general, _expired_count = service.evaluate_all_jobs(profile, now=now)
 
-    # Determine items to display
-    # Section order: Eşleşenler, Doğrulanamayanlar, (and Uyumsuzlar if show_incompatible)
+    action_repo = PositionActionRepository(service.db_path)
+    try:
+        actions_map = action_repo.get_user_actions(user_id)
+    except Exception:
+        actions_map = {"saved": set(), "hidden": set(), "applied": set()}
+    saved_keys = actions_map["saved"]
+    hidden_keys = actions_map["hidden"]
+    applied_keys = actions_map["applied"]
+
+    def _pos_actions(job: Job, pos: JobPosition) -> set[str]:
+        k = position_action_key(job, pos)
+        acts: set[str] = set()
+        if k in saved_keys:
+            acts.add("saved")
+        if k in applied_keys:
+            acts.add("applied")
+        if k in hidden_keys:
+            acts.add("hidden")
+        return acts
+
+    # Count hidden among matched+unverified for header note
+    user_hidden_visible_count = sum(
+        1 for j, p, _ in (matched + unverified) if position_action_key(j, p) in hidden_keys
+    )
+
+    # Determine items to display according to filter_mode
     display_items: list[tuple[str, Job, JobPosition, MatchResult]] = []
-    for item in matched:
-        display_items.append(("Eşleşenler", item[0], item[1], item[2]))
-    for item in unverified:
-        display_items.append(("Doğrulanamayanlar", item[0], item[1], item[2]))
-    if show_incompatible:
-        for item in incompatible:
-            display_items.append(("Uyumsuzlar", item[0], item[1], item[2]))
+
+    if filter_mode == FILTER_SAVED:
+        for sec, bucket in (("Eşleşenler", matched), ("Doğrulanamayanlar", unverified), ("Uyumsuzlar", incompatible)):
+            for j, p, r in bucket:
+                if position_action_key(j, p) in saved_keys:
+                    display_items.append((sec, j, p, r))
+    elif filter_mode == FILTER_APPLIED:
+        for sec, bucket in (("Eşleşenler", matched), ("Doğrulanamayanlar", unverified), ("Uyumsuzlar", incompatible)):
+            for j, p, r in bucket:
+                if position_action_key(j, p) in applied_keys:
+                    display_items.append((sec, j, p, r))
+    elif filter_mode == FILTER_HIDDEN:
+        for sec, bucket in (("Eşleşenler", matched), ("Doğrulanamayanlar", unverified), ("Uyumsuzlar", incompatible)):
+            for j, p, r in bucket:
+                if position_action_key(j, p) in hidden_keys:
+                    display_items.append((sec, j, p, r))
+    else:
+        for j, p, r in matched:
+            if position_action_key(j, p) in hidden_keys:
+                continue
+            if filter_mode == FILTER_NEW and not _is_job_recent(j, now=now):
+                continue
+            if filter_mode == FILTER_NOKPSS and not _is_position_nokpss(p):
+                continue
+            display_items.append(("Eşleşenler", j, p, r))
+
+        if filter_mode != FILTER_MATCH:
+            for j, p, r in unverified:
+                if position_action_key(j, p) in hidden_keys:
+                    continue
+                if filter_mode == FILTER_NEW and not _is_job_recent(j, now=now):
+                    continue
+                if filter_mode == FILTER_NOKPSS and not _is_position_nokpss(p):
+                    continue
+                display_items.append(("Doğrulanamayanlar", j, p, r))
+
+        if show_incompatible and filter_mode == FILTER_ALL:
+            for j, p, r in incompatible:
+                if position_action_key(j, p) in hidden_keys:
+                    continue
+                display_items.append(("Uyumsuzlar", j, p, r))
+
+    if search_query:
+        display_items = [
+            item for item in display_items if _matches_search_query(item[1], item[2], search_query)
+        ]
+
+    # Recount active saved/applied/hidden among current active jobs for filter button badges
+    all_active_keys = {position_action_key(j, p) for j, p, _ in (matched + unverified + incompatible)}
+    active_saved_cnt = len(saved_keys & all_active_keys)
+    active_applied_cnt = len(applied_keys & all_active_keys)
+    active_hidden_cnt = len(hidden_keys & all_active_keys)
 
     total_items = len(display_items)
     total_pages = max(1, math.ceil(total_items / PAGE_SIZE))
@@ -817,6 +1055,24 @@ async def render_ilanlar_page(
     if hidden_general > 0:
         header_parts.append(f"ℹ️ <i>{hidden_general} genel kodlu (2001/3001/4001) ilan tercihiniz doğrultusunda gizlendi.</i>")
 
+    if user_hidden_visible_count > 0 and filter_mode != FILTER_HIDDEN:
+        header_parts.append(f"🙈 <i>{user_hidden_visible_count} ilan sizin tarafınızdan gizlendi.</i>")
+
+    filter_labels = {
+        FILTER_ALL: None,
+        FILTER_MATCH: "🟢 Sadece Eşleşenler",
+        FILTER_SAVED: "⭐ Kaydedilenler",
+        FILTER_APPLIED: "✅ Başvurduklarım",
+        FILTER_NEW: "🆕 Son 3 Gün",
+        FILTER_NOKPSS: "📊 KPSS'siz İlanlar",
+        FILTER_HIDDEN: "🙈 Gizlenen İlanlar",
+    }
+    active_filter_label = filter_labels.get(filter_mode)
+    if active_filter_label:
+        header_parts.append(f"🔎 <b>Aktif Filtre:</b> {active_filter_label} ({total_items})")
+    if search_query:
+        header_parts.append(f"🔍 <b>Arama:</b> <code>{html.escape(search_query)}</code> ({total_items} sonuç)")
+
     header_parts.append(
         f"\nÖzet: <b>{len(matched)} Eşleşen</b>, <b>{len(unverified)} Doğrulanamayan</b>"
         + (f", <b>{len(incompatible)} Uyumsuz</b>" if show_incompatible else f" (ve {len(incompatible)} gizli uyumsuz)")
@@ -825,26 +1081,36 @@ async def render_ilanlar_page(
     header_text = "\n".join(header_parts)
 
     if total_items == 0:
-        body_text = "\n<i>Profilinize uygun ilan bulunamadı.</i>\n"
+        if search_query:
+            body_text = f"\n<i>'{html.escape(search_query)}' aramasına uygun ilan bulunamadı.</i>\n"
+        elif filter_mode != FILTER_ALL:
+            body_text = "\n<i>Bu filtrede gösterilecek ilan bulunamadı.</i>\n"
+        else:
+            body_text = "\n<i>Profilinize uygun ilan bulunamadı.</i>\n"
         page_items = []
     else:
         start_idx = (page - 1) * PAGE_SIZE
         end_idx = start_idx + PAGE_SIZE
         page_items = display_items[start_idx:end_idx]
 
+        sec_counts: dict[str, int] = {}
+        for sec_name, _, _, _ in display_items:
+            sec_counts[sec_name] = sec_counts.get(sec_name, 0) + 1
+
         body_cards = []
         current_section = None
         for i, (sec_name, job, pos, res) in enumerate(page_items, start=start_idx + 1):
             if sec_name != current_section:
                 current_section = sec_name
+                cnt = sec_counts.get(sec_name, 0)
                 if sec_name == "Eşleşenler":
-                    body_cards.append(f"\n<b>🟢 Eşleşenler ({len(matched)})</b>\n")
+                    body_cards.append(f"\n<b>🟢 Eşleşenler ({cnt})</b>\n")
                 elif sec_name == "Doğrulanamayanlar":
-                    body_cards.append(f"\n<b>🟡 Doğrulanamayanlar ({len(unverified)})</b>\n")
+                    body_cards.append(f"\n<b>🟡 Doğrulanamayanlar ({cnt})</b>\n")
                 elif sec_name == "Uyumsuzlar":
-                    body_cards.append(f"\n<b>🔴 Uyumsuz İlanlar ({len(incompatible)})</b>\n")
+                    body_cards.append(f"\n<b>🔴 Uyumsuz İlanlar ({cnt})</b>\n")
 
-            card = format_position_card(job, pos, res, index_on_page=i)
+            card = format_position_card(job, pos, res, index_on_page=i, user_actions=_pos_actions(job, pos))
             body_cards.append(card)
 
         body_text = "\n".join(body_cards)
@@ -853,6 +1119,7 @@ async def render_ilanlar_page(
 
     # Build inline keyboard
     keyboard_rows: list[list[InlineKeyboardButton]] = []
+    show_inc_int = 1 if show_incompatible else 0
 
     # Row 1: "📋 Şartların tamamı" buttons for positions that have uncontrolled conditions
     if page_items:
@@ -877,42 +1144,80 @@ async def render_ilanlar_page(
         for idx in range(0, len(sart_buttons), 2):
             keyboard_rows.append(sart_buttons[idx : idx + 2])
 
-        # Detail buttons (from previous stages)
+        # Detail buttons (click to view details + Save / Applied / Hide actions)
         detail_buttons = []
-        show_inc_int = 1 if show_incompatible else 0
         for i, (_, _, pos, _) in enumerate(page_items, start=(page - 1) * PAGE_SIZE + 1):
             btn_text = f"🔍 {i}. Detay"
-            btn_cb = f"ilan_dt:{user_id}:{pos.id}:{page}:{show_inc_int}"
+            btn_cb = f"ilan_dt:{user_id}:{pos.id}:{page}:{show_inc_int}:{filter_mode}"
             detail_buttons.append(InlineKeyboardButton(btn_text, callback_data=btn_cb))
 
         # Split detail buttons into chunks of 3
         for idx in range(0, len(detail_buttons), 3):
             keyboard_rows.append(detail_buttons[idx : idx + 3])
 
-    # Row 2: Pagination buttons
+    # Quick Filter Bar
+    def _flbl(code: str, label: str) -> str:
+        return f"✓ {label}" if filter_mode == code else label
+
+    def _pg_cb(pg: int, show_inc: int, fmode: str = filter_mode) -> str:
+        base = f"ilan_pg:{user_id}:{pg}:{show_inc}"
+        return base if fmode == FILTER_ALL else f"{base}:{fmode}"
+
+    filter_row_1 = [
+        InlineKeyboardButton(_flbl(FILTER_ALL, "Tümü"), callback_data=_pg_cb(1, 0, FILTER_ALL)),
+        InlineKeyboardButton(_flbl(FILTER_MATCH, "🟢 Eşleşen"), callback_data=_pg_cb(1, 0, FILTER_MATCH)),
+        InlineKeyboardButton(_flbl(FILTER_NEW, "🆕 3 Gün"), callback_data=_pg_cb(1, 0, FILTER_NEW)),
+        InlineKeyboardButton(_flbl(FILTER_NOKPSS, "KPSS'siz"), callback_data=_pg_cb(1, 0, FILTER_NOKPSS)),
+    ]
+    keyboard_rows.append(filter_row_1)
+
+    filter_row_2 = [
+        InlineKeyboardButton(
+            _flbl(FILTER_SAVED, f"⭐ Kayıtlı ({active_saved_cnt})"),
+            callback_data=_pg_cb(1, 0, FILTER_SAVED),
+        ),
+        InlineKeyboardButton(
+            _flbl(FILTER_APPLIED, f"✅ Başvuru ({active_applied_cnt})"),
+            callback_data=_pg_cb(1, 0, FILTER_APPLIED),
+        ),
+    ]
+    if active_hidden_cnt > 0 or filter_mode == FILTER_HIDDEN:
+        filter_row_2.append(
+            InlineKeyboardButton(
+                _flbl(FILTER_HIDDEN, f"🙈 Gizli ({active_hidden_cnt})"),
+                callback_data=_pg_cb(1, 0, FILTER_HIDDEN),
+            )
+        )
+    keyboard_rows.append(filter_row_2)
+
+    if search_query:
+        keyboard_rows.append(
+            [InlineKeyboardButton(f"✖️ Aramayı Temizle ({search_query[:20]})", callback_data=f"ilan_clrq:{user_id}")]
+        )
+
+    # Pagination buttons
     nav_row: list[InlineKeyboardButton] = []
-    show_inc_int = 1 if show_incompatible else 0
     if page > 1:
-        nav_row.append(InlineKeyboardButton("◀️ Önceki", callback_data=f"ilan_pg:{user_id}:{page-1}:{show_inc_int}"))
+        nav_row.append(InlineKeyboardButton("◀️ Önceki", callback_data=_pg_cb(page - 1, show_inc_int)))
 
     nav_row.append(InlineKeyboardButton(f"Sayfa {page}/{total_pages}", callback_data=f"ilan_noop:{user_id}"))
 
     if page < total_pages:
-        nav_row.append(InlineKeyboardButton("Sonraki ▶️", callback_data=f"ilan_pg:{user_id}:{page+1}:{show_inc_int}"))
+        nav_row.append(InlineKeyboardButton("Sonraki ▶️", callback_data=_pg_cb(page + 1, show_inc_int)))
 
     keyboard_rows.append(nav_row)
 
-    # Row 3: Incompatible toggle button
-    if len(incompatible) > 0:
+    # Incompatible toggle button (in default 'all' filter mode)
+    if len(incompatible) > 0 and filter_mode == FILTER_ALL:
         if not show_incompatible:
             toggle_btn = InlineKeyboardButton(
                 f"❌ Uyumsuzları da göster ({len(incompatible)})",
-                callback_data=f"ilan_pg:{user_id}:1:1",
+                callback_data=_pg_cb(1, 1, FILTER_ALL),
             )
         else:
             toggle_btn = InlineKeyboardButton(
                 "🙈 Uyumsuzları gizle",
-                callback_data=f"ilan_pg:{user_id}:1:0",
+                callback_data=_pg_cb(1, 0, FILTER_ALL),
             )
         keyboard_rows.append([toggle_btn])
 
@@ -1115,15 +1420,112 @@ async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT
         )
         return
 
-    await query.answer()
-
     if prefix == "ilan_noop":
+        await query.answer()
         return
 
+    if prefix == "ilan_clrq":
+        await query.answer("Arama filtresi temizlendi.")
+        if hasattr(context, "user_data") and isinstance(context.user_data, dict):
+            context.user_data.pop("ilanlar_query", None)
+        await render_ilanlar_page(
+            update=update,
+            context=context,
+            user_id=target_user_id,
+            page=1,
+            show_incompatible=False,
+            is_edit=True,
+            filter_mode=FILTER_ALL,
+            search_query="",
+        )
+        return
+
+    if prefix == "ilan_act":
+        # Format: ilan_act:user_id:pos_id:action_code:origin...
+        if len(parts) < 5:
+            await query.answer("İşlem verisi eksik.")
+            return
+        pos_id_raw = parts[2]
+        action_name = _ACTION_CODE_MAP.get(parts[3])
+        origin_parts = parts[4:]
+        if not action_name:
+            await query.answer("Geçersiz işlem.")
+            return
+
+        service = IlanlarService()
+        job, pos = None, None
+        for j in service.job_repo.list_all_jobs(include_quarantined=False):
+            for p in j.positions:
+                if str(p.id) == pos_id_raw or str(p.source_position_id) == pos_id_raw:
+                    job, pos = j, p
+                    break
+            if job:
+                break
+
+        if not job or not pos:
+            await query.answer("Pozisyon bulunamadı veya kaldırılmış.")
+            return
+
+        pos_key = position_action_key(job, pos)
+        action_repo = PositionActionRepository(service.db_path)
+        now_enabled = action_repo.toggle_action(target_user_id, pos_key, action_name)
+        toast_map = {
+            ("saved", True): "⭐ İlan favorilere kaydedildi.",
+            ("saved", False): "Favorilerden çıkarıldı.",
+            ("applied", True): "✅ Başvuruldu olarak işaretlendi.",
+            ("applied", False): "Başvuru işareti kaldırıldı.",
+            ("hidden", True): "🙈 İlan gizlendi (Filtre → Gizli'den geri açabilirsiniz).",
+            ("hidden", False): "👁️ İlan tekrar görünür yapıldı.",
+        }
+        await query.answer(toast_map[(action_name, now_enabled)])
+        active_actions = action_repo.get_position_actions(target_user_id, pos_key)
+
+        origin_str = ":".join(origin_parts)
+        action_row = build_position_action_buttons(
+            target_user_id,
+            pos.id if pos.id is not None else pos_id_raw,
+            active_actions,
+            origin_str,
+        )
+
+        if origin_parts[0] == "notif":
+            rows: list[list[InlineKeyboardButton]] = []
+            if pos.id is not None:
+                rows.append([InlineKeyboardButton("📋 Şartların tamamı", callback_data=f"sart:{str(pos.id)[:50]}")])
+            rows.append(action_row)
+            try:
+                await query.edit_message_reply_markup(reply_markup=InlineKeyboardMarkup(rows))
+            except Exception as exc:
+                logger.debug("Bildirim düğmeleri güncellenemedi: %s", type(exc).__name__)
+            return
+
+        if origin_parts[0] == "dt":
+            page = int(origin_parts[1]) if len(origin_parts) > 1 else 1
+            show_inc = bool(int(origin_parts[2])) if len(origin_parts) > 2 else False
+            fmode = origin_parts[3] if len(origin_parts) > 3 and origin_parts[3] in VALID_FILTERS else FILTER_ALL
+            back_cb = f"ilan_pg:{target_user_id}:{page}:{1 if show_inc else 0}"
+            if fmode != FILTER_ALL:
+                back_cb = f"{back_cb}:{fmode}"
+            rows = [
+                [InlineKeyboardButton("🔙 İlan Listesine Dön", callback_data=back_cb)],
+                action_row,
+            ]
+            if pos.id is not None:
+                rows.append([InlineKeyboardButton("📋 Şartların tamamı", callback_data=f"sart:{str(pos.id)[:50]}")])
+            try:
+                await query.edit_message_reply_markup(reply_markup=InlineKeyboardMarkup(rows))
+            except Exception as exc:
+                logger.debug("Detay düğmeleri güncellenemedi: %s", type(exc).__name__)
+            return
+        return
+
+    await query.answer()
+
     if prefix == "ilan_pg":
-        # Format: ilan_pg:user_id:page:show_incompatible
+        # Format: ilan_pg:user_id:page:show_incompatible[:filter_mode]
         page = int(parts[2]) if len(parts) > 2 else 1
         show_inc = bool(int(parts[3])) if len(parts) > 3 else False
+        fmode = parts[4] if len(parts) > 4 and parts[4] in VALID_FILTERS else FILTER_ALL
         await render_ilanlar_page(
             update=update,
             context=context,
@@ -1131,9 +1533,10 @@ async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT
             page=page,
             show_incompatible=show_inc,
             is_edit=True,
+            filter_mode=fmode,
         )
     elif prefix == "ilan_dt":
-        # Format: ilan_dt:user_id:pos_id:page:show_incompatible
+        # Format: ilan_dt:user_id:pos_id:page:show_incompatible[:filter_mode]
         if len(parts) < 5:
             await query.answer("Pozisyon bilgisi eksik.")
             return
@@ -1145,6 +1548,7 @@ async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT
         except ValueError:
             await query.answer("Pozisyon verisi okunamadı.")
             return
+        fmode = parts[5] if len(parts) > 5 and parts[5] in VALID_FILTERS else FILTER_ALL
 
         # Fetch position and job details
         service = IlanlarService()
@@ -1163,11 +1567,25 @@ async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT
             return
 
         detail_text = format_position_detail(job, pos)
-        back_btn = InlineKeyboardButton(
-            "🔙 İlan Listesine Dön",
-            callback_data=f"ilan_pg:{target_user_id}:{page}:{1 if show_inc else 0}",
-        )
-        reply_markup = InlineKeyboardMarkup([[back_btn]])
+        pos_key = position_action_key(job, pos)
+        try:
+            active_actions = PositionActionRepository(service.db_path).get_position_actions(target_user_id, pos_key)
+        except Exception:
+            active_actions = set()
+
+        origin_str = f"dt:{page}:{1 if show_inc else 0}:{fmode}"
+        back_cb = f"ilan_pg:{target_user_id}:{page}:{1 if show_inc else 0}"
+        if fmode != FILTER_ALL:
+            back_cb = f"{back_cb}:{fmode}"
+        detail_rows: list[list[InlineKeyboardButton]] = [
+            [InlineKeyboardButton("🔙 İlan Listesine Dön", callback_data=back_cb)],
+            build_position_action_buttons(target_user_id, pos_id, active_actions, origin_str),
+        ]
+        if pos.uncontrolled_conditions or pos.general_conditions:
+            detail_rows.append(
+                [InlineKeyboardButton("📋 Şartların tamamı", callback_data=f"sart:{str(pos_id)[:50]}")]
+            )
+        reply_markup = InlineKeyboardMarkup(detail_rows)
 
         chunks = split_telegram_message(detail_text, max_length=MAX_TELEGRAM_MSG_LEN)
         try:

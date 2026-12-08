@@ -15,15 +15,15 @@ HELP_TEXT = """
 • */start* - Botu başlatır ve ana menüyü görüntüler. Profilinizi asla silmez.
 • */durum* - Mevcut profilinizi görüntüler ve her alanı (eğitim, bölüm, KPSS kayıtları, şehir, genel ilan izni) ayrı ayrı düzenlemenizi sağlar.
 • */profil* - Profilinizi sıfırdan oluşturur veya baştan düzenler.
-• */ilanlar* - Profilinizle eşleşen kamu personeli alım ilanlarını listeler.
-• */bildirim* - Yeni eşleşen ilanlar için otomatik bildirim tercihlerinizi yönetir ve test bildirimi gönderir.
+• */ilanlar* - Profilinizle eşleşen kamu personeli alım ilanlarını listeler. İsterseniz */ilanlar ankara* veya */ilanlar tekniker* şeklinde arama da yapabilirsiniz.
+• */bildirim* - Yeni eşleşen ilanlar ve son 48 saat başvuru hatırlatıcıları için otomatik bildirim tercihlerinizi yönetir.
 • */yardim* - Bu bilgilendirme mesajını gösterir.
 • */iptal* - Devam eden herhangi bir profil veya durum akışını güvenle iptal eder.
 
 *İlanlar ve Eşleştirme Arayüzü (/ilanlar):*
-1. *Bölümler:* İlanlar "Eşleşenler" ve "Doğrulanamayanlar" (şartları belirsiz veya inceleme gerektirenler) olarak iki bölümde sunulur. Uyumsuz ilanlar varsayılan olarak gizlidir; "Uyumsuzları da göster" düğmesiyle açılabilir.
+1. *Bölümler & Hızlı Filtreler:* İlanları "Tümü", "🟢 Eşleşen", "🆕 3 Gün", "KPSS'siz", "⭐ Kayıtlı", "✅ Başvuru" ve "🙈 Gizli" düğmeleriyle anında filtreleyebilirsiniz.
 2. *İlan Kartları:* Her pozisyon için unvan, kurum, son başvuru tarihi, il, kontenjan, kaynak linki, eşleşen alanlar, belirsiz/çelişen koşullar ve kontrol edilmeyen şartlar özetlenir.
-3. *Detay Düğmesi:* İlanın ham koşul satırlarını ve denetlenemeyen şartların tam listesini gösterir.
+3. *Detay ve İşlem Düğmeleri:* Her ilanın detay ekranında ve bildirim kartlarında *⭐ Kaydet*, *✅ Başvurdum* ve *🙈 Gizle* düğmelerini kullanabilirsiniz. Gizlediğiniz ilanlar listede ve otomatik bildirimlerde çıkmaz.
 4. *Sıralama ve Sayfalama:* İlanlar son başvuru tarihi en yakın olandan uzağa doğru sıralanır (tarihsizler en sonda). Her sayfada 5 ilan kartı yer alır.
 5. *Genel İlan Filtresi:* Profilinizde genel ilan izni kapalıysa 2001, 3001 ve 4001 kodlu pozisyonlar listelenmez.
 

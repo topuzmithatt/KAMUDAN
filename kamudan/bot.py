@@ -7,7 +7,7 @@ import contextlib
 import logging
 import sys
 
-from telegram import Update
+from telegram import BotCommand, Update
 from telegram.error import Conflict
 from telegram.ext import (
     Application,
@@ -134,6 +134,26 @@ async def _auto_notification_loop(
         raise
 
 
+BOT_COMMANDS: list[BotCommand] = [
+    BotCommand("start", "Ana menü ve profil özeti"),
+    BotCommand("ilanlar", "Uygun ilanları listele (/ilanlar kelime)"),
+    BotCommand("durum", "Profilini görüntüle ve düzenle"),
+    BotCommand("bildirim", "Otomatik bildirim ve hatırlatıcı ayarları"),
+    BotCommand("profil", "Yeni profil oluştur / sıfırla"),
+    BotCommand("yardim", "Yardım ve komut rehberi"),
+    BotCommand("iptal", "Mevcut işlemi iptal et"),
+]
+
+
+async def _register_bot_commands(application: Application) -> None:
+    """Register Telegram client slash-command menu safely on startup."""
+    try:
+        await application.bot.set_my_commands(BOT_COMMANDS)
+        logger.info("Telegram komut menüsü kaydedildi (%s komut).", len(BOT_COMMANDS))
+    except Exception as exc:
+        logger.warning("Telegram komut menüsü kaydedilemedi: %s", type(exc).__name__)
+
+
 def build_application(
     token: str | None = None,
     enable_auto_notify: bool | None = None,
@@ -152,10 +172,9 @@ def build_application(
     interval = AUTO_NOTIFY_INTERVAL_MINUTES if notify_interval_minutes is None else max(1, int(notify_interval_minutes))
     do_fetch_live = AUTO_FETCH_LIVE if fetch_live is None else fetch_live
 
-    builder = ApplicationBuilder().token(effective_token)
-
-    if auto_notify:
-        async def _post_init(application: Application) -> None:
+    async def _post_init(application: Application) -> None:
+        await _register_bot_commands(application)
+        if auto_notify:
             application.bot_data["_auto_notify_task"] = asyncio.create_task(
                 _auto_notification_loop(
                     application,
@@ -164,16 +183,16 @@ def build_application(
                 )
             )
 
-        async def _post_shutdown(application: Application) -> None:
-            task = application.bot_data.pop("_auto_notify_task", None)
-            if task and not task.done():
-                task.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await task
+    async def _post_shutdown(application: Application) -> None:
+        task = application.bot_data.pop("_auto_notify_task", None)
+        if task and not task.done():
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
 
-        builder = builder.post_init(_post_init).post_shutdown(_post_shutdown)
-
+    builder = ApplicationBuilder().token(effective_token).post_init(_post_init).post_shutdown(_post_shutdown)
     app = builder.build()
+    app.bot_data["auto_notify_enabled"] = bool(auto_notify)
 
     # Register handlers
     app.add_handler(CommandHandler("start", start_command))
