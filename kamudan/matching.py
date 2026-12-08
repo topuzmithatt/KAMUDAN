@@ -486,7 +486,12 @@ class MatchingEngine:
         evidence_notes: list[str],
     ) -> None:
         # Check if job requires KPSS
-        if not getattr(position, "kpss_required", True) or (position.kpss_type is None and position.kpss_year is None and not gen_conds.get("kpss_years")):
+        if not getattr(position, "kpss_required", True) or (
+            position.kpss_type is None
+            and position.kpss_year is None
+            and not gen_conds.get("kpss_years")
+            and position.kpss_min_score is None
+        ):
             evidence_notes.append("İlanda KPSS şartı aranmamaktadır (KPSS: aranmıyor).")
             return
 

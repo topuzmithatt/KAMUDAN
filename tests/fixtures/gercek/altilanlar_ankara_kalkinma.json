@@ -1,0 +1,48 @@
+[
+  {
+    "ilanBaslik": "Uzman Personel (İstatistik, Ekonometri, İstatistik ve Bilgisayar Bilimleri, İşletme, İktisat, Ekonomi, Çalışma Ekonomisi ve Endüstri İlişkileri, Maliye, Sosyoloji)",
+    "ilanMetni": "[justify][size=14pt][b]Uzman Personel Adayları İçin Aranan Nitelikler;[/b]\n\n[b]a)[/b] Türkiye’de yerleşik yükseköğretim kurumlarının veya bunlara denkliği Yüksek Öğretim Kurulunca (YÖK) kabul edilen yurt dışındaki yükseköğretim kurumlarının [url=https://kariyerkapisi.gov.tr/Ups/Evraklar/ankaraka-tablo2-031226.pdf]Tablo-2[/url]’de belirtilen lisans düzeyindeki bölümlerinden mezun olmak ve son başvuru tarihi itibarıyla geçerliliği bulunan [u]80 puandan az olmamak üzere[/u] [url=https://kariyerkapisi.gov.tr/Ups/Evraklar/ankaraka-tablo2-031226.pdf]Tablo-2[/url]’de türü belirtilen KPSS puanına sahip olmak,\n\n[b]b)[/b] Uzman personel için başvuruda bulunacaklar için YDS veya e-YDS- İngilizce dilinden son başvuru tarihi itibarıyla son 5 (beş) yıl içerisinde en az 70 (yetmiş) puan almış veya buna denk kabul edilen geçerlilik süresi dolmamış, uluslararası geçerliliği bulunan belgeye sahip olmak. (Denklikte ÖSYM’nin dil eşdeğerliğine ilişkin resmi denklik çizelgesi temel alınmaktadır. YÖKDİL Belgesi geçerli kabul edilmemektedir.) Bakınız: [u]https://www.osym.gov.tr/uluslararasi-yabanci-dil-sinavlari-esdegerlikleri [/u]  \n (Uluslararası geçerliliği bulunan bu belgelerde, sadece mevcutta ÖSYM tarafından denk kabul edilen belgeler değerlendirmeye alınır. Denklik hesaplamasında, sadece ÖSYM tarafından yayımlanan son denklik değerleri esas alınır, sınavların yapıldığı tarihlerdeki denklik değerleri esas alınmaz. Daha önceden denk kabul edilip son listede yer almayan sınavlar geçersizdir. Denkliği kabul edilen sınav belgelerinin geçerlilik süreleri, sınavın yapılış yeri, şekli vb. hususlarda ÖSYM’nin belirlediği kriterler geçerlidir.)\n\n\nTablo 2[b] Uzman Personel Alımı Yapılacak Bölümler [url=https://kariyerkapisi.gov.tr/Ups/Evraklar/ankaraka-tablo2-031226.pdf]tıklayınız.[/url][/b]\n\n[b]Uzman Personel İçin Tercih Nedenleri; [/b] \n\nAşağıdaki niteliklerden bir veya birkaçını haiz olmak ve bunu belgelemek Sınav Kurulu tarafından yapılacak değerlendirmelerde dikkate alınacaktır. (Adayların bu konuda sahip oldukları belgeleri başvuruyla birlikte sunması gerekmektedir.)  \n\nAşağıda sayılan alanlarda fiilen çalışmış ve bunu belgelendirebiliyor olmak: \n•    Kalkınma kuramları, bölgesel ve yerel kalkınma, sosyal kalkınma, kırsal kalkınma,  \n•    Bölgesel ekonometrik ve mekânsal analizler, sosyal ve ekonomik analizler, kümelenme, rekabetçilik, girdi-çıktı ve etki analizleri, yenilik stratejileri, fizibilite çalışmaları,  \n•    Avrupa Birliği destek mekanizmaları, program/proje hazırlama ve yönetimi, izleme ve değerlendirme, \n•    Bölgesel yatırım fırsatları, teşvik politikaları ve teşvik uygulamaları,  \n•    Enerji politikaları ve yenilenebilir enerji kaynakları, çevre yönetimi,\n•    Yeşil dönüşüm ve dijital dönüşüm uygulamaları,  \n•    Bütçe, çalışma programı, harcama programı, muhasebe, finans, mali analiz ve bankacılık,\n•    Sosyal politika, kent ve çevre sosyolojisi, göç, kooperatifçilik   \n•    SPSS, Minitab ve ilgili diğer istatistiksel paket programları,  \n•    Yazılım geliştirme, veri tabanı mimarisi, tasarımı ve optimizasyonu, sistem yönetimi,\n•    Veri tabanı tasarımı ve yönetimi, yazılım geliştirme, siber güvenlik, ağ güvenliği kurulumu ve yönetimi, veri yedekleme ve kurtarma, web programlama ve tasarımı, coğrafi bilgi sistemleri, mekânsal gelişim analizi ve uygulamaları,\n•    Yapay zekâ araçlarını kullanabilme. \n\n\n[/size][/justify]",
+    "unvan": "UZMAN",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANKARA",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Sözlü Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "9da1cec8-e1e3-4b84-9cbe-93301569f860",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "Destek Personeli (Büro Görevlisi)",
+    "ilanMetni": "[justify][size=14pt][b]Destek Personeli (Büro Görevlisi) Adayı İçin Aranan Nitelikler[/b]\n\nTürkiye’de yerleşik yükseköğretim kurumlarının veya bunlara denkliği Yüksek Öğretim Kurulunca (YÖK) kabul edilen yurt dışındaki yükseköğretim kurumlarının Tablo-3’de belirtilen lisans düzeyindeki bölümlerinden mezun olmak ve son başvuru tarihi itibarıyla geçerliliği bulunan [u]70 puandan az olmamak üzere[/u] Tablo-3’de türü belirtilen KPSS puanına sahip olmak.\n\n[b]Tablo 3  Destek Personeli Alımı Yapılacak Bölümler [url=https://kariyerkapisi.gov.tr/Ups/Evraklar/ankaraka-tablo3-031226.pdf]Tıklayınız.[/url][/b]\n\n\n[b]Destek Personeli (Büro Görevlisi) İçin Tercih Nedenleri;  [/b]\n\nDestek Personeli kadrosuna başvuru yapacak adaylar için aşağıdaki niteliklerden bir veya birkaçını haiz olmak ve bunu belgelemek Sınav Kurulu tarafından yapılacak değerlendirmelerde dikkate alınacaktır. (Adayların bu konuda sahip oldukları belgeleri başvuruyla birlikte sunması gerekmektedir.)  \n\n•    Halkla ilişkiler ve tanıtım,\n•    Grafik tasarımı uygulamaları,\n•    Sosyal medya metin yazarlığı,\n•    Sosyal medya tasarım ve yönetimi,\n•    Fotoğraf ve video çekimi,\n•    Fotoğraf ve video düzenleme uygulamaları,\n•    Haber ve basın bülteni ile sosyal medya için içerik hazırlama, \n•    Fotoğrafçılık,\n•    PHP, MYSQL, HTML, CSS, JS kullanımı,\n•    Bilgisayar donanımı ve server kurulumu,\n•    Sistem/network bilgisi, antivirüs programlarının kurulum ve yönetilmesi, bilgi güvenliği,\n•    Microsoft Windows ve Linux işletim sistemleri konularında tecrübeli olmak,\n•    PYTHON, Java, .Net tabanlı yazılım dillerinden (Oracle, Asp.net, HTML5, CSS3, JQUERY, JAVASCRIPT) en az birini bilmek,\n•    Güncel frontend teknolojilerine hâkim olmak,\n•    Yapay zekâ araçlarını kullanabilme.\n\n \n \n[/size][/justify]",
+    "unvan": "DESTEK PERSONEL",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANKARA",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Sözlü Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "dd4688fb-9f25-4426-9b46-7bcc2dc17637",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

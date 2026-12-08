@@ -1,0 +1,33 @@
+[
+  {
+    "ilanBaslik": "BİLGİSAYAR MÜHENDİSİ",
+    "ilanMetni": "[justify][size=14pt]ÖZEL ŞARTLAR \n1 (Bir) Mühendis (Bilgisayar Mühendisi)  \n1) Üniversitelerin Bilgisayar Mühendisliği lisans programından mezun olmak.\n2) KPSS (P3) puan türünden geçerli sonuç belgesi ile en az 70 puan almış olmak. \n3) İngilizce dilinden YDS/e-YDS veya ÖSYM tarafından denk kabul edilen uluslararası geçerliliği bulunan yabancı dil sınavlarının geçerli sonuç belgesinden en az 60 puan almış olmak. \n[/size][/justify]",
+    "unvan": "BİLGİSAYAR MÜHENDİSİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "İSTANBUL / ÜSKÜDAR",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Yazılı Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "eb37c18a-b41e-4091-a855-e2410d4e8124",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      },
+      {
+        "asamaAdi": "Sözlü Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "eaeeeb98-68a9-4986-a11d-ff806c33810d",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      }
+    ]
+  }
+]

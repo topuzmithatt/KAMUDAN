@@ -35,6 +35,10 @@ KPSS_MIN_SCORE_POSTFIX2_REGEX = re.compile(
     r"(\d+(?:[.,]\d+)?)\s*puan\s*(?:ve\s+üzeri|ve\s+uzeri)",
     re.IGNORECASE,
 )
+KPSS_MIN_SCORE_AZ_OLMAMAK_REGEX = re.compile(
+    r"(\d+(?:[.,]\d+)?)\s*(?:\([^)]*\)\s*)?puandan\s+az\s+olmamak\s+(?:üzere|uzere|kaydıyla|kaydiyla)",
+    re.IGNORECASE,
+)
 KPSS_MIN_SCORE_WORD_PAREN_REGEX = re.compile(
     r"(?:kırk|kirk|elli|altmış|altmis|yetmiş|yetmis|seksen|doksan)"
     r"(?:\s+(?:bir|iki|üç|uc|dört|dort|beş|bes|altı|alti|yedi|sekiz|dokuz))?"
@@ -254,6 +258,12 @@ def _is_non_education_line(raw_line: str, norm_line: str) -> bool:
     ):
         return True
 
+    # Reject exam syllabus / curriculum topic lines (e.g. "c) Mezun olunan bölümün müfredatı kapsamında ... alan bilgisi")
+    if not has_explicit_grad_phrase and any(
+        k in norm_line for k in ("müfredat", "mufredat", "meslekî alan bilgisi", "mesleki alan bilgisi", "sınav konuları", "sinav konulari")
+    ):
+        return True
+
     return False
 
 
@@ -271,6 +281,8 @@ def _is_generic_table_reference(norm_text: str) -> bool:
 def _is_external_education_reference(norm_text: str) -> bool:
     """Check if education requirement only references an external regulation clause, vague faculty, or broad discipline."""
     if "ekteki" in norm_text and any(k in norm_text for k in ("belirtilen", "yer alan", "tabloda", "listede")):
+        return True
+    if "tablo" in norm_text and "belirtilen" in norm_text and not _is_broad_umbrella_candidate(norm_text):
         return True
     if re.search(
         r"maddesinin\s*\(\s*[bc]\s*\)\s*(?:veya\s*\(\s*c\s*\)\s*)?(?:fıkrasında|fıkrasının|bendinde|bendinin)\s*(?:sayılan|belirtilen)\s*(?:bölümlerden|alanlardan|programlardan)",
@@ -309,8 +321,40 @@ def _is_broad_umbrella_candidate(cand_norm: str) -> bool:
     return any(p in cand_norm for p in BROAD_UMBRELLA_PHRASES)
 
 
+_TR_AGE_TENS: dict[str, int] = {
+    "on": 10,
+    "yirmi": 20,
+    "otuz": 30,
+    "kırk": 40,
+    "kirk": 40,
+    "elli": 50,
+    "altmış": 60,
+    "altmis": 60,
+}
+_TR_AGE_ONES: dict[str, int] = {
+    "bir": 1,
+    "iki": 2,
+    "üç": 3,
+    "uc": 3,
+    "dört": 4,
+    "dort": 4,
+    "beş": 5,
+    "bes": 5,
+    "altı": 6,
+    "alti": 6,
+    "yedi": 7,
+    "sekiz": 8,
+    "dokuz": 9,
+}
+_TR_AGE_WORD_REGEX = re.compile(
+    r"\b(on|yirmi|otuz|kırk|kirk|elli|altmış|altmis)\s*(bir|iki|üç|uc|dört|dort|beş|bes|altı|alti|yedi|sekiz|dokuz)?\s*"
+    r"(?:yaşını\s*(?:doldurmamış|bitirmemiş)\s*olma(?:k|sı|si|ları|lari)|yaşından\s*gün\s*almamış)",
+    re.IGNORECASE,
+)
+
+
 def _extract_age_limit(norm_text: str) -> str | None:
-    """Extract upper age limit phrasing (e.g., '35 (otuz beş) yaşını doldurmamış olmak/olmaları')."""
+    """Extract upper age limit phrasing (numeric or Turkish number words, e.g., 'otuz beş yaşını doldurmamış olmak')."""
     age_m = (
         re.search(r"(\d{2})\s*(?:\([^)]*\)\s*)?yaşını\s*(?:doldurmamış|bitirmemiş)\s*olma(?:k|sı|si|ları|lari)", norm_text)
         or re.search(r"\(\s*(\d{2})\s*\)\s*yaşını\s*(?:doldurmamış|bitirmemiş)\s*olma(?:k|sı|si|ları|lari)", norm_text)
@@ -319,6 +363,13 @@ def _extract_age_limit(norm_text: str) -> str | None:
     )
     if age_m:
         return f"en fazla {age_m.group(1)} yaş"
+    word_m = _TR_AGE_WORD_REGEX.search(norm_text)
+    if word_m:
+        tens = _TR_AGE_TENS.get(word_m.group(1).lower(), 0)
+        ones = _TR_AGE_ONES.get((word_m.group(2) or "").lower(), 0)
+        val = tens + ones
+        if 18 <= val <= 65:
+            return f"en fazla {val} yaş"
     return None
 
 
@@ -338,6 +389,56 @@ _SECTION_HEADING_RE = re.compile(
     r"öğrenim\s+(?:şartı|şartları|durumu)|tercih\s+nedenleri|açıklamalar|notlar)\b",
     re.IGNORECASE,
 )
+_SECTION_HEADING_SUFFIX_RE = re.compile(
+    r"(?:aranan\s+nitelikler|genel\s+şartlar|özel\s+şartlar|başvuru\s+şartları|başvuru\s+koşulları)\s*[:;]?$",
+    re.IGNORECASE,
+)
+_ACADEMIC_SCOPE_SUFFIX_RE = re.compile(
+    r"\b(?:fakültesi|fakülteleri|programı|programları|bölümü|bölümleri)\b",
+    re.IGNORECASE,
+)
+
+
+def _extract_title_program_candidates(adv_title: str | None, require_academic_suffix: bool = False) -> list[str]:
+    """Extract academic program/faculty candidate strings from advertisement_title when explicitly present."""
+    if not adv_title or not adv_title.strip():
+        return []
+    title = adv_title.strip()
+    candidates: list[str] = []
+
+    # 1. Parenthesized segments (e.g. "(Hukuk Fakültesi - 15 Kontenjan)", "(İstatistik, Ekonometri, ...)")
+    for paren_inner in re.findall(r"\(([^()]+)\)", title):
+        cleaned = re.sub(r"\s*[-–]\s*\d+\s*kontenjan\b.*$", "", paren_inner, flags=re.IGNORECASE).strip(" \t\r\n,;:-–")
+        if not cleaned:
+            continue
+        if require_academic_suffix:
+            if _ACADEMIC_SCOPE_SUFFIX_RE.search(cleaned):
+                candidates.append(cleaned)
+        else:
+            candidates.append(cleaned)
+
+    if require_academic_suffix:
+        return candidates
+
+    # 2. Comma-separated program list after closing parenthesis (e.g. "Uzman (KPSS Puanı) İktisat, İşletme, ...")
+    if ")" in title:
+        after_paren = title.rsplit(")", 1)[-1].strip(" \t\r\n,;:-–")
+        if after_paren and "," in after_paren:
+            candidates.append(after_paren)
+
+    # 3. Direct title ending with explicit academic scope suffix (e.g. "Ziraat Mühendisliği Lisans Programı")
+    if _ACADEMIC_SCOPE_SUFFIX_RE.search(title):
+        cleaned = re.sub(r"\s*[-–]\s*\d+\s*kontenjan\b.*$", "", title, flags=re.IGNORECASE).strip()
+        cleaned = re.sub(
+            r"\s+(?:lisans|önlisans|ön\s+lisans|ortaöğretim)?\s*(?:programı|programları|bölümü|bölümleri|fakültesi|fakülteleri)$",
+            "",
+            cleaned,
+            flags=re.IGNORECASE,
+        ).strip(" \t\r\n,;:-–")
+        if cleaned and cleaned not in candidates:
+            candidates.append(cleaned)
+
+    return candidates
 
 
 def _merge_wrapped_lines(raw_lines: list[str]) -> list[str]:
@@ -361,6 +462,7 @@ def _merge_wrapped_lines(raw_lines: list[str]) -> list[str]:
         starts_new_item = (
             bool(_WRAPPED_NEW_ITEM_RE.match(line))
             or bool(_SECTION_HEADING_RE.match(curr_norm))
+            or bool(_SECTION_HEADING_SUFFIX_RE.search(curr_norm))
             or bool(re.match(r"^[A-ZÇĞİÖŞÜ0-9\s/]{3,40}\s*:", line))
             or (line.isupper() and len(line) >= 4)
             or curr_norm.startswith("alınacak personel")
@@ -369,6 +471,7 @@ def _merge_wrapped_lines(raw_lines: list[str]) -> list[str]:
         prev_is_complete = (
             bool(_TERMINAL_LINE_END_RE.search(prev))
             or bool(_SECTION_HEADING_RE.match(prev_norm))
+            or bool(_SECTION_HEADING_SUFFIX_RE.search(prev_norm))
             or bool(re.match(r"^[A-ZÇĞİÖŞÜ0-9\s/]{3,40}\s*:", prev))
             or (prev.isupper() and len(prev) >= 4)
             or (prev.rstrip(" ,;").endswith(")") and not re.match(r"^(?:puan|olmak|olmaları|ve\b|veya\b|mezun)", curr_norm))
@@ -421,7 +524,8 @@ class PositionTextParser:
         self._parse_evaluation_stages(raw_position, parsed)
 
         # 3. Parse lines of text for education, KPSS, and general conditions
-        self._parse_condition_lines(lines, parsed, position_index, preview_text=preview_text)
+        adv_title = (raw_position.get("ilanBaslik") or "").strip() or None
+        self._parse_condition_lines(lines, parsed, position_index, preview_text=preview_text, adv_title=adv_title)
 
         # Check gender in title / ilanBaslik if not extracted from text (A6)
         if not parsed.gender:
@@ -542,6 +646,7 @@ class PositionTextParser:
         parsed: ParsedJobPosition,
         position_index: int,
         preview_text: str | None = None,
+        adv_title: str | None = None,
     ) -> None:
         edu_lines: list[str] = []
         in_job_description = False
@@ -639,14 +744,23 @@ class PositionTextParser:
                             parsed.field_statuses["kpss_type"] = FieldStatus.VERIFIED.value
                         line_categorized = True
 
-            # KPSS min score check (prefix, postfix, word-paren "seksen (80)", and "Asgari KPSS Puanı: 70")
-            if not parsed.has_weighted_kpss_formula and parsed.kpss_min_score is None:
+            # KPSS min score check (prefix, postfix, word-paren "seksen (80)", "X puandan az olmamak üzere", and "Asgari KPSS Puanı: 70")
+            # Guard: never extract KPSS min score from YDS/YÖKDİL/ALES-only lines without KPSS mention
+            is_non_kpss_exam_line = (
+                "kpss" not in norm_line
+                and (
+                    any(k in norm_line for k in ("yds", "e-yds", "yabancı dil", "yabanci dil", "yökdil", "yokdil"))
+                    or bool(re.search(r"\bales\b", norm_line))
+                )
+            )
+            if not parsed.has_weighted_kpss_formula and parsed.kpss_min_score is None and not is_non_kpss_exam_line:
                 asgari_m = re.search(r"(?:asgari\s*kpss\s*puanı|kpss\s*taban\s*puanı)\s*:\s*(\d+(?:[.,]\d+)?)", line, re.IGNORECASE)
                 min_m = (
                     asgari_m
                     or KPSS_MIN_SCORE_PREFIX_REGEX.search(line)
                     or KPSS_MIN_SCORE_POSTFIX_REGEX.search(line)
                     or KPSS_MIN_SCORE_POSTFIX2_REGEX.search(line)
+                    or KPSS_MIN_SCORE_AZ_OLMAMAK_REGEX.search(line)
                     or KPSS_MIN_SCORE_WORD_PAREN_REGEX.search(line)
                 )
                 if min_m and ("kpss" in norm_line or "puan" in norm_line or asgari_m):
@@ -884,6 +998,7 @@ class PositionTextParser:
                     or KPSS_MIN_SCORE_PREFIX_REGEX.search(pl)
                     or KPSS_MIN_SCORE_POSTFIX_REGEX.search(pl)
                     or KPSS_MIN_SCORE_POSTFIX2_REGEX.search(pl)
+                    or KPSS_MIN_SCORE_AZ_OLMAMAK_REGEX.search(pl)
                     or KPSS_MIN_SCORE_WORD_PAREN_REGEX.search(pl)
                 )
                 if min_m:
@@ -892,7 +1007,7 @@ class PositionTextParser:
                     break
 
         # Resolve educational requirements from collected candidate lines
-        self._resolve_education(edu_lines, parsed, position_index, preview_text=preview_text)
+        self._resolve_education(edu_lines, parsed, position_index, preview_text=preview_text, adv_title=adv_title)
 
         # Filter preview-sourced KPSS types by resolved education level so P3/P93/P94 never leak across levels
         if kpss_types_from_preview and parsed.kpss_types and parsed.education_level:
@@ -919,6 +1034,7 @@ class PositionTextParser:
         parsed: ParsedJobPosition,
         position_index: int,
         preview_text: str | None = None,
+        adv_title: str | None = None,
     ) -> None:
         if not edu_lines and preview_text:
             prev_lines = [l.strip(" \t\r") for l in preview_text.split("\n") if l.strip(" \t\r")]
@@ -984,8 +1100,11 @@ class PositionTextParser:
             FieldStatus.VERIFIED.value if parsed.education_level else FieldStatus.UNCERTAIN.value
         )
 
-        # Check dedicated Öğrenim Dalı line (e.g. TAK Uzman Yrd)
-        dali_line = next((l for l in edu_lines if "öğrenim dalı" in normalize_tr(l) or "ogrenim dali" in normalize_tr(l)), None)
+        # Check dedicated "Öğrenim Dalı: <program>" line (e.g. TAK Uzman Yrd)
+        dali_line = next(
+            (l for l in edu_lines if re.search(r"(?:öğrenim|ogrenim)\s*dal[ıi]\s*:", normalize_tr(l))),
+            None,
+        )
         if dali_line:
             prog_name = re.sub(r"^.*?öğrenim\s*dalı\s*:\s*", "", dali_line, flags=re.I).strip()
             codes, tree, is_unres = self._match_against_db(prog_name, parsed.education_level, position_index)
@@ -1120,15 +1239,24 @@ class PositionTextParser:
             parsed.field_statuses["education_code"] = FieldStatus.VERIFIED.value
             return
 
-        # Rule c: "Herhangi bir lisans" -> 4001 (ONLY when no specific program list precedes it)
+        # Rule c: "Herhangi bir lisans" / open "üniversitelerin lisans düzeyinde eğitim veren bölümlerinden" -> 4001
         is_general_lisans = (
             "herhangi bir lisans" in without_parens
             or "fakültelerin herhangi bir" in without_parens
-            or bool(
-                re.match(
-                    r"^(?:en\s+az\s+(?:dört|dort|4)\s+yıllık\s+)?(?:(?:yükseköğretim|yükseköğrenim)\s+kurumlar[ıi]n[ıi]n\s+|üniversitelerin\s*;?\s*|fakültelerin\s+)?"
-                    r"(?:herhangi\s+bir\s+)?lisans\s+(?:program(?:[ıi]|lar[ıi]n)?(?:[ıi]n)?\s*(?:herhangi\s+)?(?:birinden|dan)|bölüm(?:ü|lerin)?\s*(?:herhangi\s+)?(?:birinden|den)|mezun)",
-                    without_parens,
+            or (
+                "ilgili " not in without_parens
+                and "tablo" not in without_parens
+                and "ekteki" not in without_parens
+                and bool(
+                    re.match(
+                        r"^(?:(?:yurt\s+içi\s+(?:veya|ve)\s+yurt\s+dışındaki|türkiye(?:'|’)?de\s+yerleşik)\s+)?"
+                        r"(?:en\s+az\s+(?:dört|dort|4)\s+yıllık\s+)?"
+                        r"(?:(?:yükseköğretim|yüksek\s+öğretim|yükseköğrenim)\s+kurumlar[ıi]n[ıi]n\s+|üniversitelerin\s*;?\s*|fakültelerin\s+)?"
+                        r"(?:herhangi\s+bir\s+)?lisans\s+"
+                        r"(?:düzeyinde\s+eğitim\s+veren\s+)?"
+                        r"(?:program(?:[ıi]|lar[ıi]n)?(?:[ıi]n)?\s*(?:herhangi\s+)?(?:birinden|dan)|bölüm(?:ü|leri|lerin)?(?:den)?\s*(?:herhangi\s+)?(?:birinden)?|mezun)",
+                        without_parens,
+                    )
                 )
             )
         )
@@ -1157,6 +1285,20 @@ class PositionTextParser:
 
         # Rule e: External regulation/table reference without an inline closed program list
         if _is_external_education_reference(norm_edu):
+            # Before leaving as external reference, check if advertisement_title specifies verified concrete programs
+            if self.q_repo and adv_title:
+                db_empty = hasattr(self.q_repo, "count") and self.q_repo.count() == 0
+                for title_cand in _extract_title_program_candidates(adv_title, require_academic_suffix=False):
+                    t_codes, t_tree, t_unres = self._match_against_db(title_cand, parsed.education_level, position_index)
+                    t_progs = (t_tree or {}).get("programs") or []
+                    if t_codes or (db_empty and t_progs and ("," in title_cand or bool(_ACADEMIC_SCOPE_SUFFIX_RE.search(adv_title)))):
+                        parsed.qualification_codes = t_codes
+                        parsed.education_condition_tree = t_tree
+                        parsed.field_statuses["education_code"] = (
+                            FieldStatus.IN_SOURCE_UNPARSED.value if t_unres else FieldStatus.VERIFIED.value
+                        )
+                        return
+
             tree = ConditionNode(
                 node_id=f"pos_{position_index}_ext_ref",
                 node_type=ConditionNodeType.UNRESOLVED,
@@ -1172,6 +1314,24 @@ class PositionTextParser:
         # 3. Match against qualifications table via exact matching
         if self.q_repo:
             codes, tree, is_unresolved = self._match_against_db(primary_edu_line, parsed.education_level, position_index)
+
+            # Shared-body scope narrowing: when body lists multiple faculties/programs AND advertisement_title specifies
+            # a parenthesized academic scope (Fakültesi/Fakülteleri/Programı/Programları/Bölümü/Bölümleri) that resolves
+            # to a strict subset of the body's codes/programs, prefer the narrower title scope to prevent cross-matching.
+            if adv_title and codes:
+                for title_scope in _extract_title_program_candidates(adv_title, require_academic_suffix=True):
+                    t_codes, t_tree, t_unres = self._match_against_db(title_scope, parsed.education_level, position_index)
+                    body_progs = (tree or {}).get("programs") or []
+                    title_progs = (t_tree or {}).get("programs") or []
+                    if (
+                        t_codes
+                        and (is_unresolved or not t_unres)
+                        and set(t_codes) <= set(codes)
+                        and (set(t_codes) < set(codes) or (body_progs and len(title_progs) < len(body_progs)))
+                    ):
+                        codes, tree, is_unresolved = t_codes, t_tree, t_unres
+                        break
+
             parsed.qualification_codes = codes
             parsed.education_condition_tree = tree
             if is_unresolved:

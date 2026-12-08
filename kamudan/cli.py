@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import io
 from pathlib import Path
+import re
 import sqlite3
 import sys
 from typing import Sequence
@@ -13,7 +14,7 @@ from kamudan.config import KAMUDAN_DB, QUALIFICATION_SOURCE_VERSION
 from kamudan.database import init_db
 from kamudan.logging_config import setup_logging
 from kamudan.repositories.job_repository import JobRepository
-from kamudan.repositories.qualification_repository import QualificationRepository
+from kamudan.repositories.qualification_repository import QualificationRepository, normalize_tr
 
 
 def show_db_status(db_path: str | None = None) -> None:
@@ -782,14 +783,22 @@ def run_import_real(
     return 0
 
 
-def get_job_short_name(job: Job) -> str:
+def get_job_short_name(job: Job | str) -> str:
     """Return concise institutional short name for table outputs."""
-    inst = (job.institution or job.title or "İlan").strip()
-    if "İstanbul Teknik" in inst or "İTÜ" in inst:
+    if isinstance(job, str):
+        inst = job.strip() or "İlan"
+    else:
+        inst = (job.institution or job.title or "İlan").strip()
+    inst_norm = normalize_tr(inst)
+    if "istanbul teknik" in inst_norm or re.search(r"(?<![A-Za-zÇĞİÖŞÜçğıöşü])İTÜ(?![A-Za-zÇĞİÖŞÜçğıöşü])", inst):
         return "İTÜ"
-    if "Doğu Marmara" in inst or "MARKA" in inst:
+    if (
+        "doğu marmara" in inst_norm
+        or "dogu marmara" in inst_norm
+        or re.search(r"(?<![A-Za-zÇĞİÖŞÜçğıöşü])MARKA(?![A-Za-zÇĞİÖŞÜçğıöşü])", inst)
+    ):
         return "MARKA"
-    if "Düzce" in inst:
+    if "düzce" in inst_norm or "duzce" in inst_norm:
         return "Düzce Ünv."
     return inst
 
