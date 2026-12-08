@@ -112,9 +112,13 @@ class UserRepository:
         """Retrieve full user profile with relational programs, cities, and qualification codes."""
         with get_db_connection(self.db_path) as conn:
             cursor = conn.cursor()
+            cursor.execute("PRAGMA table_info(user_profiles)")
+            prof_cols = {c["name"] for c in cursor.fetchall()}
+            has_extra = "birth_year" in prof_cols
+            extra_sel = ", birth_year, has_yds, yds_score, driver_licenses" if has_extra else ""
             cursor.execute(
-                """
-                SELECT user_id, education_level, high_school_type, kpss_year, kpss_score, allow_general, created_at, updated_at
+                f"""
+                SELECT user_id, education_level, high_school_type, kpss_year, kpss_score, allow_general, created_at, updated_at{extra_sel}
                 FROM user_profiles
                 WHERE user_id = ?
                 """,
@@ -196,6 +200,18 @@ class UserRepository:
                     )
                 ]
 
+            birth_year = prof_row["birth_year"] if has_extra else None
+            raw_has_yds = prof_row["has_yds"] if has_extra else None
+            has_yds = None if raw_has_yds is None else bool(raw_has_yds)
+            yds_score = prof_row["yds_score"] if has_extra else None
+            raw_dl = prof_row["driver_licenses"] if has_extra else None
+            if raw_dl is None:
+                driver_licenses = None
+            elif str(raw_dl).strip() == "":
+                driver_licenses = []
+            else:
+                driver_licenses = [x.strip().upper() for x in str(raw_dl).split(",") if x.strip()]
+
             return Profile(
                 user_id=prof_row["user_id"],
                 education_level=prof_row["education_level"],
@@ -209,6 +225,10 @@ class UserRepository:
                 kpss_records=kpss_records,
                 created_at=prof_row["created_at"],
                 updated_at=prof_row["updated_at"],
+                birth_year=birth_year,
+                has_yds=has_yds,
+                yds_score=yds_score,
+                driver_licenses=driver_licenses,
             )
 
     def list_registered_users_summary(self) -> list[dict[str, Any]]:
@@ -248,30 +268,73 @@ class UserRepository:
             eff_kpss_score = profile.kpss_records[0].kpss_score if profile.kpss_records else profile.kpss_score
 
             # Upsert profile record
-            cursor.execute(
-                """
-                INSERT INTO user_profiles (
-                    user_id, education_level, high_school_type, kpss_year, kpss_score, allow_general, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(user_id) DO UPDATE SET
-                    education_level = excluded.education_level,
-                    high_school_type = excluded.high_school_type,
-                    kpss_year = excluded.kpss_year,
-                    kpss_score = excluded.kpss_score,
-                    allow_general = excluded.allow_general,
-                    updated_at = excluded.updated_at
-                """,
-                (
-                    profile.user_id,
-                    profile.education_level,
-                    profile.high_school_type,
-                    eff_kpss_year,
-                    eff_kpss_score,
-                    1 if profile.allow_general else 0,
-                    profile.created_at or now,
-                    now,
-                ),
-            )
+            has_yds_db = None if profile.has_yds is None else (1 if profile.has_yds else 0)
+            if profile.driver_licenses is None:
+                dl_db = None
+            else:
+                dl_db = ",".join(sorted({x.strip().upper() for x in profile.driver_licenses if x.strip()}))
+
+            cursor.execute("PRAGMA table_info(user_profiles)")
+            prof_cols = {c["name"] for c in cursor.fetchall()}
+            if "birth_year" in prof_cols:
+                cursor.execute(
+                    """
+                    INSERT INTO user_profiles (
+                        user_id, education_level, high_school_type, kpss_year, kpss_score, allow_general,
+                        created_at, updated_at, birth_year, has_yds, yds_score, driver_licenses
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(user_id) DO UPDATE SET
+                        education_level = excluded.education_level,
+                        high_school_type = excluded.high_school_type,
+                        kpss_year = excluded.kpss_year,
+                        kpss_score = excluded.kpss_score,
+                        allow_general = excluded.allow_general,
+                        updated_at = excluded.updated_at,
+                        birth_year = excluded.birth_year,
+                        has_yds = excluded.has_yds,
+                        yds_score = excluded.yds_score,
+                        driver_licenses = excluded.driver_licenses
+                    """,
+                    (
+                        profile.user_id,
+                        profile.education_level,
+                        profile.high_school_type,
+                        eff_kpss_year,
+                        eff_kpss_score,
+                        1 if profile.allow_general else 0,
+                        profile.created_at or now,
+                        now,
+                        profile.birth_year,
+                        has_yds_db,
+                        profile.yds_score,
+                        dl_db,
+                    ),
+                )
+            else:
+                cursor.execute(
+                    """
+                    INSERT INTO user_profiles (
+                        user_id, education_level, high_school_type, kpss_year, kpss_score, allow_general, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(user_id) DO UPDATE SET
+                        education_level = excluded.education_level,
+                        high_school_type = excluded.high_school_type,
+                        kpss_year = excluded.kpss_year,
+                        kpss_score = excluded.kpss_score,
+                        allow_general = excluded.allow_general,
+                        updated_at = excluded.updated_at
+                    """,
+                    (
+                        profile.user_id,
+                        profile.education_level,
+                        profile.high_school_type,
+                        eff_kpss_year,
+                        eff_kpss_score,
+                        1 if profile.allow_general else 0,
+                        profile.created_at or now,
+                        now,
+                    ),
+                )
 
             # Atomically replace programs and map names to assigned IDs
             cursor.execute("DELETE FROM user_programs WHERE user_id = ?", (profile.user_id,))

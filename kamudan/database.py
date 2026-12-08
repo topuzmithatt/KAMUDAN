@@ -411,3 +411,90 @@ def init_db(db_path: Path | str | None = None) -> None:
                 """
             )
             logger.info("Migration v7 applied successfully.")
+
+        # Migration v8: Optional extra profile fields, keyword filters, position notes, digests, and job change events
+        cur.execute("SELECT version FROM schema_migrations WHERE version = 8")
+        if not cur.fetchone():
+            logger.info("Applying migration v8 (extra profile fields, keyword filters, notes, digests, change events)...")
+            cur.execute("PRAGMA table_info(user_profiles)")
+            prof_cols = {col["name"] for col in cur.fetchall()}
+            if prof_cols:
+                if "birth_year" not in prof_cols:
+                    conn.execute("ALTER TABLE user_profiles ADD COLUMN birth_year INTEGER;")
+                if "has_yds" not in prof_cols:
+                    conn.execute("ALTER TABLE user_profiles ADD COLUMN has_yds INTEGER;")
+                if "yds_score" not in prof_cols:
+                    conn.execute("ALTER TABLE user_profiles ADD COLUMN yds_score REAL;")
+                if "driver_licenses" not in prof_cols:
+                    conn.execute("ALTER TABLE user_profiles ADD COLUMN driver_licenses TEXT;")
+
+            cur.execute("PRAGMA table_info(user_notification_settings)")
+            notif_cols = {col["name"] for col in cur.fetchall()}
+            if "digest_mode" not in notif_cols:
+                conn.execute(
+                    "ALTER TABLE user_notification_settings ADD COLUMN digest_mode TEXT NOT NULL DEFAULT 'off';"
+                )
+            if "last_digest_at" not in notif_cols:
+                conn.execute("ALTER TABLE user_notification_settings ADD COLUMN last_digest_at TEXT;")
+
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS user_keyword_filters (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    kind TEXT NOT NULL CHECK(kind IN ('exclude', 'prefer')),
+                    keyword TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    UNIQUE(user_id, kind, keyword),
+                    FOREIGN KEY (user_id) REFERENCES users(telegram_id) ON DELETE CASCADE
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_user_keyword_filters_user
+                    ON user_keyword_filters(user_id);
+
+                CREATE TABLE IF NOT EXISTS user_position_notes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    source_position_id TEXT NOT NULL,
+                    note TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    UNIQUE(user_id, source_position_id),
+                    FOREIGN KEY (user_id) REFERENCES users(telegram_id) ON DELETE CASCADE
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_user_position_notes_user
+                    ON user_position_notes(user_id);
+
+                CREATE TABLE IF NOT EXISTS job_change_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    source_job_id TEXT NOT NULL,
+                    change_type TEXT NOT NULL,
+                    old_value TEXT,
+                    new_value TEXT,
+                    detected_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_job_change_events_job
+                    ON job_change_events(source_job_id);
+
+                CREATE TABLE IF NOT EXISTS job_change_deliveries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    event_id INTEGER NOT NULL,
+                    notified_at TEXT NOT NULL,
+                    UNIQUE(user_id, event_id),
+                    FOREIGN KEY (user_id) REFERENCES users(telegram_id) ON DELETE CASCADE,
+                    FOREIGN KEY (event_id) REFERENCES job_change_events(id) ON DELETE CASCADE
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_job_change_deliveries_user
+                    ON job_change_deliveries(user_id);
+                """
+            )
+            conn.execute(
+                """
+                INSERT INTO schema_migrations (version, applied_at, name)
+                VALUES (8, datetime('now'), 'v8_extra_profile_filters_notes_digests_changes');
+                """
+            )
+            logger.info("Migration v8 applied successfully.")

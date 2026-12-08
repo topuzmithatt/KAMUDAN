@@ -27,6 +27,13 @@ from kamudan.config import (
 from kamudan.database import init_db
 from kamudan.handlers.bildirim_handler import bildirim_callback_handler, bildirim_command
 from kamudan.handlers.durum_handler import get_durum_conversation_handler
+from kamudan.handlers.extras_handler import (
+    get_note_conversation_handler,
+    not_command,
+    ozet_command,
+    single_position_ics_callback,
+    takvim_command,
+)
 from kamudan.handlers.help_handler import cancel_command, help_command
 from kamudan.handlers.ilanlar_handler import (
     ilanlar_callback_handler,
@@ -137,8 +144,11 @@ async def _auto_notification_loop(
 BOT_COMMANDS: list[BotCommand] = [
     BotCommand("start", "Ana menü ve profil özeti"),
     BotCommand("ilanlar", "Uygun ilanları listele (/ilanlar kelime)"),
-    BotCommand("durum", "Profilini görüntüle ve düzenle"),
-    BotCommand("bildirim", "Otomatik bildirim ve hatırlatıcı ayarları"),
+    BotCommand("ozet", "İlan özet bülteni (yeni, acil, yakın)"),
+    BotCommand("takvim", "Son başvuru takvimini indir (.ics)"),
+    BotCommand("not", "Başvuru takip notlarım"),
+    BotCommand("durum", "Profil, ek bilgiler ve kara liste"),
+    BotCommand("bildirim", "Otomatik bildirim, hatırlatıcı ve bülten"),
     BotCommand("profil", "Yeni profil oluştur / sıfırla"),
     BotCommand("yardim", "Yardım ve komut rehberi"),
     BotCommand("iptal", "Mevcut işlemi iptal et"),
@@ -198,9 +208,16 @@ def build_application(
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(get_profile_conversation_handler())
     app.add_handler(get_durum_conversation_handler())
+    app.add_handler(get_note_conversation_handler())
     app.add_handler(CommandHandler("ilanlar", ilanlar_command))
     app.add_handler(CallbackQueryHandler(ilanlar_command, pattern=r"^menu:jobs$"))
+    app.add_handler(CallbackQueryHandler(single_position_ics_callback, pattern=r"^ilan_ics:"))
     app.add_handler(CallbackQueryHandler(ilanlar_callback_handler, pattern=r"^(?:ilan_|sart:)"))
+    app.add_handler(CommandHandler("ozet", ozet_command))
+    app.add_handler(CallbackQueryHandler(ozet_command, pattern=r"^menu:ozet$"))
+    app.add_handler(CommandHandler("takvim", takvim_command))
+    app.add_handler(CallbackQueryHandler(takvim_command, pattern=r"^menu:takvim$"))
+    app.add_handler(CommandHandler("not", not_command))
     app.add_handler(CommandHandler("bildirim", bildirim_command))
     app.add_handler(CallbackQueryHandler(bildirim_callback_handler, pattern=r"^(?:bildirim:[a-z_]+|menu:bildirim)$"))
     app.add_handler(CallbackQueryHandler(start_profil_callback_handler, pattern=r"^start_profil$"))

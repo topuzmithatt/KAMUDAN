@@ -68,6 +68,10 @@ def get_main_menu_keyboard(has_profile: bool = True) -> InlineKeyboardMarkup:
         buttons = [
             [InlineKeyboardButton(text="👤 Profilimi Görüntüle / Düzenle", callback_data="menu:durum")],
             [InlineKeyboardButton(text="📢 İlanları Listele", callback_data="menu:jobs")],
+            [
+                InlineKeyboardButton(text="📰 Özet Bülteni", callback_data="menu:ozet"),
+                InlineKeyboardButton(text="📅 Takvim (.ics)", callback_data="menu:takvim"),
+            ],
             [InlineKeyboardButton(text="🔔 Bildirim Ayarları", callback_data="menu:bildirim")],
             [InlineKeyboardButton(text="ℹ️ Yardım", callback_data="menu:help")],
         ]
@@ -130,6 +134,8 @@ def get_durum_keyboard() -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="📅 KPSS Kayıtlarını Yönet", callback_data="edit:kpss")],
             [InlineKeyboardButton(text="🌐 Genel İlan İznini Değiştir", callback_data="edit:allow_gen")],
             [InlineKeyboardButton(text="🗺️ Şehir Tercihlerini Değiştir", callback_data="edit:cities")],
+            [InlineKeyboardButton(text="🪪 Ek Bilgiler (Yaş · YDS · Ehliyet)", callback_data="edit:extras")],
+            [InlineKeyboardButton(text="🚫 Kara Liste & 📌 Kurum Takibi", callback_data="edit:keywords")],
         ]
     )
 

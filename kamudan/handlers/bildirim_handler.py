@@ -23,6 +23,12 @@ def _build_bildirim_view(user_id: int, db_path: str | None = None) -> tuple[str,
     status_badge = "🔔 <b>AÇIK</b>" if settings.enabled else "🔕 <b>KAPALI</b>"
     uncertain_badge = "Açık" if settings.include_uncertain else "Kapalı"
     deadline_badge = "Açık" if settings.remind_deadline else "Kapalı"
+    digest_labels = {
+        "off": "Kapalı",
+        "daily": "Günlük (20:00)",
+        "weekly": "Haftalık (Pazar 20:00)",
+    }
+    digest_badge = digest_labels.get(settings.digest_mode, "Kapalı")
     if AUTO_NOTIFY_ENABLED:
         fetch_note = "canlı Kariyer Kapısı + DB" if AUTO_FETCH_LIVE else "DB"
         sched_line = f"⏱️ <b>Otomatik Kontrol:</b> Her {AUTO_NOTIFY_INTERVAL_MINUTES} dakikada bir ({fetch_note})"
@@ -34,10 +40,11 @@ def _build_bildirim_view(user_id: int, db_path: str | None = None) -> tuple[str,
         f"• <b>Durum:</b> {status_badge}\n"
         f"• <b>Doğrulanamayan (🟡) İlanları Bildir:</b> {uncertain_badge}\n"
         f"• <b>Son 48 Saat Hatırlatıcısı (⏰):</b> {deadline_badge}\n"
+        f"• <b>Özet Bülteni (📰):</b> {digest_badge}\n"
         f"• <b>Daha Önce Bildirilen Pozisyon:</b> {delivered_count}\n"
         f"{sched_line}\n\n"
-        "Bildirimler açıkken profilinizle yeni eşleşen aktif bir ilan sisteme girdiğinde veya "
-        "eşleşen/kaydedilen bir ilanın son başvurusuna 48 saat kaldığında size yalnızca bir kez haber verilir."
+        "Bildirimler açıkken yeni eşleşen ilanlar, son 48 saat hatırlatıcıları ve ilan değişiklikleri "
+        "(süre uzatma / kontenjan güncellemesi) otomatik iletilir."
     )
 
     toggle_label = "🔕 Bildirimleri Kapat" if settings.enabled else "🔔 Bildirimleri Aç"
@@ -51,12 +58,14 @@ def _build_bildirim_view(user_id: int, db_path: str | None = None) -> tuple[str,
         if settings.remind_deadline
         else "⏰ Son 48 Saat Hatırlatıcı: Kapalı"
     )
+    digest_btn_label = f"📰 Özet Bülteni: {digest_badge}"
 
     keyboard = InlineKeyboardMarkup(
         [
             [InlineKeyboardButton(toggle_label, callback_data="bildirim:toggle")],
             [InlineKeyboardButton(uncertain_label, callback_data="bildirim:toggle_uncertain")],
             [InlineKeyboardButton(deadline_label, callback_data="bildirim:toggle_deadline")],
+            [InlineKeyboardButton(digest_btn_label, callback_data="bildirim:cycle_digest")],
             [InlineKeyboardButton("🧪 Test Bildirimi Gönder", callback_data="bildirim:test")],
             [InlineKeyboardButton("🔄 Şimdi Yeni İlanları Kontrol Et", callback_data="bildirim:check_now")],
             [InlineKeyboardButton("🗑️ Bildirim Geçmişini Sıfırla", callback_data="bildirim:reset")],
@@ -148,6 +157,21 @@ async def bildirim_callback_handler(update: Update, context: ContextTypes.DEFAUL
         await query.edit_message_text(text, reply_markup=keyboard, parse_mode="HTML")
         return
 
+    if data == "bildirim:cycle_digest":
+        current = repo.get_settings(user.id)
+        order = ("off", "weekly", "daily")
+        nxt = order[(order.index(current.digest_mode) + 1) % len(order)] if current.digest_mode in order else "weekly"
+        updated = repo.set_settings(user.id, digest_mode=nxt)
+        msg_map = {
+            "off": "Otomatik özet bülteni kapatıldı.",
+            "weekly": "Haftalık özet bülteni (Pazar 20:00) açıldı.",
+            "daily": "Günlük özet bülteni (Her gün 20:00) açıldı.",
+        }
+        await query.answer(msg_map[updated.digest_mode])
+        text, keyboard = _build_bildirim_view(user.id)
+        await query.edit_message_text(text, reply_markup=keyboard, parse_mode="HTML")
+        return
+
     if data == "bildirim:test":
         await query.answer("Test bildirimi hazırlanıyor...")
         sent = await svc.send_test_notification(context.bot, user.id)
@@ -158,18 +182,23 @@ async def bildirim_callback_handler(update: Update, context: ContextTypes.DEFAUL
         return
 
     if data == "bildirim:check_now":
-        await query.answer("Yeni ilanlar ve son başvurular kontrol ediliyor...")
+        await query.answer("Yeni ilanlar, son başvurular ve değişiklikler kontrol ediliyor...")
         sent_count = await svc.dispatch_for_user(context.bot, user.id)
         reminder_count = await svc.dispatch_deadline_reminders_for_user(context.bot, user.id)
+        change_count = await svc.dispatch_job_change_notifications_for_user(context.bot, user.id)
         parts_msg = []
         if sent_count > 0:
             parts_msg.append(f"{sent_count} yeni uygun pozisyon bildirimi")
         if reminder_count > 0:
             parts_msg.append(f"{reminder_count} son başvuru hatırlatıcısı")
+        if change_count > 0:
+            parts_msg.append(f"{change_count} ilan değişiklik bildirimi")
         if parts_msg:
             await query.message.reply_text(f"✅ {' ve '.join(parts_msg)} gönderildi.")
         else:
-            await query.message.reply_text("ℹ️ Şu an daha önce bildirilmemiş yeni bir eşleşen ilan veya yaklaşan son başvuru bulunmuyor.")
+            await query.message.reply_text(
+                "ℹ️ Şu an daha önce bildirilmemiş yeni bir eşleşen ilan, değişiklik veya yaklaşan son başvuru bulunmuyor."
+            )
         text, keyboard = _build_bildirim_view(user.id)
         try:
             await query.edit_message_text(text, reply_markup=keyboard, parse_mode="HTML")

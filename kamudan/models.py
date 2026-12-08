@@ -63,6 +63,10 @@ class User:
     last_name: str | None = None
     created_at: str | None = None
     updated_at: str | None = None
+    birth_year: int | None = None
+    has_yds: bool | None = None  # None=belirtilmedi, False=YDS yok, True=var
+    yds_score: float | None = None
+    driver_licenses: list[str] | None = None  # None=belirtilmedi, []=ehliyet yok, ["B", ...]=sınıflar
     is_active: bool = True
 
 
@@ -125,6 +129,10 @@ class Profile:
     kpss_records: list[UserKPSS] = field(default_factory=list)
     created_at: str | None = None
     updated_at: str | None = None
+    birth_year: int | None = None
+    has_yds: bool | None = None  # None=belirtilmedi, False=YDS yok, True=var
+    yds_score: float | None = None
+    driver_licenses: list[str] | None = None  # None=belirtilmedi, []=ehliyet yok, ["B", ...]=sınıflar
 
     def __post_init__(self) -> None:
         if not self.kpss_records and self.kpss_year is not None:
@@ -222,6 +230,10 @@ class Job:
     id: int | None = None
     created_at: str | None = None
     updated_at: str | None = None
+    birth_year: int | None = None
+    has_yds: bool | None = None  # None=belirtilmedi, False=YDS yok, True=var
+    yds_score: float | None = None
+    driver_licenses: list[str] | None = None  # None=belirtilmedi, []=ehliyet yok, ["B", ...]=sınıflar
     positions: list[JobPosition] = field(default_factory=list)
     ilan_no: str | None = None
     ilan_turu: str | None = None
@@ -243,6 +255,7 @@ class MatchResult:
     explanation: str = ""
     is_general_quota_disallowed: bool = False
     evidence_notes: list[str] = field(default_factory=list)
+    near_miss_reasons: list[str] = field(default_factory=list)
 
     @property
     def conflicting_fields(self) -> list[str]:

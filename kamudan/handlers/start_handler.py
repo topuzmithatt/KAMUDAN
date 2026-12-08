@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import logging
 from telegram import Update
 from telegram.ext import ContextTypes
@@ -57,6 +58,22 @@ def format_profile_summary(profile) -> str:
         lines.append(f"• *Şehir Tercihi:* {c_names}")
     else:
         lines.append("• *Şehir Tercihi:* Belirtilmedi")
+
+    if getattr(profile, "birth_year", None) is not None:
+        age = datetime.date.today().year - int(profile.birth_year)
+        lines.append(f"• *Doğum Yılı:* {profile.birth_year} ({age} yaş)")
+    if getattr(profile, "has_yds", None) is not None:
+        if profile.has_yds is False:
+            lines.append("• *YDS / YÖKDİL:* Yok")
+        elif profile.yds_score is not None:
+            lines.append(f"• *YDS / YÖKDİL:* {profile.yds_score:.1f}")
+        else:
+            lines.append("• *YDS / YÖKDİL:* Var (Puan belirtilmedi)")
+    if getattr(profile, "driver_licenses", None) is not None:
+        if len(profile.driver_licenses) == 0:
+            lines.append("• *Sürücü Belgesi (Ehliyet):* Yok")
+        else:
+            lines.append(f"• *Sürücü Belgesi (Ehliyet):* {', '.join(profile.driver_licenses)}")
 
     return "\n".join(lines)
 

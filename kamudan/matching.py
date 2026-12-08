@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import json
 import logging
 import re
@@ -78,6 +79,104 @@ def _handle_c_clause_candidate(
         evidence_notes.append("İlanın (c) bendi kapsamında olabilir; ilan metnini okuyun.")
 
 
+_YDS_LEVEL_SCORE_MAP = {
+    "A": 90.0,
+    "B": 80.0,
+    "C": 70.0,
+    "D": 60.0,
+    "E": 50.0,
+}
+
+_DRIVER_LICENSE_B_IMPLIED = frozenset({"BE", "C", "CE", "C1", "C1E", "D", "DE", "D1", "D1E", "E"})
+_KNOWN_LICENSE_CLASSES = frozenset({"A", "A1", "A2", "B", "BE", "C", "C1", "C1E", "CE", "D", "D1", "D1E", "DE", "E", "F", "G", "M"})
+
+
+def extract_max_age_requirement(text: str) -> int | None:
+    """Extract maximum age threshold (e.g. 35) from Turkish job condition text."""
+    if not text:
+        return None
+    patterns = [
+        r"(?:en\s+fazla|azami)\s+(\d{2})\s*yaş",
+        r"(\d{2})\s*yaş(?:ını|indan|ından)\s*(?:doldurmamış|gün\s+almamış|bitirmemiş|aşmamış|büyük\s+olmamak)",
+        r"(\d{2})\s*yaş\s*(?:sınırı|ve\s+altı|altında)",
+    ]
+    for pat in patterns:
+        m = re.search(pat, text, re.IGNORECASE)
+        if m:
+            val = int(m.group(1))
+            if 18 <= val <= 65:
+                return val
+    return None
+
+
+def extract_yds_requirement(text: str) -> tuple[bool, float | None]:
+    """Detect whether YDS/YÖKDİL/e-YDS is required and optional minimum score."""
+    if not text:
+        return False, None
+    if not re.search(r"\b(?:YDS|YÖKDİL|e-?YDS|YOKDIL)\b", text, re.IGNORECASE):
+        return False, None
+    # Ignore explicit "YDS aranmaz / şartı yoktur"
+    if re.search(r"\b(?:YDS|YÖKDİL|e-?YDS)\b[^.\n]{0,40}\b(?:aranmaz|aranmamaktadır|şartı\s+yoktur|gerekmemektedir)\b", text, re.IGNORECASE):
+        return False, None
+
+    # Numeric minimum score near YDS
+    m_num = re.search(
+        r"(?:YDS|YÖKDİL|e-?YDS|YOKDIL)[^.\n]{0,80}?(?:en\s+az\s+)?(\d{2,3})(?:[.,](\d+))?\s*(?:puan|ve\s+üzeri|üzerinde|puanından)?",
+        text,
+        re.IGNORECASE,
+    )
+    if m_num:
+        raw_num = m_num.group(1) + (("." + m_num.group(2)) if m_num.group(2) else "")
+        try:
+            score = float(raw_num)
+            if 30.0 <= score <= 100.0:
+                return True, score
+        except ValueError:
+            pass
+
+    # Letter grade (A/B/C/D/E düzeyi)
+    m_lvl = re.search(
+        r"(?:YDS|YÖKDİL|e-?YDS|YOKDIL)[^.\n]{0,80}?\(([A-E])\)|\b([A-E])\s*düzey(?:inde|i)\b",
+        text,
+        re.IGNORECASE,
+    )
+    if m_lvl:
+        grade = (m_lvl.group(1) or m_lvl.group(2) or "").upper()
+        if grade in _YDS_LEVEL_SCORE_MAP:
+            return True, _YDS_LEVEL_SCORE_MAP[grade]
+
+    return True, None
+
+
+def extract_driver_license_requirement(title: str, text: str) -> tuple[bool, set[str]]:
+    """Detect driver's license requirement and acceptable classes (e.g. {'B'}, {'D', 'E'})."""
+    combined = f"{title or ''} {text or ''}"
+    classes: set[str] = set()
+
+    # Match phrases like "B sınıfı sürücü belgesi", "D veya E sınıfı ehliyet", "(B) sınıfı sürücü"
+    for m in re.finditer(
+        r"([A-Z0-9,\s/\(\)veya]+?)\s*sınıfı\s*(?:sürücü\s*belge|ehliyet)",
+        combined,
+        re.IGNORECASE,
+    ):
+        snippet = m.group(1)[-35:]
+        for tok in re.findall(r"\b([A-GM][12]?E?)\b", snippet.upper()):
+            if tok in _KNOWN_LICENSE_CLASSES:
+                classes.add(tok)
+
+    if classes:
+        return True, classes
+
+    if re.search(r"\b(?:sürücü\s+belge\w*|ehliyet\w*)\b", combined, re.IGNORECASE):
+        if not re.search(r"(?:ehliyet|sürücü\s+belge\w*)\s+(?:aranmaz|gerekmez|şartı\s+yok)", combined, re.IGNORECASE):
+            return True, set()
+
+    if "şoför" in (title or "").lower() or "sofor" in (title or "").lower():
+        return True, {"B"}
+
+    return False, set()
+
+
 def _collect_position_clause_text(position: JobPosition, gen_conds: dict[str, Any]) -> str:
     """Collect cleaned text fields from a position for deterministic clause inspection."""
     parts: list[str] = []
@@ -92,6 +191,8 @@ def _collect_position_clause_text(position: JobPosition, gen_conds: dict[str, An
     for item in getattr(position, "uncontrolled_conditions", None) or []:
         if isinstance(item, str) and item.strip():
             parts.append(item)
+        elif hasattr(item, "raw_text") and getattr(item, "raw_text", None):
+            parts.append(str(item.raw_text))
     return " ".join(parts)
 
 
@@ -205,12 +306,35 @@ class MatchingEngine:
             evidence_notes=evidence_notes,
         )
 
+        # ---------------- 4b. Optional Extra Profile Fields (Age / YDS / Driver License) ----------------
+        near_miss_candidates: list[str] = []
+        self._evaluate_extra_requirements(
+            profile=profile,
+            position=position,
+            gen_conds=gen_conds,
+            uncontrolled_conditions=uncontrolled_conditions,
+            matched_fields=matched_fields,
+            conflicted_fields=conflicted_fields,
+            evidence_notes=evidence_notes,
+            near_miss_candidates=near_miss_candidates,
+        )
+
         # ---------------- 5. Overall Status Decision ----------------
         status = self._decide_overall_status(
             position=position,
             conflicted_fields=conflicted_fields,
             uncertain_fields=uncertain_fields,
             matched_fields=matched_fields,
+        )
+
+        # ---------------- 5b. Near-miss ("... olsaydı başvurabilirdin") ----------------
+        near_miss_reasons = self._build_near_miss_reasons(
+            profile=profile,
+            position=position,
+            status=status,
+            conflicted_fields=conflicted_fields,
+            uncertain_fields=uncertain_fields,
+            near_miss_candidates=near_miss_candidates,
         )
 
         # ---------------- 6. User Explanation ("Kesinlikle uygun" ASLA yazılmayacak) ----------------
@@ -234,6 +358,7 @@ class MatchingEngine:
             explanation=explanation,
             is_general_quota_disallowed=is_general_quota_disallowed,
             evidence_notes=evidence_notes,
+            near_miss_reasons=near_miss_reasons,
         )
 
     def _evaluate_education(
@@ -742,6 +867,128 @@ class MatchingEngine:
 
         return False, False
 
+    def _evaluate_extra_requirements(
+        self,
+        profile: Profile,
+        position: JobPosition,
+        gen_conds: dict[str, Any],
+        uncontrolled_conditions: list[Any],
+        matched_fields: list[str],
+        conflicted_fields: list[str],
+        evidence_notes: list[str],
+        near_miss_candidates: list[str],
+    ) -> None:
+        """Evaluate optional profile fields (Age, YDS/YÖKDİL, Driver's License) when user provided them."""
+        if (
+            getattr(profile, "birth_year", None) is None
+            and getattr(profile, "has_yds", None) is None
+            and getattr(profile, "driver_licenses", None) is None
+        ):
+            return
+
+        clause_text = _collect_position_clause_text(position, gen_conds)
+        extra_chunks = [clause_text]
+        for uc in uncontrolled_conditions:
+            if isinstance(uc, str):
+                extra_chunks.append(uc)
+            elif hasattr(uc, "raw_text") and uc.raw_text:
+                extra_chunks.append(str(uc.raw_text))
+        full_text = " ".join(c for c in extra_chunks if c)
+        full_title = f"{getattr(position, 'advertisement_title', '') or ''} {position.title or ''}".strip()
+
+        # 1. Age requirement
+        if profile.birth_year is not None:
+            max_age = extract_max_age_requirement(full_text)
+            if max_age is not None:
+                user_age = datetime.date.today().year - int(profile.birth_year)
+                if user_age > max_age:
+                    conflicted_fields.append("age")
+                    evidence_notes.append(f"İlan en fazla {max_age} yaş şartı arıyor (profil yaşı: {user_age}).")
+                    near_miss_candidates.append(f"En fazla {max_age} yaş şartını sağlasaydınız başvurabilirdiniz")
+                else:
+                    matched_fields.append("age")
+
+        # 2. YDS / YÖKDİL requirement
+        if profile.has_yds is not None:
+            req_yds, min_yds = extract_yds_requirement(full_text)
+            if req_yds:
+                if profile.has_yds is False:
+                    conflicted_fields.append("yds")
+                    if min_yds is not None:
+                        evidence_notes.append(f"İlan YDS/YÖKDİL en az {min_yds:.0f} puan istiyor, profilinizde YDS yok.")
+                        near_miss_candidates.append(
+                            f"YDS/YÖKDİL en az {min_yds:.0f} puanınız olsaydı başvurabilirdiniz"
+                        )
+                    else:
+                        evidence_notes.append("İlan YDS/YÖKDİL puanı istiyor, profilinizde YDS yok.")
+                        near_miss_candidates.append("YDS/YÖKDİL puanınız olsaydı başvurabilirdiniz")
+                else:
+                    if min_yds is not None and profile.yds_score is not None and profile.yds_score < min_yds:
+                        conflicted_fields.append("yds")
+                        evidence_notes.append(
+                            f"İlan YDS/YÖKDİL en az {min_yds:.0f} istiyor, puanınız {profile.yds_score:.1f}."
+                        )
+                        near_miss_candidates.append(
+                            f"YDS/YÖKDİL puanınız en az {min_yds:.0f} olsaydı başvurabilirdiniz (mevcut: {profile.yds_score:.1f})"
+                        )
+                    else:
+                        matched_fields.append("yds")
+
+        # 3. Driver's license requirement
+        if profile.driver_licenses is not None:
+            req_dl, req_classes = extract_driver_license_requirement(full_title, full_text)
+            if req_dl:
+                user_dl = {c.strip().upper() for c in profile.driver_licenses if c.strip()}
+                effective_dl = set(user_dl)
+                if user_dl & _DRIVER_LICENSE_B_IMPLIED:
+                    effective_dl.add("B")
+
+                satisfied = (not req_classes and bool(effective_dl)) or bool(req_classes & effective_dl)
+                if not satisfied:
+                    conflicted_fields.append("driver_license")
+                    if req_classes:
+                        cls_str = " veya ".join(sorted(req_classes))
+                        evidence_notes.append(f"İlan {cls_str} sınıfı sürücü belgesi istiyor.")
+                        near_miss_candidates.append(f"{cls_str} sınıfı ehliyetiniz olsaydı başvurabilirdiniz")
+                    else:
+                        evidence_notes.append("İlan sürücü belgesi (ehliyet) şartı arıyor.")
+                        near_miss_candidates.append("Sürücü belgeniz (ehliyet) olsaydı başvurabilirdiniz")
+                else:
+                    matched_fields.append("driver_license")
+
+    def _build_near_miss_reasons(
+        self,
+        profile: Profile,
+        position: JobPosition,
+        status: MatchingStatus,
+        conflicted_fields: list[str],
+        uncertain_fields: list[str],
+        near_miss_candidates: list[str],
+    ) -> list[str]:
+        """Build '... olsaydı başvurabilirdin' reasons when only extra requirements or a small KPSS gap failed."""
+        if status != MatchingStatus.UYUMSUZ or uncertain_fields:
+            return []
+        core_blockers = {"education", "education_level", "no_higher_education", "city", "allow_general", "kpss"}
+        if set(conflicted_fields) & core_blockers:
+            return []
+
+        reasons = list(near_miss_candidates)
+        if "kpss_score" in conflicted_fields and position.kpss_min_score is not None:
+            best_score: float | None = None
+            for rec in profile.kpss_records:
+                if rec.kpss_score is not None:
+                    if position.kpss_type and rec.kpss_type and rec.kpss_type.upper() != position.kpss_type.upper():
+                        continue
+                    if best_score is None or rec.kpss_score > best_score:
+                        best_score = rec.kpss_score
+            if best_score is not None:
+                gap = position.kpss_min_score - best_score
+                if 0 < gap <= 10.0:
+                    reasons.append(
+                        f"KPSS puanınız {gap:.2f} puan daha yüksek (en az {position.kpss_min_score:.2f}) olsaydı başvurabilirdiniz"
+                    )
+        return reasons
+
     def _build_explanation(
         self,
         status: MatchingStatus,
@@ -796,6 +1043,12 @@ class MatchingEngine:
                 reasons.append("Şehir tercihleriniz dışındadır")
             if "allow_general" in conflicted_fields:
                 reasons.append("Genel ilan tercihi: gizli")
+            if "age" in conflicted_fields:
+                reasons.append("Yaş şartı karşılanmıyor")
+            if "yds" in conflicted_fields:
+                reasons.append("YDS/YÖKDİL şartı karşılanmıyor")
+            if "driver_license" in conflicted_fields:
+                reasons.append("Sürücü belgesi (ehliyet) şartı karşılanmıyor")
             reason_str = ", ".join(reasons) if reasons else ", ".join(conflicted_fields)
             parts.append(f"Profiliniz bu pozisyonun şartlarıyla uyuşmamaktadır ({reason_str}).")
         elif status == MatchingStatus.BELIRSIZ:

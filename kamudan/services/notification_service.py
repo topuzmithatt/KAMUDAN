@@ -14,19 +14,25 @@ from telegram.error import Forbidden, TelegramError
 from kamudan.database import get_db_connection
 from kamudan.handlers.ilanlar_handler import (
     IlanlarService,
+    _is_job_recent,
     build_position_action_buttons,
     clean_display_title,
     extract_job_links_and_meta,
     format_turkish_date,
+    matches_any_keyword,
 )
 from kamudan.models import Job, JobPosition, MatchingStatus, MatchResult
 from kamudan.repositories.position_action_repository import (
     PositionActionRepository,
     position_action_key,
 )
+from kamudan.repositories.user_extras_repository import JobChangeEvent, UserExtrasRepository
 from kamudan.repositories.user_repository import UserRepository
 
 logger = logging.getLogger(__name__)
+
+
+VALID_DIGEST_MODES = ("off", "daily", "weekly")
 
 
 @dataclass(slots=True)
@@ -37,6 +43,8 @@ class NotificationSettings:
     enabled: bool = False
     include_uncertain: bool = False
     remind_deadline: bool = True
+    digest_mode: str = "off"  # 'off', 'daily', 'weekly'
+    last_digest_at: str | None = None
     updated_at: str | None = None
 
 
@@ -52,13 +60,14 @@ class NotificationRepository:
             cur.execute("PRAGMA table_info(user_notification_settings)")
             cols = {c["name"] for c in cur.fetchall()}
             has_remind = "remind_deadline" in cols
-            select_cols = (
-                "user_id, enabled, include_uncertain, remind_deadline, updated_at"
-                if has_remind
-                else "user_id, enabled, include_uncertain, updated_at"
-            )
+            has_digest = "digest_mode" in cols
+            select_cols = ["user_id", "enabled", "include_uncertain", "updated_at"]
+            if has_remind:
+                select_cols.append("remind_deadline")
+            if has_digest:
+                select_cols.extend(["digest_mode", "last_digest_at"])
             cur.execute(
-                f"SELECT {select_cols} FROM user_notification_settings WHERE user_id = ?",
+                f"SELECT {', '.join(select_cols)} FROM user_notification_settings WHERE user_id = ?",
                 (user_id,),
             )
             row = cur.fetchone()
@@ -68,12 +77,15 @@ class NotificationRepository:
                     enabled=False,
                     include_uncertain=False,
                     remind_deadline=True,
+                    digest_mode="off",
                 )
             return NotificationSettings(
                 user_id=row["user_id"],
                 enabled=bool(row["enabled"]),
                 include_uncertain=bool(row["include_uncertain"]),
                 remind_deadline=bool(row["remind_deadline"]) if has_remind else True,
+                digest_mode=str(row["digest_mode"] or "off") if has_digest else "off",
+                last_digest_at=row["last_digest_at"] if has_digest else None,
                 updated_at=row["updated_at"],
             )
 
@@ -83,33 +95,73 @@ class NotificationRepository:
         enabled: bool | None = None,
         include_uncertain: bool | None = None,
         remind_deadline: bool | None = None,
+        digest_mode: str | None = None,
+        last_digest_at: str | None = None,
     ) -> NotificationSettings:
         current = self.get_settings(user_id)
         new_enabled = current.enabled if enabled is None else bool(enabled)
         new_uncertain = current.include_uncertain if include_uncertain is None else bool(include_uncertain)
         new_remind = current.remind_deadline if remind_deadline is None else bool(remind_deadline)
+        new_digest = current.digest_mode if digest_mode is None else (
+            digest_mode if digest_mode in VALID_DIGEST_MODES else "off"
+        )
+        new_last_digest = current.last_digest_at if last_digest_at is None else last_digest_at
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         with get_db_connection(self.db_path) as conn:
-            conn.execute(
-                """
-                INSERT INTO user_notification_settings (user_id, enabled, include_uncertain, remind_deadline, updated_at)
-                VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT(user_id) DO UPDATE SET
-                    enabled = excluded.enabled,
-                    include_uncertain = excluded.include_uncertain,
-                    remind_deadline = excluded.remind_deadline,
-                    updated_at = excluded.updated_at
-                """,
-                (user_id, int(new_enabled), int(new_uncertain), int(new_remind), now_iso),
-            )
+            cur = conn.cursor()
+            cur.execute("PRAGMA table_info(user_notification_settings)")
+            cols = {c["name"] for c in cur.fetchall()}
+            if "digest_mode" in cols:
+                conn.execute(
+                    """
+                    INSERT INTO user_notification_settings
+                        (user_id, enabled, include_uncertain, remind_deadline, digest_mode, last_digest_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(user_id) DO UPDATE SET
+                        enabled = excluded.enabled,
+                        include_uncertain = excluded.include_uncertain,
+                        remind_deadline = excluded.remind_deadline,
+                        digest_mode = excluded.digest_mode,
+                        last_digest_at = excluded.last_digest_at,
+                        updated_at = excluded.updated_at
+                    """,
+                    (user_id, int(new_enabled), int(new_uncertain), int(new_remind), new_digest, new_last_digest, now_iso),
+                )
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO user_notification_settings (user_id, enabled, include_uncertain, remind_deadline, updated_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(user_id) DO UPDATE SET
+                        enabled = excluded.enabled,
+                        include_uncertain = excluded.include_uncertain,
+                        remind_deadline = excluded.remind_deadline,
+                        updated_at = excluded.updated_at
+                    """,
+                    (user_id, int(new_enabled), int(new_uncertain), int(new_remind), now_iso),
+                )
         return NotificationSettings(
             user_id=user_id,
             enabled=new_enabled,
             include_uncertain=new_uncertain,
             remind_deadline=new_remind,
+            digest_mode=new_digest,
+            last_digest_at=new_last_digest,
             updated_at=now_iso,
         )
+
+    def list_digest_user_ids(self) -> list[int]:
+        with get_db_connection(self.db_path, read_only=True) as conn:
+            cur = conn.cursor()
+            cur.execute("PRAGMA table_info(user_notification_settings)")
+            cols = {c["name"] for c in cur.fetchall()}
+            if "digest_mode" not in cols:
+                return []
+            cur.execute(
+                "SELECT user_id FROM user_notification_settings WHERE digest_mode IN ('daily', 'weekly') ORDER BY user_id"
+            )
+            return [int(r["user_id"]) for r in cur.fetchall()]
 
     def list_enabled_user_ids(self) -> list[int]:
         with get_db_connection(self.db_path, read_only=True) as conn:
@@ -337,13 +389,50 @@ def _hours_until_deadline(
     return (end_dt - ref).total_seconds() / 3600.0
 
 
+def format_job_change_message(job: Job, event: JobChangeEvent) -> str:
+    """Format a Telegram alert when a tracked/matched job's deadline or quota changes."""
+    inst = (job.institution or "belirtilmemiş").strip()
+    title = clean_display_title(job.title)
+    ilan_url, basvuru_url, edevlet_url, iln_no = extract_job_links_and_meta(job)
+
+    if event.change_type == "deadline_changed":
+        banner = "🔄 <b>İLAN GÜNCELLENDİ — SON BAŞVURU TARİHİ DEĞİŞTİ!</b>"
+        old_s = format_turkish_date(event.old_value)
+        new_s = format_turkish_date(event.new_value)
+        diff_line = f"📅 <b>Son Başvuru:</b> {html.escape(old_s)} ➡️ <b>{html.escape(new_s)}</b>"
+    else:
+        banner = "🔄 <b>İLAN GÜNCELLENDİ — KONTENJAN DEĞİŞTİ!</b>"
+        diff_line = f"👥 <b>Toplam Kontenjan:</b> {html.escape(str(event.old_value or '-'))} ➡️ <b>{html.escape(str(event.new_value or '-'))}</b>"
+
+    lines = [
+        banner,
+        "━━━━━━━━━━━━━━━━━━━━━",
+        f"📌 <b>{html.escape(title)}</b>",
+    ]
+    if iln_no:
+        lines.append(f"🆔 <b>İlan No:</b> {html.escape(iln_no)}")
+    lines.extend(
+        [
+            f"🏢 <b>Kurum:</b> {html.escape(inst)}",
+            diff_line,
+            f'🔗 <a href="{html.escape(ilan_url, quote=True)}">İlan Sayfası</a>',
+        ]
+    )
+    if edevlet_url:
+        lines.append(f'🔗 <a href="{html.escape(edevlet_url, quote=True)}">e-Devlet Başvurusu</a>')
+    elif basvuru_url:
+        lines.append(f'🔗 <a href="{html.escape(basvuru_url, quote=True)}">Başvuru Bağlantısı</a>')
+    return "\n".join(lines)
+
+
 class NotificationService:
-    """Evaluates pending active job notifications per user and dispatches them via Telegram Bot API."""
+    """Evaluates pending active job notifications, deadline reminders, job changes, and digests."""
 
     def __init__(self, db_path: str | None = None) -> None:
         self.db_path = db_path
         self.notif_repo = NotificationRepository(db_path)
         self.action_repo = PositionActionRepository(db_path)
+        self.extras_repo = UserExtrasRepository(db_path)
         self.user_repo = UserRepository(db_path)
         self.ilanlar_service = IlanlarService(db_path)
 
@@ -352,7 +441,7 @@ class NotificationService:
         user_id: int,
         now: datetime.datetime | None = None,
     ) -> list[tuple[Job, JobPosition, MatchResult]]:
-        """Return active matched (and optionally uncertain) non-hidden positions not yet delivered."""
+        """Return active matched (and optionally uncertain) non-hidden, non-blacklisted positions not yet delivered."""
         profile = self.user_repo.get_profile(user_id)
         if not profile:
             return []
@@ -360,6 +449,10 @@ class NotificationService:
         settings = self.notif_repo.get_settings(user_id)
         already_sent = self.notif_repo.get_notified_position_ids(user_id)
         hidden_keys = self.action_repo.get_user_actions(user_id)["hidden"]
+        try:
+            exclude_kws = self.extras_repo.get_keyword_filters(user_id)["exclude"]
+        except Exception:
+            exclude_kws = []
 
         matched, unverified, _, _, _ = self.ilanlar_service.evaluate_all_jobs(profile, now=now)
 
@@ -370,7 +463,7 @@ class NotificationService:
         pending: list[tuple[Job, JobPosition, MatchResult]] = []
         for job, pos, res in candidates:
             pos_key = position_action_key(job, pos)
-            if pos_key in hidden_keys or pos_key in already_sent:
+            if pos_key in hidden_keys or pos_key in already_sent or matches_any_keyword(job, pos, exclude_kws):
                 continue
             pending.append((job, pos, res))
         return pending
@@ -382,7 +475,7 @@ class NotificationService:
         now: datetime.datetime | None = None,
         reminder_window: str = "48h",
     ) -> list[tuple[Job, JobPosition, float]]:
-        """Find matched or saved positions closing within hours_ahead not yet reminded, hidden, or applied."""
+        """Find matched or saved positions closing within hours_ahead not yet reminded, hidden, blacklisted, or applied."""
         profile = self.user_repo.get_profile(user_id)
         if not profile:
             return []
@@ -396,6 +489,10 @@ class NotificationService:
         saved_keys = actions["saved"]
         hidden_keys = actions["hidden"]
         applied_keys = actions["applied"]
+        try:
+            exclude_kws = self.extras_repo.get_keyword_filters(user_id)["exclude"]
+        except Exception:
+            exclude_kws = []
 
         matched, unverified, incompatible, _, _ = self.ilanlar_service.evaluate_all_jobs(profile, now=now)
 
@@ -403,7 +500,7 @@ class NotificationService:
         candidates: list[tuple[Job, JobPosition]] = []
         for job, pos, _ in matched:
             k = position_action_key(job, pos)
-            if k not in seen_keys:
+            if k not in seen_keys and not matches_any_keyword(job, pos, exclude_kws):
                 seen_keys.add(k)
                 candidates.append((job, pos))
         # Also include explicitly saved (⭐) positions even if uncertain/other
@@ -514,13 +611,223 @@ class NotificationService:
 
         return sent
 
+    async def dispatch_job_change_notifications_for_user(
+        self,
+        bot: Any,
+        user_id: int,
+        now: datetime.datetime | None = None,
+        max_per_run: int = 10,
+    ) -> int:
+        """Notify user about deadline extensions or quota changes on matched, saved, or applied jobs."""
+        profile = self.user_repo.get_profile(user_id)
+        if not profile:
+            return 0
+        try:
+            events = self.extras_repo.list_unnotified_change_events(user_id)
+        except Exception:
+            return 0
+        if not events:
+            return 0
+
+        actions = self.action_repo.get_user_actions(user_id)
+        tracked_pos_keys = actions["saved"] | actions["applied"]
+        hidden_keys = actions["hidden"]
+        matched, unverified, incompatible, _, _ = self.ilanlar_service.evaluate_all_jobs(profile, now=now)
+
+        relevant_jobs: dict[str, Job] = {}
+        for job, pos, _ in matched:
+            if position_action_key(job, pos) not in hidden_keys:
+                relevant_jobs[job.source_job_id] = job
+        for job, pos, _ in (unverified + incompatible):
+            if position_action_key(job, pos) in tracked_pos_keys:
+                relevant_jobs[job.source_job_id] = job
+
+        sent = 0
+        for ev in events:
+            if sent >= max_per_run:
+                break
+            job = relevant_jobs.get(ev.source_job_id)
+            if job is None:
+                continue
+            text = format_job_change_message(job, ev)
+            try:
+                await bot.send_message(
+                    chat_id=user_id,
+                    text=text,
+                    parse_mode="HTML",
+                    disable_web_page_preview=True,
+                )
+                self.extras_repo.record_change_delivery(user_id, ev.id)
+                sent += 1
+            except Forbidden:
+                logger.warning("User %s blocked the bot; disabling automatic notifications.", user_id)
+                self.notif_repo.set_settings(user_id, enabled=False)
+                break
+            except TelegramError as exc:
+                logger.warning("Job change notification failed for user %s: %s", user_id, type(exc).__name__)
+                break
+        return sent
+
+    def build_digest_message(
+        self,
+        user_id: int,
+        now: datetime.datetime | None = None,
+        title_banner: str = "📰 <b>KAMUDAN İLAN ÖZET BÜLTENİ</b>",
+    ) -> tuple[str, InlineKeyboardMarkup] | None:
+        """Build a concise executive digest covering matches, new jobs, urgent deadlines, and near-misses."""
+        profile = self.user_repo.get_profile(user_id)
+        if not profile:
+            return None
+
+        matched, unverified, incompatible, _, _ = self.ilanlar_service.evaluate_all_jobs(profile, now=now)
+        actions = self.action_repo.get_user_actions(user_id)
+        hidden_keys = actions["hidden"]
+        saved_keys = actions["saved"]
+        applied_keys = actions["applied"]
+        try:
+            exclude_kws = self.extras_repo.get_keyword_filters(user_id)["exclude"]
+        except Exception:
+            exclude_kws = []
+
+        visible_matched = [
+            (j, p, r)
+            for j, p, r in matched
+            if position_action_key(j, p) not in hidden_keys and not matches_any_keyword(j, p, exclude_kws)
+        ]
+        visible_unverified = [
+            (j, p, r)
+            for j, p, r in unverified
+            if position_action_key(j, p) not in hidden_keys and not matches_any_keyword(j, p, exclude_kws)
+        ]
+        near_misses = [
+            (j, p, r)
+            for j, p, r in incompatible
+            if getattr(r, "near_miss_reasons", None)
+            and position_action_key(j, p) not in hidden_keys
+            and not matches_any_keyword(j, p, exclude_kws)
+        ]
+        recent_matched = [(j, p, r) for j, p, r in visible_matched if _is_job_recent(j, now=now, days=7)]
+
+        urgent: list[tuple[Job, JobPosition, float]] = []
+        seen_urgent: set[str] = set()
+        for j, p, _ in visible_matched:
+            k = position_action_key(j, p)
+            if k in applied_keys or k in seen_urgent:
+                continue
+            hrs = _hours_until_deadline(j.application_end, now=now)
+            if hrs is not None and 0.0 < hrs <= 72.0:
+                seen_urgent.add(k)
+                urgent.append((j, p, hrs))
+
+        all_active_keys = {position_action_key(j, p) for j, p, _ in (matched + unverified + incompatible)}
+        lines = [
+            title_banner,
+            "━━━━━━━━━━━━━━━━━━━━━",
+            f"🟢 <b>Eşleşen Aktif Pozisyon:</b> {len(visible_matched)}",
+            f"🟡 <b>Doğrulanamayan:</b> {len(visible_unverified)}",
+            f"💡 <b>Yakın İlanlar (… olsaydı):</b> {len(near_misses)}",
+            f"⭐ <b>Kayıtlı:</b> {len(saved_keys & all_active_keys)}  |  ✅ <b>Başvurulan:</b> {len(applied_keys & all_active_keys)}",
+        ]
+
+        if urgent:
+            lines.append("\n⏰ <b>Yaklaşan Son Başvurular (72 saat içinde):</b>")
+            for j, p, hrs in urgent[:5]:
+                t = clean_display_title(p.advertisement_title or p.title)
+                lines.append(
+                    f"• <b>{html.escape(t)}</b> ({html.escape(j.institution or '-')}) — <i>~{max(1, int(round(hrs)))} saat kaldı</i>"
+                )
+
+        if recent_matched:
+            lines.append(f"\n🆕 <b>Son 7 Günde Açılan Eşleşenler ({len(recent_matched)}):</b>")
+            for j, p, _ in recent_matched[:5]:
+                t = clean_display_title(p.advertisement_title or p.title)
+                lines.append(f"• <b>{html.escape(t)}</b> — {html.escape(j.institution or '-')}")
+
+        if near_misses:
+            lines.append(f"\n💡 <b>Sadece Ek Şartla Kaçırdıklarınız ({len(near_misses)}):</b>")
+            for j, p, r in near_misses[:3]:
+                t = clean_display_title(p.advertisement_title or p.title)
+                reason = r.near_miss_reasons[0]
+                lines.append(f"• <b>{html.escape(t)}</b>: <i>{html.escape(reason)}</i>")
+
+        kb = InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton("📢 İlanları Aç", callback_data="menu:jobs"),
+                    InlineKeyboardButton("📅 Takvim (.ics)", callback_data="menu:takvim"),
+                ],
+                [InlineKeyboardButton("🔔 Bildirim & Bülten Ayarları", callback_data="menu:bildirim")],
+            ]
+        )
+        return "\n".join(lines), kb
+
+    def is_digest_due(self, settings: NotificationSettings, now: datetime.datetime | None = None) -> bool:
+        """Check if a scheduled daily (20:00) or weekly (Sunday 20:00) digest is due now."""
+        if settings.digest_mode not in ("daily", "weekly"):
+            return False
+        ref = (now or datetime.datetime.now()).replace(tzinfo=None)
+        if ref.hour < 20:
+            return False
+        if settings.digest_mode == "weekly" and ref.weekday() != 6:  # 6 = Sunday
+            return False
+
+        if settings.last_digest_at:
+            try:
+                last_dt = datetime.datetime.fromisoformat(
+                    settings.last_digest_at.replace("Z", "+00:00")
+                ).replace(tzinfo=None)
+                if settings.digest_mode == "daily" and last_dt.date() == ref.date():
+                    return False
+                if settings.digest_mode == "weekly" and (ref - last_dt).total_seconds() < 5 * 86400:
+                    return False
+            except ValueError:
+                pass
+        return True
+
+    async def dispatch_due_digest_for_user(
+        self,
+        bot: Any,
+        user_id: int,
+        now: datetime.datetime | None = None,
+    ) -> bool:
+        """Send scheduled daily/weekly digest if due and record last_digest_at."""
+        settings = self.notif_repo.get_settings(user_id)
+        if not self.is_digest_due(settings, now=now):
+            return False
+        banner = (
+            "📰 <b>HAFTALIK KAMUDAN ÖZET BÜLTENİ</b>"
+            if settings.digest_mode == "weekly"
+            else "📰 <b>GÜNLÜK KAMUDAN ÖZET BÜLTENİ</b>"
+        )
+        built = self.build_digest_message(user_id, now=now, title_banner=banner)
+        if not built:
+            return False
+        text, kb = built
+        try:
+            await bot.send_message(
+                chat_id=user_id,
+                text=text,
+                reply_markup=kb,
+                parse_mode="HTML",
+                disable_web_page_preview=True,
+            )
+            stamp = (now or datetime.datetime.now(datetime.timezone.utc)).isoformat()
+            self.notif_repo.set_settings(user_id, last_digest_at=stamp)
+            return True
+        except Forbidden:
+            self.notif_repo.set_settings(user_id, enabled=False, digest_mode="off")
+            return False
+        except TelegramError as exc:
+            logger.warning("Digest delivery failed for user %s: %s", user_id, type(exc).__name__)
+            return False
+
     async def dispatch_all_pending(
         self,
         bot: Any,
         now: datetime.datetime | None = None,
         max_per_user: int = 10,
     ) -> dict[str, int]:
-        """Dispatch pending notifications and deadline reminders for all subscribed users."""
+        """Dispatch pending notifications, deadline reminders, job change alerts, and due digests."""
         user_ids = self.notif_repo.list_enabled_user_ids()
         total_sent = 0
         errors = 0
@@ -531,9 +838,22 @@ class NotificationService:
                     total_sent += await self.dispatch_deadline_reminders_for_user(
                         bot, uid, now=now, max_per_run=max_per_user
                     )
+                    total_sent += await self.dispatch_job_change_notifications_for_user(
+                        bot, uid, now=now, max_per_run=max_per_user
+                    )
             except Exception as exc:
                 errors += 1
                 logger.warning("Notification cycle error for user %s: %s", uid, type(exc).__name__)
+
+        # Check scheduled daily/weekly digests (works even if instant alerts are off)
+        for uid in self.notif_repo.list_digest_user_ids():
+            try:
+                if await self.dispatch_due_digest_for_user(bot, uid, now=now):
+                    total_sent += 1
+            except Exception as exc:
+                errors += 1
+                logger.warning("Digest cycle error for user %s: %s", uid, type(exc).__name__)
+
         return {
             "users_checked": len(user_ids),
             "messages_sent": total_sent,

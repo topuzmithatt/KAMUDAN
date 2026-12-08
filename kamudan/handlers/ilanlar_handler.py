@@ -32,6 +32,7 @@ from kamudan.repositories.position_action_repository import (
     position_action_key,
 )
 from kamudan.repositories.qualification_repository import QualificationRepository
+from kamudan.repositories.user_extras_repository import UserExtrasRepository
 from kamudan.repositories.user_repository import UserRepository
 
 logger = logging.getLogger(__name__)
@@ -46,6 +47,7 @@ FILTER_APPLIED = "applied"
 FILTER_NEW = "new"
 FILTER_NOKPSS = "nokpss"
 FILTER_HIDDEN = "hidden"
+FILTER_NEAR_MISS = "near"
 
 VALID_FILTERS = frozenset({
     FILTER_ALL,
@@ -55,6 +57,7 @@ VALID_FILTERS = frozenset({
     FILTER_NEW,
     FILTER_NOKPSS,
     FILTER_HIDDEN,
+    FILTER_NEAR_MISS,
 })
 
 _ACTION_CODE_MAP = {
@@ -122,6 +125,32 @@ def _is_job_recent(
 def _is_position_nokpss(pos: JobPosition) -> bool:
     """Return True if a position does not require KPSS (matching card display logic)."""
     return (not getattr(pos, "kpss_required", True)) or (pos.kpss_type is None and pos.kpss_year is None)
+
+
+def matches_any_keyword(job: Job, pos: JobPosition, keywords: list[str]) -> bool:
+    """Return True if any user blacklist/watchlist keyword appears in job institution/title/city."""
+    if not keywords:
+        return False
+    _, _, _, iln_no = extract_job_links_and_meta(job)
+    haystack = _fold_turkish(
+        " ".join(
+            str(x)
+            for x in (
+                job.institution or "",
+                job.title or "",
+                pos.title or "",
+                pos.advertisement_title or "",
+                pos.city or "",
+                iln_no or "",
+            )
+            if x
+        )
+    )
+    for kw in keywords:
+        folded_kw = _fold_turkish(kw)
+        if folded_kw and folded_kw in haystack:
+            return True
+    return False
 
 
 def _matches_search_query(job: Job, pos: JobPosition, query: str) -> bool:
@@ -282,6 +311,9 @@ def _format_matched_fields(res: MatchResult, pos: JobPosition | None = None) -> 
         "education": "Öğrenim Koşulu",
         "kpss": "Sıralama puanı (eleme ölçütü değil)" if is_ranking else "KPSS Yıl / Tür / Puan",
         "city": "Şehir Tercihi",
+        "age": "Yaş Şartı",
+        "yds": "YDS / YÖKDİL",
+        "driver_license": "Sürücü Belgesi (Ehliyet)",
     }
     items = []
     for f in res.matched_fields:
@@ -453,6 +485,12 @@ def _format_unverified_conflicted_fields(res: MatchResult) -> str:
             unv_conf.append("Uyumsuz: KPSS Puanı Yetersiz")
         elif f == "city":
             unv_conf.append("Uyumsuz: Şehir Tercihi Uyuşmuyor")
+        elif f == "age":
+            unv_conf.append("Uyumsuz: Yaş Şartı")
+        elif f == "yds":
+            unv_conf.append("Uyumsuz: YDS / YÖKDİL Şartı")
+        elif f == "driver_license":
+            unv_conf.append("Uyumsuz: Sürücü Belgesi (Ehliyet) Şartı")
         else:
             unv_conf.append(f"Uyumsuz: {f}")
 
@@ -612,6 +650,8 @@ def format_position_card(
     res: MatchResult,
     index_on_page: int,
     user_actions: set[str] | None = None,
+    user_note: str | None = None,
+    is_preferred: bool = False,
 ) -> str:
     """Format an individual position into a clean, informative Telegram card using HTML."""
     matched_str = _format_matched_fields(res, pos)
@@ -658,16 +698,25 @@ def format_position_card(
         status_badge = "🔴 Uyumsuz"
 
     action_badges = ""
+    tags = []
+    if is_preferred:
+        tags.append("📌 Takip")
     if user_actions:
-        tags = []
         if "saved" in user_actions:
             tags.append("⭐")
         if "applied" in user_actions:
             tags.append("✅ Başvuruldu")
         if "hidden" in user_actions:
             tags.append("🙈 Gizli")
-        if tags:
-            action_badges = " · " + " ".join(tags)
+    if tags:
+        action_badges = " · " + " ".join(tags)
+
+    near_miss_line = ""
+    near_reasons = getattr(res, "near_miss_reasons", None) or []
+    if near_reasons:
+        near_miss_line = f"💡 <b>Yakın Eşleşme:</b> {html.escape('; '.join(near_reasons))}\n"
+
+    note_line = f"📝 <b>Notunuz:</b> {html.escape(user_note[:160])}\n" if user_note else ""
 
     card = (
         "━━━━━━━━━━━━━━━━━━━━━\n"
@@ -681,7 +730,9 @@ def format_position_card(
         f"{links_section}"
         f"✅ <b>Eşleşen Alanlar:</b> {html.escape(matched_str)}\n"
         f"⚠️ <b>Belirsiz/Çelişen Alanlar:</b> {html.escape(unv_conf_str)}\n"
+        f"{near_miss_line}"
         f"{uncontrolled_section}"
+        f"{note_line}"
         f"💬 <b>Açıklama:</b> {html.escape(res.explanation)}\n"
     )
     return card
@@ -956,13 +1007,23 @@ async def render_ilanlar_page(
     matched, unverified, incompatible, hidden_general, _expired_count = service.evaluate_all_jobs(profile, now=now)
 
     action_repo = PositionActionRepository(service.db_path)
+    extras_repo = UserExtrasRepository(service.db_path)
     try:
         actions_map = action_repo.get_user_actions(user_id)
     except Exception:
         actions_map = {"saved": set(), "hidden": set(), "applied": set()}
+    try:
+        kw_filters = extras_repo.get_keyword_filters(user_id)
+        notes_map = extras_repo.get_all_notes(user_id)
+    except Exception:
+        kw_filters = {"exclude": [], "prefer": []}
+        notes_map = {}
+
     saved_keys = actions_map["saved"]
     hidden_keys = actions_map["hidden"]
     applied_keys = actions_map["applied"]
+    exclude_kws = kw_filters["exclude"]
+    prefer_kws = kw_filters["prefer"]
 
     def _pos_actions(job: Job, pos: JobPosition) -> set[str]:
         k = position_action_key(job, pos)
@@ -975,10 +1036,23 @@ async def render_ilanlar_page(
             acts.add("hidden")
         return acts
 
-    # Count hidden among matched+unverified for header note
+    # Count hidden & blacklisted among matched+unverified for header note
     user_hidden_visible_count = sum(
         1 for j, p, _ in (matched + unverified) if position_action_key(j, p) in hidden_keys
     )
+    blacklisted_visible_count = sum(
+        1
+        for j, p, _ in (matched + unverified)
+        if position_action_key(j, p) not in hidden_keys and matches_any_keyword(j, p, exclude_kws)
+    )
+
+    near_miss_items = [
+        (j, p, r)
+        for j, p, r in incompatible
+        if getattr(r, "near_miss_reasons", None)
+        and position_action_key(j, p) not in hidden_keys
+        and not matches_any_keyword(j, p, exclude_kws)
+    ]
 
     # Determine items to display according to filter_mode
     display_items: list[tuple[str, Job, JobPosition, MatchResult]] = []
@@ -998,9 +1072,12 @@ async def render_ilanlar_page(
             for j, p, r in bucket:
                 if position_action_key(j, p) in hidden_keys:
                     display_items.append((sec, j, p, r))
+    elif filter_mode == FILTER_NEAR_MISS:
+        for j, p, r in near_miss_items:
+            display_items.append(("Yakın İlanlar", j, p, r))
     else:
         for j, p, r in matched:
-            if position_action_key(j, p) in hidden_keys:
+            if position_action_key(j, p) in hidden_keys or matches_any_keyword(j, p, exclude_kws):
                 continue
             if filter_mode == FILTER_NEW and not _is_job_recent(j, now=now):
                 continue
@@ -1010,7 +1087,7 @@ async def render_ilanlar_page(
 
         if filter_mode != FILTER_MATCH:
             for j, p, r in unverified:
-                if position_action_key(j, p) in hidden_keys:
+                if position_action_key(j, p) in hidden_keys or matches_any_keyword(j, p, exclude_kws):
                     continue
                 if filter_mode == FILTER_NEW and not _is_job_recent(j, now=now):
                     continue
@@ -1024,6 +1101,16 @@ async def render_ilanlar_page(
                     continue
                 display_items.append(("Uyumsuzlar", j, p, r))
 
+    # Boost preferred watchlist items to top within each section (preserving deadline order)
+    if prefer_kws and display_items:
+        sec_order = {"Eşleşenler": 0, "Doğrulanamayanlar": 1, "Yakın İlanlar": 2, "Uyumsuzlar": 3}
+        display_items.sort(
+            key=lambda it: (
+                sec_order.get(it[0], 9),
+                0 if matches_any_keyword(it[1], it[2], prefer_kws) else 1,
+            )
+        )
+
     if search_query:
         display_items = [
             item for item in display_items if _matches_search_query(item[1], item[2], search_query)
@@ -1034,6 +1121,7 @@ async def render_ilanlar_page(
     active_saved_cnt = len(saved_keys & all_active_keys)
     active_applied_cnt = len(applied_keys & all_active_keys)
     active_hidden_cnt = len(hidden_keys & all_active_keys)
+    active_near_cnt = len(near_miss_items)
 
     total_items = len(display_items)
     total_pages = max(1, math.ceil(total_items / PAGE_SIZE))
@@ -1058,6 +1146,9 @@ async def render_ilanlar_page(
     if user_hidden_visible_count > 0 and filter_mode != FILTER_HIDDEN:
         header_parts.append(f"🙈 <i>{user_hidden_visible_count} ilan sizin tarafınızdan gizlendi.</i>")
 
+    if blacklisted_visible_count > 0:
+        header_parts.append(f"🚫 <i>{blacklisted_visible_count} ilan kara listeniz nedeniyle gizlendi.</i>")
+
     filter_labels = {
         FILTER_ALL: None,
         FILTER_MATCH: "🟢 Sadece Eşleşenler",
@@ -1066,6 +1157,7 @@ async def render_ilanlar_page(
         FILTER_NEW: "🆕 Son 3 Gün",
         FILTER_NOKPSS: "📊 KPSS'siz İlanlar",
         FILTER_HIDDEN: "🙈 Gizlenen İlanlar",
+        FILTER_NEAR_MISS: "💡 Yakın İlanlar (… olsaydı başvurabilirdin)",
     }
     active_filter_label = filter_labels.get(filter_mode)
     if active_filter_label:
@@ -1107,10 +1199,21 @@ async def render_ilanlar_page(
                     body_cards.append(f"\n<b>🟢 Eşleşenler ({cnt})</b>\n")
                 elif sec_name == "Doğrulanamayanlar":
                     body_cards.append(f"\n<b>🟡 Doğrulanamayanlar ({cnt})</b>\n")
+                elif sec_name == "Yakın İlanlar":
+                    body_cards.append(f"\n<b>💡 Yakın İlanlar — Şartı Sağlasaydınız Başvurabilirdiniz ({cnt})</b>\n")
                 elif sec_name == "Uyumsuzlar":
                     body_cards.append(f"\n<b>🔴 Uyumsuz İlanlar ({cnt})</b>\n")
 
-            card = format_position_card(job, pos, res, index_on_page=i, user_actions=_pos_actions(job, pos))
+            pos_key = position_action_key(job, pos)
+            card = format_position_card(
+                job,
+                pos,
+                res,
+                index_on_page=i,
+                user_actions=_pos_actions(job, pos),
+                user_note=notes_map.get(pos_key),
+                is_preferred=matches_any_keyword(job, pos, prefer_kws),
+            )
             body_cards.append(card)
 
         body_text = "\n".join(body_cards)
@@ -1181,6 +1284,13 @@ async def render_ilanlar_page(
             callback_data=_pg_cb(1, 0, FILTER_APPLIED),
         ),
     ]
+    if active_near_cnt > 0 or filter_mode == FILTER_NEAR_MISS:
+        filter_row_2.append(
+            InlineKeyboardButton(
+                _flbl(FILTER_NEAR_MISS, f"💡 Yakın ({active_near_cnt})"),
+                callback_data=_pg_cb(1, 0, FILTER_NEAR_MISS),
+            )
+        )
     if active_hidden_cnt > 0 or filter_mode == FILTER_HIDDEN:
         filter_row_2.append(
             InlineKeyboardButton(
@@ -1248,6 +1358,8 @@ async def render_ilanlar_page(
                         chunk, parse_mode="HTML", disable_web_page_preview=True
                     )
         except Exception as exc:
+            if "message is not modified" in str(exc).lower():
+                return
             logger.warning("Failed to edit message in ilanlar page: %s", type(exc).__name__)
             # Fallback to new message
             for chunk in chunks[:-1]:
@@ -1572,14 +1684,26 @@ async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT
             active_actions = PositionActionRepository(service.db_path).get_position_actions(target_user_id, pos_key)
         except Exception:
             active_actions = set()
+        try:
+            existing_note = UserExtrasRepository(service.db_path).get_note(target_user_id, pos_key)
+        except Exception:
+            existing_note = None
+
+        if existing_note:
+            detail_text += f"\n\n📝 <b>Kişisel Notunuz:</b>\n{html.escape(existing_note)}"
 
         origin_str = f"dt:{page}:{1 if show_inc else 0}:{fmode}"
         back_cb = f"ilan_pg:{target_user_id}:{page}:{1 if show_inc else 0}"
         if fmode != FILTER_ALL:
             back_cb = f"{back_cb}:{fmode}"
+        note_lbl = "📝 Notu Düzenle" if existing_note else "📝 Not Ekle"
         detail_rows: list[list[InlineKeyboardButton]] = [
             [InlineKeyboardButton("🔙 İlan Listesine Dön", callback_data=back_cb)],
             build_position_action_buttons(target_user_id, pos_id, active_actions, origin_str),
+            [
+                InlineKeyboardButton(note_lbl, callback_data=f"ilan_note:{target_user_id}:{pos_id}"),
+                InlineKeyboardButton("📅 Takvime Ekle (.ics)", callback_data=f"ilan_ics:{target_user_id}:{pos_id}"),
+            ],
         ]
         if pos.uncontrolled_conditions or pos.general_conditions:
             detail_rows.append(

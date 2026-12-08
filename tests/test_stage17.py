@@ -200,7 +200,7 @@ def test_migration_v7_and_position_action_repository(tmp_path: Path) -> None:
 
     with get_db_connection(db_file, read_only=True) as conn:
         cur = conn.cursor()
-        assert cur.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 7
+        assert cur.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] >= 7
         tables = {r[0] for r in cur.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
         assert "user_position_actions" in tables
         assert "deadline_reminder_deliveries" in tables

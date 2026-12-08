@@ -13,12 +13,15 @@ HELP_TEXT = """
 
 *Kullanılabilir Komutlar:*
 • */start* - Botu başlatır ve ana menüyü görüntüler. Profilinizi asla silmez.
-• */durum* - Mevcut profilinizi görüntüler ve her alanı (eğitim, bölüm, KPSS kayıtları, şehir, genel ilan izni) ayrı ayrı düzenlemenizi sağlar.
+• */durum* - Profilinizi görüntüler; eğitim, bölüm, KPSS (tek alan dahil), şehir, *Yaş/YDS/Ehliyet* ve *Kara Liste / Kurum Takibi* ayarlarını düzenlemenizi sağlar.
 • */profil* - Profilinizi sıfırdan oluşturur veya baştan düzenler.
-• */ilanlar* - Profilinizle eşleşen kamu personeli alım ilanlarını listeler. İsterseniz */ilanlar ankara* veya */ilanlar tekniker* şeklinde arama da yapabilirsiniz.
-• */bildirim* - Yeni eşleşen ilanlar ve son 48 saat başvuru hatırlatıcıları için otomatik bildirim tercihlerinizi yönetir.
+• */ilanlar* - Profilinizle eşleşen ilanları listeler (*/ilanlar ankara*, */ilanlar tekniker* gibi arama destekler).
+• */ozet* - Eşleşen, son 7 günde açılan, yaklaşan ve *💡 … olsaydı başvurabilirdin* ilanlarının özet bültenini gösterir.
+• */takvim* - Kaydedilen/eşleşen ilanların son başvuru tarihlerini *Google, Apple ve Samsung Takvim* uyumlu `.ics` dosyası olarak indirir.
+• */not* - İlanlara eklediğiniz kişisel başvuru takip notlarınızı listeler.
+• */bildirim* - Otomatik yeni ilan, son 48 saat hatırlatıcısı, ilan değişiklik bildirimi ve günlük/haftalık özet bülteni ayarlarını yönetir.
 • */yardim* - Bu bilgilendirme mesajını gösterir.
-• */iptal* - Devam eden herhangi bir profil veya durum akışını güvenle iptal eder.
+• */iptal* - Devam eden herhangi bir işlemi güvenle iptal eder.
 
 *İlanlar ve Eşleştirme Arayüzü (/ilanlar):*
 1. *Bölümler & Hızlı Filtreler:* İlanları "Tümü", "🟢 Eşleşen", "🆕 3 Gün", "KPSS'siz", "⭐ Kayıtlı", "✅ Başvuru" ve "🙈 Gizli" düğmeleriyle anında filtreleyebilirsiniz.

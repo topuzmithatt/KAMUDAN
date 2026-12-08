@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import datetime
 import logging
+import re
 from typing import Any
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
@@ -43,6 +45,7 @@ from kamudan.models import (
     UserQualificationCode,
 )
 from kamudan.repositories.qualification_repository import QualificationRepository
+from kamudan.repositories.user_extras_repository import UserExtrasRepository
 from kamudan.repositories.user_repository import UserRepository
 from kamudan.services.city_service import CityService
 
@@ -70,7 +73,15 @@ logger = logging.getLogger(__name__)
     STATE_EDIT_ALLOW_GEN,
     STATE_EDIT_CITIES_INPUT,
     STATE_EDIT_CITIES_CONFIRM,
-) = range(20)
+    STATE_EDIT_EXTRAS_MENU,
+    STATE_EDIT_BIRTH_YEAR,
+    STATE_EDIT_YDS_MENU,
+    STATE_EDIT_YDS_SCORE,
+    STATE_EDIT_LICENSE_MENU,
+    STATE_EDIT_LICENSE_CUSTOM,
+    STATE_EDIT_KEYWORDS_MENU,
+    STATE_EDIT_KEYWORDS_INPUT,
+) = range(28)
 
 
 async def durum_entry(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -227,6 +238,12 @@ async def handle_edit_menu_choice(update: Update, context: ContextTypes.DEFAULT_
             parse_mode="Markdown",
         )
         return STATE_EDIT_CITIES_INPUT
+
+    elif data == "edit:extras":
+        return await show_extras_menu(query, profile)
+
+    elif data == "edit:keywords":
+        return await show_keywords_menu(query, profile.user_id)
 
     return STATE_DURUM_MENU
 
@@ -1230,6 +1247,364 @@ async def edit_cities_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE
     return await finalize_edit(update, context, f"Şehir tercihleriniz güncellendi: {summary}")
 
 
+# ---------------- Optional Extra Profile Fields (Age / YDS / Driver License) ----------------
+
+async def show_extras_menu(query_or_msg, profile: Profile) -> int:
+    """Display optional Age, YDS/YÖKDİL, and Driver's License settings menu."""
+    if profile.birth_year is not None:
+        age = datetime.date.today().year - int(profile.birth_year)
+        age_str = f"{profile.birth_year} ({age} yaş)"
+    else:
+        age_str = "Belirtilmedi"
+
+    if profile.has_yds is None:
+        yds_str = "Belirtilmedi"
+    elif profile.has_yds is False:
+        yds_str = "Yok (YDS isteyen ilanlar elenir)"
+    elif profile.yds_score is not None:
+        yds_str = f"{profile.yds_score:.1f}"
+    else:
+        yds_str = "Var (Puan belirtilmedi)"
+
+    if profile.driver_licenses is None:
+        dl_str = "Belirtilmedi"
+    elif len(profile.driver_licenses) == 0:
+        dl_str = "Yok (Ehliyet/Şoför ilanları elenir)"
+    else:
+        dl_str = ", ".join(profile.driver_licenses)
+
+    msg = (
+        "🪪 *İsteğe Bağlı Ek Profil Bilgileri*\n\n"
+        f"• *Doğum Yılı / Yaş:* {age_str}\n"
+        f"• *YDS / YÖKDİL:* {yds_str}\n"
+        f"• *Sürücü Belgesi (Ehliyet):* {dl_str}\n\n"
+        "Bu alanları doldurduğunuzda yaş, YDS veya ehliyet şartını sağlamadığınız ilanlar otomatik elenir "
+        "ve *💡 Yakın (… olsaydı başvurabilirdin)* bölümünde gösterilir."
+    )
+    keyboard = InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton("🎂 Doğum Yılı / Yaş Ayarla", callback_data="extra:age")],
+            [InlineKeyboardButton("🌐 YDS / YÖKDİL Ayarla", callback_data="extra:yds")],
+            [InlineKeyboardButton("🚗 Sürücü Belgesi (Ehliyet) Ayarla", callback_data="extra:license")],
+            [InlineKeyboardButton("⬅️ Geri", callback_data="cancel:edit")],
+        ]
+    )
+    if hasattr(query_or_msg, "edit_message_text"):
+        await query_or_msg.edit_message_text(msg, reply_markup=keyboard, parse_mode="Markdown")
+    else:
+        await query_or_msg.reply_text(msg, reply_markup=keyboard, parse_mode="Markdown")
+    return STATE_EDIT_EXTRAS_MENU
+
+
+async def edit_extras_menu_choice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Dispatch choice inside extra profile fields menu."""
+    query = update.callback_query
+    await query.answer()
+    data = query.data or ""
+    profile: Profile = context.user_data.get("current_profile")
+    if not profile or data == "cancel:edit":
+        return await cancel_edit(update, context)
+
+    if data == "extra:age":
+        curr = str(profile.birth_year) if profile.birth_year else "Belirtilmedi"
+        await query.edit_message_text(
+            f"🎂 *Doğum Yılı*\n\n"
+            f"• Mevcut: *{curr}*\n\n"
+            "4 haneli doğum yılınızı yazın (Örn: *1996*):",
+            reply_markup=get_clear_or_cancel_keyboard("extra_age:clear"),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_BIRTH_YEAR
+
+    if data == "extra:yds":
+        kb = InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton("❌ YDS / YÖKDİL Puanım Yok", callback_data="extra_yds:none")],
+                [InlineKeyboardButton("✏️ YDS / YÖKDİL Puanı Gir", callback_data="extra_yds:score")],
+                [InlineKeyboardButton("🗑️ Belirtmek İstemiyorum", callback_data="extra_yds:clear")],
+                [InlineKeyboardButton("⬅️ Vazgeç", callback_data="cancel:edit")],
+            ]
+        )
+        await query.edit_message_text(
+            "🌐 *YDS / YÖKDİL Durumu*\n\n"
+            "*YDS Puanım Yok* seçerseniz YDS/YÖKDİL şartı arayan ilanlar doğrudan elenir ve *💡 Yakın* filtresine ayrılır.",
+            reply_markup=kb,
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_YDS_MENU
+
+    if data == "extra:license":
+        kb = InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton("❌ Ehliyetim Yok", callback_data="extra_dl:none")],
+                [
+                    InlineKeyboardButton("🚗 B Sınıfı", callback_data="extra_dl:B"),
+                    InlineKeyboardButton("🏍️ B + A2", callback_data="extra_dl:B,A2"),
+                ],
+                [
+                    InlineKeyboardButton("🚛 B + C/CE", callback_data="extra_dl:B,C,CE"),
+                    InlineKeyboardButton("🚌 B + D/E", callback_data="extra_dl:B,D,E"),
+                ],
+                [InlineKeyboardButton("✏️ Diğer Sınıfları Yaz", callback_data="extra_dl:custom")],
+                [InlineKeyboardButton("🗑️ Belirtmek İstemiyorum", callback_data="extra_dl:clear")],
+                [InlineKeyboardButton("⬅️ Vazgeç", callback_data="cancel:edit")],
+            ]
+        )
+        await query.edit_message_text(
+            "🚗 *Sürücü Belgesi (Ehliyet)*\n\n"
+            "*Ehliyetim Yok* seçerseniz sürücü belgesi / şoför ilanları otomatik olarak elenir ve *💡 Yakın* filtresine ayrılır.",
+            reply_markup=kb,
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_LICENSE_MENU
+
+    return await cancel_edit(update, context)
+
+
+async def edit_birth_year_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle birth year input or clear callback."""
+    profile: Profile = context.user_data.get("current_profile")
+    if update.callback_query:
+        query = update.callback_query
+        await query.answer()
+        if query.data == "extra_age:clear" and profile:
+            profile.birth_year = None
+            UserRepository().save_profile(profile)
+            return await finalize_edit(update, context, "Doğum yılı bilginiz kaldırıldı.")
+        return await cancel_edit(update, context)
+
+    raw = (update.message.text or "").strip()
+    curr_year = datetime.date.today().year
+    try:
+        yr = int(raw)
+        if not (1950 <= yr <= curr_year - 16):
+            raise ValueError
+    except ValueError:
+        await update.message.reply_text(
+            f"⚠️ Lütfen geçerli 4 haneli bir doğum yılı girin (1950 - {curr_year - 16}):",
+            reply_markup=get_clear_or_cancel_keyboard("extra_age:clear"),
+        )
+        return STATE_EDIT_BIRTH_YEAR
+
+    profile.birth_year = yr
+    UserRepository().save_profile(profile)
+    age = curr_year - yr
+    return await finalize_edit(update, context, f"Doğum yılınız {yr} ({age} yaş) olarak kaydedildi.")
+
+
+async def edit_yds_menu_action(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle YDS choice callbacks."""
+    query = update.callback_query
+    await query.answer()
+    data = query.data or ""
+    profile: Profile = context.user_data.get("current_profile")
+    if not profile or data == "cancel:edit":
+        return await cancel_edit(update, context)
+
+    if data == "extra_yds:none":
+        profile.has_yds = False
+        profile.yds_score = None
+        UserRepository().save_profile(profile)
+        return await finalize_edit(update, context, "YDS/YÖKDİL durumu 'Yok' olarak kaydedildi.")
+
+    if data == "extra_yds:clear":
+        profile.has_yds = None
+        profile.yds_score = None
+        UserRepository().save_profile(profile)
+        return await finalize_edit(update, context, "YDS/YÖKDİL bilginiz kaldırıldı.")
+
+    if data == "extra_yds:score":
+        await query.edit_message_text(
+            "🌐 *YDS / YÖKDİL Puanı*\n\n"
+            "Lütfen geçerli YDS/YÖKDİL puanınızı yazın (Örn: *72.5*):",
+            reply_markup=get_cancel_keyboard(),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_YDS_SCORE
+
+    return await cancel_edit(update, context)
+
+
+async def edit_yds_score_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle numeric YDS/YÖKDİL score input."""
+    if update.callback_query:
+        return await cancel_edit(update, context)
+    profile: Profile = context.user_data.get("current_profile")
+    raw = (update.message.text or "").strip().replace(",", ".")
+    try:
+        val = float(raw)
+        if not (0.0 <= val <= 100.0):
+            raise ValueError
+    except ValueError:
+        await update.message.reply_text(
+            "⚠️ Lütfen 0 ile 100 arasında geçerli bir YDS/YÖKDİL puanı yazın (Örn: *75*):",
+            reply_markup=get_cancel_keyboard(),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_YDS_SCORE
+
+    profile.has_yds = True
+    profile.yds_score = round(val, 2)
+    UserRepository().save_profile(profile)
+    return await finalize_edit(update, context, f"YDS/YÖKDİL puanınız {profile.yds_score:.1f} olarak kaydedildi.")
+
+
+async def edit_license_menu_action(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle driver's license menu callbacks."""
+    query = update.callback_query
+    await query.answer()
+    data = query.data or ""
+    profile: Profile = context.user_data.get("current_profile")
+    if not profile or data == "cancel:edit":
+        return await cancel_edit(update, context)
+
+    val = data.replace("extra_dl:", "")
+    if val == "none":
+        profile.driver_licenses = []
+        UserRepository().save_profile(profile)
+        return await finalize_edit(update, context, "Sürücü belgesi durumunuz 'Yok' olarak kaydedildi.")
+
+    if val == "clear":
+        profile.driver_licenses = None
+        UserRepository().save_profile(profile)
+        return await finalize_edit(update, context, "Sürücü belgesi bilginiz kaldırıldı.")
+
+    if val == "custom":
+        await query.edit_message_text(
+            "🚗 *Sürücü Belgesi Sınıfları*\n\n"
+            "Sahip olduğunuz sınıfları virgülle ayırarak yazın (Örn: *B, D1, A2*):",
+            reply_markup=get_cancel_keyboard(),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_LICENSE_CUSTOM
+
+    classes = [c.strip().upper() for c in val.split(",") if c.strip()]
+    profile.driver_licenses = classes
+    UserRepository().save_profile(profile)
+    return await finalize_edit(update, context, f"Sürücü belgeniz ({', '.join(classes)}) olarak kaydedildi.")
+
+
+async def edit_license_custom_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle custom comma-separated driver's license classes."""
+    if update.callback_query:
+        return await cancel_edit(update, context)
+    profile: Profile = context.user_data.get("current_profile")
+    raw = (update.message.text or "").strip().upper()
+    if raw in ("YOK", "HAYIR", "NONE", "-"):
+        profile.driver_licenses = []
+        UserRepository().save_profile(profile)
+        return await finalize_edit(update, context, "Sürücü belgesi durumunuz 'Yok' olarak kaydedildi.")
+
+    valid_set = {"A", "A1", "A2", "B", "BE", "C", "C1", "C1E", "CE", "D", "D1", "D1E", "DE", "E", "F", "G", "M"}
+    tokens = [t.strip() for t in re.split(r"[,;\s/]+", raw) if t.strip()]
+    classes = [t for t in tokens if t in valid_set]
+    if not classes:
+        await update.message.reply_text(
+            "⚠️ Geçerli bir ehliyet sınıfı bulunamadı. Örn: *B*, *B, A2*, *D, E* veya *Yok* yazın:",
+            reply_markup=get_cancel_keyboard(),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_LICENSE_CUSTOM
+
+    profile.driver_licenses = sorted(set(classes))
+    UserRepository().save_profile(profile)
+    return await finalize_edit(update, context, f"Sürücü belgeniz ({', '.join(profile.driver_licenses)}) olarak kaydedildi.")
+
+
+# ---------------- Keyword Blacklist & Institution/Title Watchlist ----------------
+
+async def show_keywords_menu(query_or_msg, user_id: int) -> int:
+    """Show user's blacklist (exclude) and watchlist (prefer) keywords."""
+    extras_repo = UserExtrasRepository()
+    filters_map = extras_repo.get_keyword_filters(user_id)
+    excl = ", ".join(filters_map["exclude"]) if filters_map["exclude"] else "Yok"
+    pref = ", ".join(filters_map["prefer"]) if filters_map["prefer"] else "Yok"
+
+    msg = (
+        "🚫 *Kara Liste & 📌 Kurum / Unvan Takibi*\n\n"
+        f"• *🚫 Kara Liste (Gizlenecekler):* {excl}\n"
+        f"• *📌 Takip Listesi (Öne Çıkarılacaklar):* {pref}\n\n"
+        "Kara listedeki kelimeler (Örn: _Şoför, Temizlik, Koruma_) içeren ilanlar listenizden ve otomatik bildirimlerden gizlenir.\n"
+        "Takip listesindeki kurum/unvanlar (Örn: _GİB, Tarım, Tekniker_) listenizin en üstüne taşınır."
+    )
+    rows = [
+        [InlineKeyboardButton("🚫 Kara Listeye Kelime Ekle", callback_data="kw:add:exclude")],
+        [InlineKeyboardButton("📌 Takip Listesine Kelime Ekle", callback_data="kw:add:prefer")],
+    ]
+    clear_row = []
+    if filters_map["exclude"]:
+        clear_row.append(InlineKeyboardButton("🗑️ Kara Listeyi Temizle", callback_data="kw:clear:exclude"))
+    if filters_map["prefer"]:
+        clear_row.append(InlineKeyboardButton("🗑️ Takibi Temizle", callback_data="kw:clear:prefer"))
+    if clear_row:
+        rows.append(clear_row)
+    rows.append([InlineKeyboardButton("⬅️ Geri", callback_data="cancel:edit")])
+
+    kb = InlineKeyboardMarkup(rows)
+    if hasattr(query_or_msg, "edit_message_text"):
+        await query_or_msg.edit_message_text(msg, reply_markup=kb, parse_mode="Markdown")
+    else:
+        await query_or_msg.reply_text(msg, reply_markup=kb, parse_mode="Markdown")
+    return STATE_EDIT_KEYWORDS_MENU
+
+
+async def edit_keywords_menu_action(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle keyword filter menu callbacks."""
+    query = update.callback_query
+    await query.answer()
+    data = query.data or ""
+    user = update.effective_user
+    if not user or data == "cancel:edit":
+        return await cancel_edit(update, context)
+
+    parts = data.split(":")
+    if len(parts) == 3 and parts[1] == "clear":
+        kind = parts[2]
+        UserExtrasRepository().clear_keyword_filters(user.id, kind=kind)
+        label = "Kara listeniz" if kind == "exclude" else "Takip listeniz"
+        return await finalize_edit(update, context, f"{label} temizlendi.")
+
+    if len(parts) == 3 and parts[1] == "add":
+        kind = parts[2]
+        draft = context.user_data.setdefault("edit_draft", {})
+        draft["kw_kind"] = kind
+        if kind == "exclude":
+            prompt = (
+                "🚫 *Kara Listeye Ekle*\n\n"
+                "Gizlemek istediğiniz unvan veya kurum kelimelerini virgülle ayırarak yazın (Örn: *Şoför, Temizlik, Koruma*):"
+            )
+        else:
+            prompt = (
+                "📌 *Takip Listesine Ekle*\n\n"
+                "Öncelikli görmek istediğiniz kurum veya unvanları virgülle ayırarak yazın (Örn: *GİB, TÜBİTAK, Tekniker*):"
+            )
+        await query.edit_message_text(prompt, reply_markup=get_cancel_keyboard(), parse_mode="Markdown")
+        return STATE_EDIT_KEYWORDS_INPUT
+
+    return await cancel_edit(update, context)
+
+
+async def edit_keywords_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Save comma-separated blacklist or watchlist keywords."""
+    if update.callback_query:
+        return await cancel_edit(update, context)
+    user = update.effective_user
+    draft = context.user_data.get("edit_draft", {})
+    kind = draft.get("kw_kind", "exclude")
+    raw = (update.message.text or "").strip()
+    keywords = [k.strip() for k in raw.split(",") if k.strip()]
+    if not keywords:
+        await update.message.reply_text("Lütfen en az bir kelime yazın:", reply_markup=get_cancel_keyboard())
+        return STATE_EDIT_KEYWORDS_INPUT
+
+    repo = UserExtrasRepository()
+    for kw in keywords:
+        repo.add_keyword_filter(user.id, kind, kw)
+
+    label = "Kara listeye" if kind == "exclude" else "Takip listesine"
+    return await finalize_edit(update, context, f"{label} eklendi: {', '.join(keywords)}")
+
+
 # ---------------- Finalization & Cancel Helpers ----------------
 
 async def finalize_edit(
@@ -1365,6 +1740,34 @@ def get_durum_conversation_handler() -> ConversationHandler:
             ],
             STATE_EDIT_CITIES_CONFIRM: [
                 CallbackQueryHandler(edit_cities_confirm, pattern=r"^(cf_city_edit:|cancel:edit)"),
+            ],
+            STATE_EDIT_EXTRAS_MENU: [
+                CallbackQueryHandler(edit_extras_menu_choice, pattern=r"^(extra:|cancel:edit)"),
+            ],
+            STATE_EDIT_BIRTH_YEAR: [
+                CallbackQueryHandler(edit_birth_year_input, pattern=r"^(extra_age:clear|cancel:edit)$"),
+                MessageHandler(filters.TEXT & ~filters.COMMAND, edit_birth_year_input),
+            ],
+            STATE_EDIT_YDS_MENU: [
+                CallbackQueryHandler(edit_yds_menu_action, pattern=r"^(extra_yds:|cancel:edit)"),
+            ],
+            STATE_EDIT_YDS_SCORE: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, edit_yds_score_input),
+                CallbackQueryHandler(cancel_edit, pattern=r"^cancel:edit$"),
+            ],
+            STATE_EDIT_LICENSE_MENU: [
+                CallbackQueryHandler(edit_license_menu_action, pattern=r"^(extra_dl:|cancel:edit)"),
+            ],
+            STATE_EDIT_LICENSE_CUSTOM: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, edit_license_custom_input),
+                CallbackQueryHandler(cancel_edit, pattern=r"^cancel:edit$"),
+            ],
+            STATE_EDIT_KEYWORDS_MENU: [
+                CallbackQueryHandler(edit_keywords_menu_action, pattern=r"^(kw:|cancel:edit)"),
+            ],
+            STATE_EDIT_KEYWORDS_INPUT: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, edit_keywords_input),
+                CallbackQueryHandler(cancel_edit, pattern=r"^cancel:edit$"),
             ],
         },
         fallbacks=[

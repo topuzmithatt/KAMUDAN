@@ -366,6 +366,35 @@ class JobRepository:
                     existing_id,
                 ),
             )
+            # Record significant job change events (deadline extension / quota change) for notifications
+            try:
+                cursor.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name='job_change_events'"
+                )
+                if cursor.fetchone():
+                    old_end = (existing["application_end"] or "").strip()
+                    new_end = (job.application_end or "").strip()
+                    if old_end and new_end and old_end != new_end:
+                        cursor.execute(
+                            """
+                            INSERT INTO job_change_events (source_job_id, change_type, old_value, new_value, detected_at)
+                            VALUES (?, 'deadline_changed', ?, ?, ?)
+                            """,
+                            (job.source_job_id, old_end, new_end, now),
+                        )
+                    old_total_quota = sum(int(r["quota"]) for r in ex_rows if r["quota"] is not None)
+                    new_total_quota = sum(int(p.quota) for p in positions if p.quota is not None)
+                    if old_total_quota > 0 and new_total_quota > 0 and old_total_quota != new_total_quota:
+                        cursor.execute(
+                            """
+                            INSERT INTO job_change_events (source_job_id, change_type, old_value, new_value, detected_at)
+                            VALUES (?, 'quota_changed', ?, ?, ?)
+                            """,
+                            (job.source_job_id, str(old_total_quota), str(new_total_quota), now),
+                        )
+            except Exception as exc:
+                logger.debug("İş değişiklik olayı kaydedilemedi: %s", type(exc).__name__)
+
             job.updated_at = now
             return UpsertResult(
                 job=job,
