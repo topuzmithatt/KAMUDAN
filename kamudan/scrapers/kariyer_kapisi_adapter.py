@@ -166,6 +166,7 @@ class KariyerKapisiAdapter:
                 "kpss_ranking_desc": parsed.kpss_ranking_desc,
                 "has_c_clause": parsed.has_c_clause,
                 "has_c_clause_2x_limit": parsed.has_c_clause_2x_limit,
+                "accepted_education_levels": parsed.accepted_education_levels,
             }
 
             advertisement_title = (

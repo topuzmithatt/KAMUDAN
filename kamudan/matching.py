@@ -265,8 +265,10 @@ class MatchingEngine:
         pos_title_full = f"{getattr(position, 'advertisement_title', '')} {getattr(position, 'title', '')}"
         wage_multiplier = extract_wage_ceiling_multiplier(pos_title_full)
 
-        # Education level mismatch without no_higher_education
-        if pos_level and user_level != pos_level:
+        # Education level check (supports multi-level accepted_education_levels in general_conditions)
+        accepted_levels = gen_conds.get("accepted_education_levels") or []
+        level_matched = (not pos_level) or (user_level == pos_level) or (user_level in accepted_levels)
+        if not level_matched:
             user_rank = EDUCATION_HIERARCHY.get(user_level, 0)
             pos_rank = EDUCATION_HIERARCHY.get(pos_level, 0)
             if user_rank < pos_rank:
@@ -319,6 +321,10 @@ class MatchingEngine:
                     evidence_notes.append("Program adı ilandaki program listesiyle kısmen örtüşüyor (Belirsiz).")
                     return
                 else:
+                    if isinstance(position.education_condition_tree, dict) and position.education_condition_tree.get("has_broad_umbrella"):
+                        uncertain_fields.append("education")
+                        evidence_notes.append("Öğrenim şartı geniş disiplin/fakülte ifadesi içeriyor; ilan metnini okuyun.")
+                        return
                     if user_level == "lisans" and has_c_clause:
                         _handle_c_clause_candidate(
                             has_c_clause_2x_limit=has_c_clause_2x_limit,

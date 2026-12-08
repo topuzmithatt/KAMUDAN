@@ -1,0 +1,25 @@
+[
+  {
+    "ilanBaslik": " SÖZLEŞMELİ DESTEK PERSONELİ (ŞOFÖR) BAŞVURU ŞARTLARI",
+    "ilanMetni": "[justify][size=14pt][b]İSTİHDAM TÜRÜ: [/b]4/B SÖZLEŞMELİ\n[b]POZİSYON: [/b]SÖZLEŞMELİ DESTEK PERSONELİ (ŞOFÖR)\n[b]TEŞKİLAT: [/b]MERKEZ\n[b]ALIM USULÜ: [/b]KPSS PUAN ÜSTÜNLÜĞÜNE GÖRE\n[b]İL / İLÇE: [/b]ANKARA/ ÇANKAYA\n[b]KONTENJAN: [/b]5\n[b]ÖĞRENİM DURUMU: [/b]ORTAÖĞRETİM VEYA ÖN LİSANS\n[b]KPSS PUAN TÜRÜ: [/b]P94 / P93\n[b]ÖZEL ŞARTLAR: [/b]\n- Ortaöğretim veya ön lisans mezunu olmak.\n- ÖSYM tarafından 2026 yılında gerçekleştirilen Kamu Personeli Seçme Sınavında, ortaöğretim mezunları için KPSS P94, ön lisans mezunları için  KPSS P93 puan türünden en az 70 (yetmiş) puan almış olmak.\n- En az[b] [/b]B sınıfı sürücü belgesine son başvuru tarihi itibarıyla 3 yıldır sahip olmak.\n- Görevini devamlı yapmasına engel olabilecek bir hastalığı olmamak; yurdun her yerinde ve her türlü iklim koşullarında görev yapmaya elverişli olmak, [color=#212529]seyahate engel durumu olmamak.[/color]\n- Yapılacak görev gereği 7/24 saat esasına göre vardiyalı olarak kapalı ve açık alanlarda çalışmasına engel durumu olmamak.\n \n[/size][/justify]",
+    "unvan": "DESTEK PERSONELİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANKARA / ÇANKAYA",
+        "kontenjan": 5
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "f7b08c12-08cd-42d9-b963-55ab6bc1f226",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

@@ -1,0 +1,33 @@
+[
+  {
+    "ilanBaslik": "MÜFETTİŞ YARDIMCISI ALIMI",
+    "ilanMetni": "[justify][size=14pt][color=black]Sosyal Güvenlik Kurumu Başkanlığı Müfettiş Yardımcılığı Giriş Sınavına katılabilmek için;[/color]\n[color=black]-  657 sayılı Devlet Memurları Kanunu’nun 48 inci maddesinde yazılı nitelikleri taşımak,[/color]\n[color=black]-  Sınavın yapıldığı 2027 yılının Ocak ayının birinci günü itibariyle 35 (otuzbeş) yaşını doldurmamış olmak,[/color]\n[color=black]- En az dört yıllık eğitim veren yüksek öğretim kurumlarının hukuk, siyasal bilgiler, iktisat, işletme, iktisadî ve idarî bilimler fakültelerinden veya sosyal hizmetler, sağlık idaresi veya sağlık yönetimi, aktüerya, bankacılık, sigortacılık bölümlerinden ya da bunlara denkliği Yükseköğretim Kurulunca kabul edilmiş yurt dışındaki yüksek öğretim kurumlarından mezun olmak,[/color]\n[color=black]-  ÖSYM tarafından 2025 ve 2026 yıllarında yapılan Kamu Personeli Seçme Sınavında; KPSSP43 ve KPSSP48 puan türlerinin herhangi birinden seksen (80) ve üzerinde puan almak, Yazılı sınava müracaat eden (atama yapılacak kadro sayısının en fazla 5 katına kadar olan) adaylar içerisinde en yüksek puanlı 250 kişi içerisinde bulunmak (2025 ve 2026 KPSS’de bahsedilen puan türleri birlikte değerlendirilecek olup son sıradaki adaya eşit puan alan adayların tümü sınava çağırılacaktır),[/color]\n[color=black]     şartları aranır.[/color]\n[color=black]-   Adayların sağlık durumunun yurdun her yerinde görev yapmaya ve her türlü iklim ve yolculuk şartlarında seyahat etmeye elverişli olması gerekir.[/color]\n \n[/size][/justify]",
+    "unvan": "MÜFETTİŞ YARDIMCISI",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANKARA / MERKEZ",
+        "kontenjan": 50
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "YAZILI",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "2d08fa5b-0b57-4d8c-bc97-47d29373db2a",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      },
+      {
+        "asamaAdi": "SÖZLÜ",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "7f0f2d75-f6f1-45a5-b89e-51a2bb278705",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 50.0
+      }
+    ]
+  }
+]

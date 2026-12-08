@@ -1,0 +1,156 @@
+[
+  {
+    "ilanBaslik": "ELEKTRİK-ELEKTRONİK MÜHENDİSİ - 2 ADET",
+    "ilanMetni": "[justify][size=14pt][b][color=black]Nitelik ve Özel Şartlar:[/color][/b]\n[color=black][b]- [/b]Elektrik Mühendisliği, Elektrik ve Elektronik Mühendisliği, Elektrik-Elektronik Mühendisliği, [/color][color=black]Elektronik Mühendisliği, Mikroelektronik Mühendisliği, Elektronik ve Haberleşme Mühendisliği, Haberleşme Mühendisliği, Telekomünikasyon Mühendisliği lisans programlarının herhangi birinden mezun olmak. [/color]\n- [color=black]2026 KPSS (B) grubunun KPSSP3 puan türünden en az 70 (yetmiş) puan almış olmak.\n- Seyahate ve/veya arazide çalışmaya elverişli olmak.[/color]\n \n[/size][/justify]",
+    "unvan": "ELEKTRİK-ELEKTRONİK MÜHENDİSİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "Genel Müdürlük - Merkez / Ankara",
+        "kontenjan": 2
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "05eab587-9cd5-4f28-9238-71dbe9752cef",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "iNŞAAT MÜHENDİSİ - 4 ADET",
+    "ilanMetni": "[justify][size=14pt][b]Nitelik ve Özel Şartlar:[/b]\n- İnşaat Mühendisliği lisans programından mezun olmak.\n- 2026 KPSS (B) grubunun KPSSP3 puan türünden en az 70 (yetmiş) puan almış olmak.\n- Seyahate ve/veya arazide çalışmaya elverişli olmak.\n \n[/size][/justify]",
+    "unvan": "İNŞAAT MÜHENDİSİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "Genel Müdürlük - Merkez / Ankara",
+        "kontenjan": 1
+      },
+      {
+        "il": "Karayolları 14. Bölge Müdürlüğü / Bursa",
+        "kontenjan": 1
+      },
+      {
+        "il": "Karayolları 15. Bölge Müdürlüğü / Kastamonu",
+        "kontenjan": 2
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "7e62e720-b805-46a7-b79c-5738cb2f07a2",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "HARİTA MÜHENDİSİ - 2 ADET",
+    "ilanMetni": "[justify][size=14pt][b]Nitelik ve Özel Şartlar:[/b]\n- Jeodezi ve Fotogrametri Mühendisliği, Jeodezi ve Haritacılık Mühendisliği, Harita Mühendisliği, Geomatik Mühendisliği lisans programlarının herhangi birinden mezun olmak.\n- 2026 KPSS (B) grubunun KPSSP3 puan türünden en az 70 (yetmiş) puan almış olmak.\n- Seyahate ve/veya arazide çalışmaya elverişli olmak.\n \n[/size][/justify]",
+    "unvan": "HARİTA MÜHENDİSİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "Genel Müdürlük - Merkez / Ankara",
+        "kontenjan": 1
+      },
+      {
+        "il": "Karayolları 12. Bölge Müdürlüğü / Erzurum",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "4f47d414-1f9f-4495-8421-ce326786d1de",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "MAKİNE MÜHENDİSİ - 1 ADET",
+    "ilanMetni": "[justify][size=14pt][b]Nitelik ve Özel Şartlar:[/b]\n- Makine Mühendisliği, Makine ve İmalat Mühendisliği, Makine ve Üretim Mühendisliği, Makine ve Malzeme Mühendisliği lisans programlarının birinden mezun olmak.\n- 2026 KPSS (B) grubunun KPSSP3 puan türünden en az 70 (yetmiş) puan almış olmak.\n- Seyahate ve/veya arazide çalışmaya elverişli olmak.\n \n[/size][/justify]",
+    "unvan": "Makine Mühendisi",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "Karayolları 15. Bölge Müdürlüğü / Kastamonu",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "e775d09a-631c-4720-940b-be8ba94ef551",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "İNŞAAT TEKNİKERİ - 1 ADET",
+    "ilanMetni": "[justify][size=14pt][b]Nitelik ve Özel Şartlar:[/b]\n- İnşaat, İnşaat Teknikerliği, İnşaat Teknolojisi, Beton Teknolojisi veya Hazır Beton Teknolojisi ön lisans programlarının herhangi birinden mezun olmak.\n- 2026 KPSS (B) grubunun KPSSP93 puan türünden en az 70 (yetmiş) puan almış olmak.\n- Seyahate ve/veya arazide çalışmaya elverişli olmak.\n- B Sınıfı sürücü belgesine sahip olmak.\n \n[/size][/justify]",
+    "unvan": "İNŞAAT TEKNİKERİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "Karayolları 6. Bölge Müdürlüğü / Kayseri",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "9d889255-49c7-4ebe-8d75-3235330abbbc",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "BÜRO PERSONELİ - 4 ADET",
+    "ilanMetni": "[justify][size=14pt][b]Nitelik ve Özel Şartlar:[/b]\n- Ekonomi, İktisat, İş İdaresi ve İktisat, Ekonomi ve İdari Bilimler, Ekonomi-Yönetim Bilimleri, Ekonomi Politik ve Toplum Felsefesi, Uluslararası Ekonomi, Çalışma Ekonomisi ve Endüstri İlişkileri, Çalışma Ekonomisi, İşletme, İşletmecilik, İşletme-Maliye, İş İdaresi, Yönetim ve Organizasyon, Yönetim Bilimleri/Yönetim Bilimleri Programları, Yönetim Bilimleri ve Liderlik, Muhasebe-Finansman, Muhasebe ve Finansal Yönetim, Muhasebe ve Finans Yönetimi, Pazarlama, İşletme Bilgi Yönetimi, Kamu Yönetimi, Siyaset Bilimi ve Kamu Yönetimi, Siyaset Bilimi, Uluslararası İlişkiler, Siyaset Bilimi ve Uluslararası İlişkiler, Küresel ve Uluslararası İlişkiler, Küresel Siyaset ve Uluslararası ilişkiler, Uluslararası İlişkiler ve Avrupa Birliği, Uluslararası İlişkiler ve Avrupa Çalışmaları, Avrupa Birliği İlişkileri, Uluslararası İlişkiler ve Deniz Güvenliği, Toplumsal ve Siyasal Bilimler, Uluslararası Çalışmalar, İstatistik, Matematik ve İstatistik, Maliye, Muhasebe ve Maliye, Maliye-Muhasebe, Halkla İlişkiler, Halkla İlişkiler ve Reklamcılık, Reklamcılık ve Halkla İlişkiler, Halkla İlişkiler ve Tanıtım lisans programlarının herhangi birinden mezun olmak.\n- 2026 KPSS (B) grubunun KPSSP3 puan türünden en az 70 (yetmiş) puan almış olmak.\n- MEB onaylı bilgisayar sertifikasına sahip olmak veya üniversitede bilgisayar dersi aldığını gösterir transkript belgesi.\n \n[/size][/justify]",
+    "unvan": "BÜRO PERSONELİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "Genel Müdürlük - Merkez / Ankara",
+        "kontenjan": 3
+      },
+      {
+        "il": "Karayolları 13. Bölge Müdürlüğü / Antalya",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "75992dd3-c9ad-42ee-82ec-2614ba373bda",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 100.0
+      }
+    ]
+  }
+]

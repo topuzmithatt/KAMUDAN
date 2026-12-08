@@ -1,0 +1,72 @@
+[
+  {
+    "ilanBaslik": "İstatistikçi Unvanı",
+    "ilanMetni": "[justify][size=14pt][b][color=black]İstatistikçi:[/color][/b]\n1-[color=black]Fakültelerin ilgili bölümünden mezun olmak.[/color]\n[color=black]2-ÖSYM tarafından 2026 yılında yapılan Kamu Personel Seçme Sınavı (B) Grubundan KPSSP(3) puan türünden en az 70 puan almış olmak.[/color]\n[/size][/justify]",
+    "unvan": "İSTATİSTİKÇİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANKARA / YENİMAHALLE",
+        "kontenjan": 1
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Sözlü Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "c8ce4af2-a665-44af-9c72-14f49d2f5093",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 40.0
+      },
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "5d23063a-dd31-4458-9338-61b47396cefb",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 60.0
+      }
+    ]
+  },
+  {
+    "ilanBaslik": "Veri Hazırlama ve Kontrol İşletmeni Unvanı",
+    "ilanMetni": "[justify][size=14pt][b][color=black]Veri Hazırlama ve Kontrol İşletmeni:[/color][/b]\n[color=black]1-Veri Hazırlama ve Kontrol İşletmeni kadrosuna başvuracaklar açısından fakülte/yüksekokulların bilgisayar bölümü, adalet yüksekokulu, meslek yüksekokullarının adalet bölümü, adalet ön lisans programı, adalet meslek lisesi veya diğer lise ve dengi okulların ticaret ya da bilgisayar bölümlerinden mezun olmak veya en az lise ve dengi okul mezunu olup, başvuru tarihinde Milli Eğitim Bakanlığınca onaylı ya da kamu kurumu ve kuruluşlarınca düzenlenen kurslar sonucu verilen daktilo ya da bilgisayar sertifikasına (Usulüne uygun sertifika veya kurs bitirme belgesi ibraz etmeyenlerin müracaatları kabul edilmeyecektir.) sahip olmak.[/color]\n[color=black]2-ÖSYM tarafından 2026 yılında yapılan Kamu Personel Seçme Sınavı (B) Grubundan; lisans mezunları KPSSP(3), ön lisans mezunları KPSSP(93) ve lise mezunları KPSSP(94) puan türünden en az 70 puan almış olmak.[/color]\n[/size][/justify]",
+    "unvan": "VERİ HAZIRLAMA VE KONTROL İŞLETMENİ",
+    "hizmetSinifi": null,
+    "kadroDerecesi": null,
+    "kontenjanList": [
+      {
+        "il": "ANKARA / YENİMAHALLE",
+        "kontenjan": 7
+      }
+    ],
+    "degerlemeAsamaList": [
+      {
+        "asamaAdi": "Uygulama Sınavı",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "29e6cdf2-fa42-4fa7-88b1-422935f7aa1e",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 40.0
+      },
+      {
+        "asamaAdi": "Sözlü Sınav",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "d3eab469-7b95-49ca-b338-c56bb25c60cc",
+        "puansizAsama": 0,
+        "turu": "Genel",
+        "agirlik": 20.0
+      },
+      {
+        "asamaAdi": "KPSS",
+        "sinavsizAsama": 0,
+        "degerlemeAsamalariGuid": "e3c5ad20-c95f-4bb8-9675-7fe067c05a9c",
+        "puansizAsama": 0,
+        "turu": "KPSS",
+        "agirlik": 40.0
+      }
+    ]
+  }
+]
