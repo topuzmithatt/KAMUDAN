@@ -1,8 +1,8 @@
 # KAMUDAN Telegram Botu - Nihai Durum Raporu
 
-**Tarih:** 29 Ekim 2026  
-**Sürüm:** Aşama 14.2 (Zamandan Bağımsız Testler ve Tarih/Saat Sınırlaması Düzeltmesi)  
-**Git Sürümü:** Aşama 14.2 entegrasyonu  
+**Tarih:** 9 Aralık 2026  
+**Sürüm:** Aşama 15.9 (Gerçek İlan Sertleştirmesi, 4 Parti Üretim Aktarımı ve Aşama 15 Kapanışı)  
+**Git Sürümü:** Aşama 15.9 entegrasyonu (`a5e527b` + kapanış dokümantasyonu)  
 **Genel Üretim Durumu (Production Status):** 🛑 **BLOCKED**
 
 ---
@@ -10,13 +10,23 @@
 ## 🛑 Üretim Durumu: BLOCKED
 
 ### Gerekçe:
-KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü, elle çalıştırılan güvenli canlı çekme komutu (`fetch-live`), salt okunur `explain` komutu, kompakt kart arayüzü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (197 test). Ancak:
+KAMUDAN botunun mimarisi, veritabanı (`v5`, `998` ÖSYM nitelik kodu; üretim DB: `53` ilan / `32` aktif / `201` pozisyon), kullanıcı profili yönetimi, deterministik eşleştirme motoru, arayüz kartları, güvenlik filtreleri, çevrimdışı Kariyer Kapısı API adaptörü, elle çalıştırılan güvenli canlı çekme komutu (`fetch-live`), salt okunur `explain` komutu, kompakt kart arayüzü ve CLI yönetim araçları %100 oranında tamamlanmış ve test edilmiştir (**230 / 230** test, 34 test dosyası, `tests/fixtures/gercek/` altında **39 gerçek kurum fixture çifti / 80 JSON dosyası**). Ancak:
 > **Sistemde otomatik periyodik tarama (daemon/cron) ve kullanıcılara kendiliğinden bildirim gönderme (push notification) mekanizmaları kasıtlı olarak kapalıdır / yoktur.** Canlı çekme yalnızca kullanıcının elle çalıştıracağı, nezaket beklemesine sahip kişisel bir CLI komutu (`fetch-live`) olarak sunulmuştur. Otomatik tarayıcı ve üretim dağıtımı onaylanana kadar üretim durumu **BLOCKED** olarak kalmaya devam etmektedir.
 
 ---
 
 ## 📊 Özellik Durum Matrisi
 
+- **Aralık 2026 / Ocak 2027 Gerçek İlan Sertleştirmesi, 4 Parti Aktarımı ve Aşama 15 Kapanışı (Aşama 15.0–15.9):**
+  - **Kapsamlı Canlı Tarama ve Kontrollü Aktarım (35/35 İlan):** Kariyer Kapısı arama listesindeki 35 güncel aktif ilanın tamamı 4 parti halinde (`20261208-205545`, `20261208-215649`, `20261208-222033`, `20261208-224633`) izole analiz veritabanlarında stres testinden geçirildi. Alt ilanı bulunan **32 aktif ilan (116 yeni pozisyon)** her aktarım öncesi otomatik zaman damgalı yedek alınarak `data/kamudan.sqlite3` üretim veritabanına aktarıldı (nihai durum: **53 kayıtlı ilan / 32 aktif / 201 pozisyon**, şema `v5`, `998` nitelik kodu). API'nin boş alt ilan listesi (`[]`) döndürdüğü **2 ilan** (İçişleri Bakanlığı, TCDD) ve tür uyuşmayan **1 ilan** (SPK Yurt Dışı) güvenle atlandı.
+  - **Motor Temizliği ve Salt Okunur Güvence (15.0):** `matching.py`, `job_repository.py` ve `ilanlar_handler.py` içindeki tüm hardcoded `job_id` (`5, 9, 10`), kurum adı (`bddk`, `galatasaray`, `akreditasyon`) ve tekil `"70"` kontrolleri kaldırılarak saf metin/alan tabanlı deterministik mantığa geçildi; `database.py` (`read_only=True` → URI `mode=ro`), `qualification_repository.py`, `live_fetcher.py` ve `text_parser.py` salt okunur erişim güvencesine alındı.
+  - **Ayrıştırıcı & Eşleştirme İyileştirmeleri (15.2, 15.4, 15.6, 15.8):**
+    - Döngüsel import temizliği ve HTML entity çözümü (`clean_bbcode`).
+    - Dış yönetmelik/tablo atfı (`is_external_reference`) ve geniş disiplin şemsiyesi (`has_broad_umbrella`) temkinli `BELİRSİZ` mekanizması; düzensiz dış tablo atıflarında `advertisement_title` içindeki somut akademik programların çözülmesi (Tarım Uzman Yrd. 7/7, Ankara Kalkınma P12).
+    - Çok düzeyli öğrenim desteği (`accepted_education_levels`, örn. AB Bşk. Şoför `2001/3001`, HSK VHKİ `2001/3001/4001`), genel lisans (`4001`, YTB) ve `"üst öğrenim mezunu olmamak"` (`no_higher_education`, Alanya DP01) tespiti.
+    - Madde içi kırılmış satırların güvenli birleştirilmesi (`_merge_wrapped_lines`), seviye bazlı önizleme KPSS puan türü filtreleme (P3/P93/P94 sızıntısının önlenmesi), YDS/YÖKDİL/ALES satırlarından KPSS taban puanı sızıntı koruması, parantezli puan türleri (`KPSSP(3)/(93)/(94)`), yazılı/ek kalıplı KPSS taban puanları (`"seksen (80)"`, `"X puandan az olmamak üzere"`), tireli KPSS yıl aralıkları (`2025 - 2026`) ve `matching.py` üzerinde `kpss_min_score` denetiminin `kpss_type`/`kpss_year` boşken dahi çalışması.
+    - Paylaşımlı gövde metinlerinde başlık tabanlı akademik kapsam daraltması (Sağlık Bakanlığı Müfettiş Yrd. Hukuk ↔ İİBF çapraz kontaminasyonunun giderilmesi), şapkalı harf (`â/î/û`) ve tire/boşluk normalizasyonu (`Yapay Zekâ→4635`, `Elektrik Elektronik→4611/4619`), rakamsız Türkçe yaş sınırı ayrıştırması (`"otuz beş yaşını doldurmamış olmak"` → `en fazla 35 yaş`) ve `cli.py` `get_job_short_name` kelime sınırı düzeltmesi (SUEN'in yanlışlıkla `İTÜ` olmaması).
+  - **Sağlık & Test Kanıtı:** Aktif 116 pozisyonda yalnızca `1` düzeysiz pozisyon (EGM Pilot — özel pilotaj ilanı) ve `21` dürüst `UNRESOLVED` (`9` dış atıf, `2` geniş disiplin, `10` CSV-dışı fakülte/program/tekil dal) bulunmaktadır. Gerçek fixture arşivi **39 kurum çiftine (80 JSON dosyası)**, otomatik test paketi **230 / 230 geçen teste** (`a5e527b`, 34 test dosyası) ulaştı.
 - **Zamandan Bağımsız Testler ve Tarih/Saat Sınırlaması Düzeltmesi (Aşama 14.2):**
   - **run_live_fetch ref_time Desteği:** `kamudan/scrapers/live_fetcher.py` içindeki `run_live_fetch` fonksiyonuna opsiyonel `ref_time: datetime.datetime | None = None` parametresi eklendi ve `filter_listings` çağrısına iletildi. CLI arayüzü ve güvenlik kuralları değiştirilmedi (geriye dönük tam uyumlu).
   - **Aşama 14 Testlerinin Zamandan Bağımsızlaştırılması:** `tests/test_stage14.py` içindeki tüm `run_live_fetch` çağrıları `ref_time = datetime.datetime(2026, 10, 27, 12, 0, 0)` sabit saatiyle hizalandı; Aşama 14.1'deki iki başarısız test (`test_2`, `test_4`) ve sınır testi (`test_3`) kalıcı olarak düzeltildi.
@@ -194,6 +204,8 @@ KAMUDAN botunun mimarisi, veritabanı, kullanıcı profili yönetimi, determinis
     Sistem tek kaynak olarak Kariyer Kapısı API yapısını ve veri şablonlarını varsayar; diğer resmi portallar doğrudan taranmaz.
 12. **Etkileşimli Onayda `EVET` Zorunluluğu:**
     `fetch-live --allow-production` ile üretim veritabanına aktarım sırasında güvenlik onayı küçük harf "evet" değil kesinlikle büyük harfle `EVET` olarak girilmelidir.
+13. **Kod Uydurmama Politikası ve Boş Alt İlanlı Kayıtlar (Aşama 15):**
+    ÖSYM nitelik CSV sözlüğünde birebir karşılığı bulunmayan genel fakülte adları (örn. İktisadi ve İdari Bilimler, Siyasal Bilgiler), CSV dışı program/tekil meslek dalı adları ve yalnızca harici PDF tablolarına yönlendiren pozisyonlar (`is_external_reference`) için kod uydurulmaz; dürüstçe `UNRESOLVED` / temkinli `BELİRSİZ` bırakılır. Kariyer Kapısı API'sinin `GetAltIlanInfoByIlanIdPublic` yanıtında boş liste (`[]`) döndürdüğü ilanlar (örn. İçişleri Bakanlığı, TCDD) ayrıştırılamaz ve çekim özetinde atlanan/hatalı kayıt olarak raporlanır.
 
 ---
 

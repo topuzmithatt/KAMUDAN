@@ -103,9 +103,9 @@ kamudan/
 ├── reports/                     # Aşama durum ve güvenlik raporları
 │   └── durum.md                 # Nihai durum ve risk analizi raporu
 │
-├── tests/                       # Kapsamlı pytest test paketi (197 test)
+├── tests/                       # Kapsamlı pytest test paketi (230 test, 34 test dosyası)
 │   ├── conftest.py              # Paylaşılan fixture'lar
-│   ├── fixtures/                # Gerçek ve sentetik ilan JSON fixture'ları
+│   ├── fixtures/                # Gerçek (39 kurum çifti / 80 JSON) ve sentetik ilan fixture'ları
 │   ├── test_bot_conflict.py     # Conflict hatası ve kapanma testleri
 │   ├── test_cli_and_status.py   # CLI ve salt okunur status testleri
 │   ├── test_security_and_logging.py # Token maskeleme ve gitignore testleri
@@ -414,7 +414,7 @@ python -m pytest
 python -m pytest -v
 ```
 
-Mevcut testler; profil akışlarını, `/durum` konuşmalarını, gerçek Kariyer Kapısı (Düzce, İTÜ, MARKA) ve sentetik pozisyonların eşleşme kurallarını, Türkçe tarih ve link biçimlerini, gerçek önizleme entegrasyonunu, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini (`status`, `fetch-live`, `explain`, `import-fixture`, `import-real`), bot-explain tutarlılığını, kart başlığı numara temizliğini, tek satır kontrol edilmeyen şartlar özetini, inline "Şartların tamamı" detay dökümünü ve KPSS min puan eşiklerini denetler (197 test).
+Mevcut testler; profil akışlarını, `/durum` konuşmalarını, `tests/fixtures/gercek/` altındaki **39 gerçek Kariyer Kapısı kurum çifti (80 JSON dosyası)** ve sentetik pozisyonların eşleşme kurallarını, Türkçe tarih ve link biçimlerini, gerçek önizleme entegrasyonunu, HTML kaçırma güvenliklerini, token maskelemeyi, CLI işlemlerini (`status`, `fetch-live`, `explain`, `import-fixture`, `import-real`), bot-explain tutarlılığını, kart başlığı numara temizliğini, tek satır kontrol edilmeyen şartlar özetini, inline "Şartların tamamı" detay dökümünü, KPSS min puan / YDS sızıntı korumalarını, çok düzeyli öğrenim desteğini ve başlık tabanlı kapsam daraltmasını denetler (**230 / 230 test**, 34 test dosyası; şema `v5`, 998 ÖSYM nitelik kodu, güncel üretim DB: `53` ilan / `32` aktif / `201` pozisyon).
 
 ---
 
@@ -510,10 +510,14 @@ python -m kamudan.bot
     Sistem mimarisi ve veri adaptörleri şu aşamada tek kaynak olarak Kariyer Kapısı (CBİKO Kamu İşe Alım) API yapısını ve alan tanımlarını varsayar. Resmî Gazete veya kurumların kendi bağımsız başvuru portalları doğrudan taranmaz.
 18. **Etkileşimli Üretim Onayında Büyük Harf Şartı (`EVET`):**
     `fetch-live --allow-production` ile üretim veritabanına veri aktarımı sırasında istenen güvenlik teyidi kesinlikle büyük harfle `EVET` olarak yazılmalıdır; küçük harfle "evet" veya başka bir girdi işlemi derhal iptal eder.
+19. **Aşama 15 Gerçek İlan Sertleştirmesi ve Dürüst Sınırlar (15.0–15.9):**
+    - Aşama 15 boyunca Kariyer Kapısı listesindeki **35 aktif ilanın tamamı** 4 parti halinde taranmış; alt ilanı bulunan **32 aktif ilan (116 yeni pozisyon)** otomatik yedek alınarak `data/kamudan.sqlite3` üretim veritabanına aktarılmıştır (güncel toplam: **53 ilan / 32 aktif / 201 pozisyon**, şema `v5`, `998` nitelik kodu). API'nin boş alt ilan listesi (`[]`) döndürdüğü **2 ilan** (İçişleri Bakanlığı, TCDD) ve tür dışı **1 ilan** (SPK Yurt Dışı) güvenle atlanmıştır.
+    - Hardcoded `job_id`/kurum fallback'leri kaldırılıp saf metin/alan tabanlı deterministik mantığa geçilmiş; döngüsel import temizliği, HTML entity çözümü (`clean_bbcode`), dış yönetmelik/tablo atfı (`is_external_reference`) ve geniş disiplin şemsiyesi (`has_broad_umbrella`) temkinli `BELİRSİZ` mekanizması, çok düzeyli öğrenim (`accepted_education_levels`, örn. `2001/3001` ve `2001/3001/4001`), madde içi satır birleştirme (`_merge_wrapped_lines`), seviye bazlı önizleme KPSS filtreleme, YDS/YÖKDİL/ALES→KPSS taban puanı sızıntı koruması, parantezli/yazılı KPSS puanları ve tireli yıl aralıkları, paylaşımlı gövde metinlerinde başlık tabanlı akademik kapsam daraltması, rakamsız Türkçe yaş sınırı ayrıştırması ve `cli.py` kurum kısa adı kelime sınırı düzeltmesi eklenmiştir.
+    - **Dürüst Sınırlar:** Kod uydurma yasağı gereği ÖSYM CSV sözlüğünde tek karşılığı olmayan fakülte adları (örn. İİBF, Siyasal Bilgiler), CSV dışı program veya tekil meslek dalı adları, yalnızca harici PDF tablolarına yönlendiren pozisyonlar (`is_external_reference`) ve API'nin boş alt ilan listesi döndürdüğü ilanlar dürüstçe `UNRESOLVED` / atlanan olarak bırakılır.
 
 ---
 
 ## 🚧 Tamamlanmamış İşler ve Yol Haritası
-- **Otomatik Tarayıcı / Scraper (Crawler):** Kariyer Kapısı herkese açık API uç noktalarını (`GetIseAlimPage`, `GetAltIlanInfoByIlanIdPublic`, `GetIlanPreviewPublic`) periyodik olarak otomatik tarayıp yeni ilanları sisteme çeken canlı kazıma servisi henüz yazılmamıştır (şu an çevrimdışı `import-real` CLI adaptörüyle çalışmaktadır).
+- **Otomatik Tarayıcı / Scraper (Crawler):** Kariyer Kapısı herkese açık API uç noktalarını (`GetIseAlimPage`, `GetAltIlanInfoByIlanIdPublic`, `GetIlanPreviewPublic`) periyodik olarak otomatik tarayıp yeni ilanları sisteme çeken arka plan servisi henüz yazılmamıştır (şu an elle çalıştırılan `fetch-live` ve çevrimdışı `import-real` CLI komutlarıyla çalışmaktadır).
 - **Yeni İlan Bildirim Altyapısı (Push Notifications):** Kullanıcının isteğine bağlı olarak profiline uygun yeni bir ilan yayımlandığında bildirim gönderen asenkron kuyruk yapısı.
 - **Doğal Dil İşleme (NLP/LLM Destekli Ayrıştırma):** Karmaşık ve standart dışı ilan metinlerindeki özel şartları daha yüksek doğrulukla ayrıştıran semantik analiz katmanı.
