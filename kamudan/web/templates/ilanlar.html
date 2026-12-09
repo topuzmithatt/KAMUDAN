@@ -244,9 +244,15 @@
           "</div></article>";
       });
       html += "</div>";
+      const curSz = parseInt(data.page_size || getSavedPageSize(), 10) || 25;
+      const szOpts = [10, 25, 50, 100]
+        .map((sz) => '<option value="' + sz + '"' + (curSz === sz ? " selected" : "") + ">" + sz + "</option>")
+        .join("");
       html +=
         '<div class="pagination tabular"><div>Toplam <strong>' + data.total + "</strong> pozisyon · Sayfa " + data.page + " / " + data.total_pages + "</div>" +
-        '<div class="pagination-controls">' +
+        '<div class="pagination-controls" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+        '<label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--text-secondary);">' +
+        '<span>Sayfa başı:</span><select class="select" style="width:auto;min-height:30px;padding:3px 8px;font-size:12.5px;" onchange="kamudanSetPageSize(this.value)" aria-label="Sayfa başına ilan sayısı">' + szOpts + "</select></label>" +
         (data.page > 1 ? '<button type="button" class="btn btn-sm" onclick="kamudanGoPage(' + (data.page - 1) + ')">Önceki</button>' : "") +
         (data.page < data.total_pages ? '<button type="button" class="btn btn-sm" onclick="kamudanGoPage(' + (data.page + 1) + ')">Sonraki</button>' : "") +
         "</div></div>";
@@ -258,6 +264,21 @@
     region.innerHTML = html;
   }
 
+  function getSavedPageSize() {
+    try {
+      const v = parseInt(localStorage.getItem("kamudan_page_size") || "", 10);
+      if ([10, 25, 50, 100].includes(v)) return v;
+    } catch (_) {}
+    return 25;
+  }
+
+  window.kamudanSetPageSize = function (val) {
+    const v = parseInt(val, 10);
+    if (![10, 25, 50, 100].includes(v)) return;
+    try { localStorage.setItem("kamudan_page_size", String(v)); } catch (_) {}
+    window.kamudanRefreshExplorer(1);
+  };
+
   window.kamudanRefreshExplorer = function (forcedPage) {
     const tabEl = document.getElementById("filter-tab");
     const pageEl = document.getElementById("filter-page");
@@ -268,6 +289,7 @@
     if (forcedPage && pageEl) pageEl.value = String(forcedPage);
     const tab = tabEl ? tabEl.value : "all";
     const page = parseInt(pageEl ? pageEl.value : "1", 10) || 1;
+    const pageSize = getSavedPageSize();
     const q = qEl ? qEl.value.trim() : "";
     const city = cityEl ? cityEl.value : "";
     const source = srcEl ? srcEl.value : "";
@@ -285,7 +307,7 @@
           city: city,
           source: source,
           page: page,
-          page_size: 20,
+          page_size: pageSize,
           actions: window.Kamudan.getGuestActions(),
         }),
       })
@@ -297,7 +319,7 @@
       return;
     }
 
-    const params = new URLSearchParams({ tab, q, city, source, page: String(page) });
+    const params = new URLSearchParams({ tab, q, city, source, page: String(page), page_size: String(pageSize) });
     fetch("/partials/jobs?" + params.toString())
       .then((r) => r.text())
       .then((html) => {

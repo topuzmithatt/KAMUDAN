@@ -72,6 +72,7 @@ def page_ilanlar(
     city: str = Query(default=""),
     source: str = Query(default=""),
     page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
 ) -> HTMLResponse:
     ctx = _base_context(request, "ilanlar")
     db_path = get_db_path(request)
@@ -84,7 +85,7 @@ def page_ilanlar(
         city=city,
         source=source,
         page=page,
-        page_size=20,
+        page_size=page_size,
     )
     ctx.update(
         {
@@ -106,6 +107,7 @@ def partial_jobs_list(
     city: str = Query(default=""),
     source: str = Query(default=""),
     page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
 ) -> HTMLResponse:
     ctx = _base_context(request, "ilanlar")
     db_path = get_db_path(request)
@@ -118,7 +120,7 @@ def partial_jobs_list(
         city=city,
         source=source,
         page=page,
-        page_size=20,
+        page_size=page_size,
     )
     return templates.TemplateResponse(request, "partials/job_list.html", {"request": request, "data": data})
 

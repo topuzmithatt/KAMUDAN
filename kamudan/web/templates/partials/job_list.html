@@ -142,7 +142,15 @@
 
   <div class="pagination tabular">
     <div>Toplam <strong>{{ data.total }}</strong> pozisyon · Sayfa {{ data.page }} / {{ data.total_pages }}</div>
-    <div class="pagination-controls">
+    <div class="pagination-controls" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--text-secondary);">
+        <span>Sayfa başı:</span>
+        <select class="select" style="width:auto;min-height:30px;padding:3px 8px;font-size:12.5px;" onchange="kamudanSetPageSize(this.value)" aria-label="Sayfa başına ilan sayısı">
+          {% for sz in [10, 25, 50, 100] %}
+            <option value="{{ sz }}" {% if data.page_size == sz %}selected{% endif %}>{{ sz }}</option>
+          {% endfor %}
+        </select>
+      </label>
       {% if data.page > 1 %}
         <button type="button" class="btn btn-sm" onclick="kamudanGoPage({{ data.page - 1 }})">Önceki</button>
       {% endif %}
