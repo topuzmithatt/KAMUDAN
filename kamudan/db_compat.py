@@ -58,6 +58,21 @@ def translate_sql_for_pg(sql: str) -> tuple[str, bool]:
     return stripped, False
 
 
+class PgRow(dict):
+    """dict subclass that also supports integer indexing (row[0]) like sqlite3.Row."""
+
+    def __getitem__(self, key: Any) -> Any:
+        if isinstance(key, int):
+            return list(self.values())[key]
+        return super().__getitem__(key)
+
+
+def _wrap_row(row: Any) -> Any:
+    if isinstance(row, dict) and not isinstance(row, PgRow):
+        return PgRow(row)
+    return row
+
+
 class PgCursorWrapper:
     """Thin wrapper around a psycopg dict_row cursor with sqlite3-like interface."""
 
@@ -74,6 +89,18 @@ class PgCursorWrapper:
         if is_noop:
             self._cur = None
             return self
+        is_insert = pg_sql.lstrip().upper().startswith("INSERT ")
+        if is_insert and "RETURNING" not in pg_sql.upper():
+            try:
+                self._cur.execute("SAVEPOINT _kamudan_ret")
+                self._cur.execute(pg_sql.rstrip(";") + " RETURNING id", tuple(params) if params else ())
+                row = self._cur.fetchone()
+                self.lastrowid = row["id"] if row and "id" in row else None
+                self._cur.execute("RELEASE SAVEPOINT _kamudan_ret")
+                return self
+            except Exception:
+                self._cur.execute("ROLLBACK TO SAVEPOINT _kamudan_ret")
+                self._cur.execute("RELEASE SAVEPOINT _kamudan_ret")
         self._cur.execute(pg_sql, tuple(params) if params else ())
         return self
 
@@ -88,17 +115,17 @@ class PgCursorWrapper:
     def fetchone(self) -> Any:
         if self._cur is None:
             return None
-        return self._cur.fetchone()
+        return _wrap_row(self._cur.fetchone())
 
     def fetchall(self) -> list[Any]:
         if self._cur is None:
             return []
-        return self._cur.fetchall()
+        return [_wrap_row(r) for r in self._cur.fetchall()]
 
     def __iter__(self):
         if self._cur is None:
             return iter(())
-        return iter(self._cur)
+        return (_wrap_row(r) for r in self._cur)
 
 
 class PgConnectionWrapper:
@@ -114,21 +141,8 @@ class PgConnectionWrapper:
         pg_sql, is_noop = translate_sql_for_pg(sql)
         if is_noop:
             return PgCursorWrapper(None)
-        cur = self._conn.cursor()
-        # Support lastrowid for INSERT ... without RETURNING by appending RETURNING id when safe
-        is_insert = pg_sql.lstrip().upper().startswith("INSERT ")
-        if is_insert and "RETURNING" not in pg_sql.upper():
-            # Only append RETURNING id if table likely has id; fallback cleanly if not
-            try:
-                cur.execute(pg_sql.rstrip(";") + " RETURNING id", tuple(params) if params else ())
-                row = cur.fetchone()
-                last_id = row["id"] if row and "id" in row else None
-                return PgCursorWrapper(cur, lastrowid=last_id)
-            except Exception:
-                self._conn.rollback()
-                cur = self._conn.cursor()
-        cur.execute(pg_sql, tuple(params) if params else ())
-        return PgCursorWrapper(cur)
+        cur = self.cursor()
+        return cur.execute(sql, params)
 
     def executemany(self, sql: str, seq_of_params: Iterable[Sequence[Any]]) -> PgCursorWrapper:
         pg_sql, is_noop = translate_sql_for_pg(sql)
