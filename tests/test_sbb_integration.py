@@ -31,9 +31,11 @@ from kamudan.scrapers.pdf_extractor import PdfExtractionResult, extract_pdf_text
 from kamudan.scrapers.sbb_adapter import (
     SbbAdapter,
     find_duplicate_kariyer_kapisi_job,
+    parse_sbb_archive_html,
     parse_sbb_date_range,
     parse_sbb_index_html,
 )
+from kamudan.services.sbb_analytics import analyze_sbb_database
 from kamudan.scrapers.sbb_fetcher import (
     FatalSbbFetchError,
     SbbFetcher,
@@ -406,4 +408,130 @@ async def test_notification_service_sends_active_sbb_never_sends_inactive_sbb(tm
     assert "kamuilan.sbb.gov.tr/ilanDetay.aspx?kod=ACTIVE01" in sent_text
     assert "ARCHIVE01" not in sent_text
     assert "ESKİ KURUM" not in sent_text
+
+
+# ---------------------------------------------------------------------------
+# 8. Milestone 4: Archive HTML Parsing, Passive Lock & Historical Analytics
+# ---------------------------------------------------------------------------
+
+
+def test_parse_sbb_archive_html_from_real_fixture() -> None:
+    arch_html = (FIXTURES_DIR / "archive_sample.html").read_text(encoding="utf-8")
+    items, stats = parse_sbb_archive_html(arch_html, year_hint=2025, include_academic=False)
+
+    assert stats["total_unique"] == 16
+    assert stats["in_scope"] == 15
+    assert stats["cancellation_skipped"] == 1
+    assert len(items) == 15
+    assert all(it["is_archive"] is True for it in items)
+    assert all(it["archive_year"] == 2025 for it in items)
+    assert any("2025" in it["date_range"] for it in items)
+    assert any("ÜNİVERSİTE" in it["institution"].upper() for it in items)
+
+
+@pytest.mark.asyncio
+async def test_sbb_archive_ingestion_forces_passive_and_blocks_notifications(tmp_path: Path) -> None:
+    arch_html = (FIXTURES_DIR / "archive_sample.html").read_text(encoding="utf-8")
+    items, _ = parse_sbb_archive_html(arch_html, year_hint=2025, include_academic=False)
+
+    cache_dir = tmp_path / "arch_cache"
+    cache_dir.mkdir()
+    (cache_dir / "manifest.json").write_text(
+        json.dumps({"is_archive": True, "archive_year": 2025, "all_listings": items}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    db_file = str(tmp_path / "sbb_archive_only.sqlite3")
+    _init_db_with_quals(Path(db_file))
+    rc, stats = run_sbb_from_cache(
+        cache_folder=cache_dir,
+        write=True,
+        db_path=db_file,
+        is_archive=True,
+        metadata_only=True,
+    )
+    assert rc == 0
+    assert stats["created"] == 15
+
+    j_repo = JobRepository(db_file)
+    saved_jobs = j_repo.list_all_jobs(include_quarantined=False)
+    assert len(saved_jobs) == 15
+    assert all(j.is_active is False for j in saved_jobs)
+    assert all(j.ilan_turu == "SBB Arşiv İlanı" for j in saved_jobs)
+
+    # Even with notifications ON + include_uncertain ON, archived jobs MUST emit 0 alerts
+    u_repo = UserRepository(db_file)
+    u_repo.get_or_create_user(701, "arch_user", "Arch", "Tester")
+    u_repo.save_profile(
+        Profile(
+            user_id=701,
+            education_level="lisans",
+            allow_general=True,
+            qualification_codes=[UserQualificationCode(user_id=701, code="4001", source_type="general_2001_3001_4001")],
+            kpss_records=[UserKPSS(user_id=701, kpss_year=2026, kpss_type="P3", kpss_score=90.0)],
+            cities=[UserCity(user_id=701, city_name="TÜMÜ", is_all=True)],
+        )
+    )
+    NotificationRepository(db_file).set_settings(701, enabled=True, include_uncertain=True)
+
+    bot = MagicMock()
+    bot.send_message = AsyncMock()
+    summary = await NotificationService(db_file).dispatch_all_pending(bot)
+    assert summary["messages_sent"] == 0
+    bot.send_message.assert_not_called()
+
+
+def test_cli_sbb_analiz_and_archive_dry_run(tmp_path: Path, capsys) -> None:
+    rc_dry = cli_main(["fetch-sbb", "--arsiv", "--yil", "2025", "--sayfa-limiti", "2"])
+    assert rc_dry == 0
+    out_dry = capsys.readouterr().out
+    assert "DRY-RUN" in out_dry
+    assert "ARŞİV" in out_dry
+
+    db_file = str(tmp_path / "sbb_analiz.sqlite3")
+    _init_db_with_quals(Path(db_file))
+
+    # Active fixtures (2 jobs)
+    rc_act, _ = run_sbb_from_cache(
+        cache_folder=FIXTURES_DIR,
+        write=True,
+        db_path=db_file,
+        ref_date=datetime.date(2026, 12, 9),
+    )
+    assert rc_act == 0
+
+    # Archive fixtures (15 jobs)
+    arch_html = (FIXTURES_DIR / "archive_sample.html").read_text(encoding="utf-8")
+    arch_items, _ = parse_sbb_archive_html(arch_html, year_hint=2025, include_academic=False)
+    arch_cache = tmp_path / "arch_cache_2"
+    arch_cache.mkdir()
+    (arch_cache / "manifest.json").write_text(
+        json.dumps({"is_archive": True, "archive_year": 2025, "all_listings": arch_items}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    rc_arch, _ = run_sbb_from_cache(
+        cache_folder=arch_cache,
+        write=True,
+        db_path=db_file,
+        is_archive=True,
+        metadata_only=True,
+    )
+    assert rc_arch == 0
+
+    summary = analyze_sbb_database(db_file)
+    assert summary["total_sbb_jobs"] == 20
+    assert summary["active_jobs"] == 5
+    assert summary["passive_jobs"] == 15
+    assert summary["metadata_only_jobs"] == 15
+    assert summary["scanned_jobs"] == 0
+    assert summary["by_month"]["2025-12"] == 15
+    assert summary["kpss_score_stats"]["count"] >= 2
+
+    rc_an = cli_main(["sbb-analiz", "--db", db_file])
+    assert rc_an == 0
+    out_an = capsys.readouterr().out
+    assert "SBB KAMU İLAN ANALİZ RAPORU" in out_an
+    assert "Toplam SBB İlan: 20 (Aktif: 5, Pasif/Arşiv: 15)" in out_an
+    assert "2025-12: 15" in out_an
+
 

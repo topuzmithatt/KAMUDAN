@@ -216,6 +216,84 @@ def parse_sbb_index_html(
     return filtered, stats
 
 
+def parse_sbb_archive_html(
+    html_text: str,
+    year_hint: int | None = None,
+    include_academic: bool = False,
+    include_cancellations: bool = False,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Parse SBB archive results inside `<ul id='nav2'>` timeline with exact archive dates."""
+    soup = BeautifulSoup(html_text or "", "html.parser")
+    nav = soup.find(id="nav2") or soup.find(id="UpdatePanel1") or soup
+
+    all_items: list[dict[str, Any]] = []
+    seen_kods: set[str] = set()
+
+    for li in nav.find_all("li"):
+        time_el = li.find("time")
+        date_text = time_el.get_text(" ", strip=True) if time_el else ""
+        if not date_text and year_hint:
+            date_text = f"01 Ocak {year_hint}"
+
+        for a in li.find_all("a", href=re.compile(r"ilanDetay\.aspx\?kod=", re.I)):
+            href = html_lib.unescape(a.get("href", "")).strip()
+            qs = parse_qs(urlparse(href).query)
+            kod = (qs.get("kod") or [""])[0].strip()
+            if not kod or kod in seen_kods:
+                continue
+            seen_kods.add(kod)
+
+            p1 = a.find(class_="alt_p1")
+            p2 = a.find(class_="alt_p2")
+            inst = p1.get_text(" ", strip=True) if p1 else ""
+            title = p2.get_text(" ", strip=True) if p2 else a.get_text(" ", strip=True)
+            inst = re.sub(r"\s+", " ", inst).strip() or "Kamu Kurumu"
+            title = re.sub(r"\s+", " ", title).strip() or "SBB Arşiv İlanı"
+
+            yr = year_hint
+            m_yr = re.search(r"\b(20\d{2})\b", date_text)
+            if m_yr:
+                yr = int(m_yr.group(1))
+
+            is_acad = is_academic_listing(inst, title, "arsiv")
+            is_cancel = bool(CANCELLATION_FILTER_REGEX.match(normalize_tr(title)))
+            all_items.append(
+                {
+                    "kod": kod,
+                    "href": href,
+                    "url": f"{SBB_BASE_URL}ilanDetay.aspx?kod={kod}",
+                    "institution": inst,
+                    "title": title,
+                    "date_range": date_text,
+                    "archive_year": yr,
+                    "category": "arsiv",
+                    "is_academic": is_acad,
+                    "is_cancellation": is_cancel,
+                    "is_archive": True,
+                }
+            )
+
+    academic_skipped = 0
+    cancellation_skipped = 0
+    filtered: list[dict[str, Any]] = []
+    for item in all_items:
+        if item["is_academic"] and not include_academic:
+            academic_skipped += 1
+            continue
+        if item["is_cancellation"] and not include_cancellations:
+            cancellation_skipped += 1
+            continue
+        filtered.append(item)
+
+    stats = {
+        "total_unique": len(all_items),
+        "in_scope": len(filtered),
+        "academic_skipped": academic_skipped,
+        "cancellation_skipped": cancellation_skipped,
+    }
+    return filtered, stats
+
+
 def parse_sbb_date_range(
     date_range: str | None,
     pdf_text: str = "",
@@ -274,6 +352,17 @@ def parse_sbb_date_range(
                 start_d = datetime.date(y1, m1_num, d1_day)
                 end_d = datetime.date(y2, m2_num, d2_day)
                 return f"{start_d.isoformat()}T00:00:00", f"{end_d.isoformat()}T23:59:00", False
+            except ValueError:
+                pass
+
+    # 2b. Single Turkish date with year (e.g. archive timeline heading "31 Aralık 2025")
+    m_single = re.match(r"^\s*(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\s+(20\d{2})\s*$", dr)
+    if m_single:
+        m_num = _TR_MONTH_MAP.get(m_single.group(2).lower())
+        if m_num:
+            try:
+                d_one = datetime.date(int(m_single.group(3)), m_num, int(m_single.group(1)))
+                return f"{d_one.isoformat()}T00:00:00", f"{d_one.isoformat()}T23:59:00", False
             except ValueError:
                 pass
 
@@ -623,13 +712,15 @@ class SbbAdapter:
             "source": SBB_SOURCE_NAME,
             "is_active": is_active_flag,
             "is_archive": is_archive,
+            "archive_year": listing.get("archive_year"),
             "sbb_kod": kod,
             "category": listing.get("category") or "",
             "date_range": date_range,
             "date_uncertain": date_uncertain,
             "page_count": pdf_result.page_count if pdf_result else 0,
             "char_count": pdf_result.char_count if pdf_result else 0,
-            "is_scanned_or_empty": is_scanned,
+            "metadata_only": pdf_result is None,
+            "is_scanned_or_empty": bool(pdf_result.is_scanned_or_empty) if pdf_result is not None else False,
         }
         raw_json_str = json.dumps(raw_meta, ensure_ascii=False)
 

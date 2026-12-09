@@ -407,6 +407,35 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=False,
         help="PDF indirmeden yalnızca liste metadata'sını işler",
     )
+    fetch_sbb_parser.add_argument(
+        "--arsiv",
+        action="store_true",
+        default=False,
+        help="SBB arşiv modunu açar (tüm kayıtlar kesinlikle pasif is_active=False olarak işlenir)",
+    )
+    fetch_sbb_parser.add_argument(
+        "--yil",
+        type=int,
+        default=None,
+        help="Arşiv sorgusu için hedef yıl (2014-2026)",
+    )
+    fetch_sbb_parser.add_argument(
+        "--sayfa-limiti",
+        type=int,
+        default=1,
+        help="Arşiv taramasında en fazla kaç sayfa/sorgu yapılacağı (varsayılan: 1, üst sınır: 5)",
+    )
+
+    # Subparser: sbb-analiz
+    sbb_analiz_parser = subparsers.add_parser(
+        "sbb-analiz",
+        help="Veritabanındaki SBB (aktif + arşiv) ilanlarının salt okunur analiz özetini üretir",
+    )
+    sbb_analiz_parser.add_argument(
+        "--db",
+        default=None,
+        help="Analiz edilecek SQLite veritabanı yolu (salt okunur)",
+    )
 
     # Subparser: explain
     explain_parser = subparsers.add_parser(
@@ -517,7 +546,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             yes=args.yes,
             include_academic=args.include_academic,
             metadata_only=args.metadata_only,
+            arsiv=args.arsiv,
+            yil=args.yil,
+            sayfa_limiti=args.sayfa_limiti,
         )
+    elif args.command == "sbb-analiz":
+        from kamudan.services.sbb_analytics import analyze_sbb_database, format_sbb_analysis_report
+        try:
+            summary = analyze_sbb_database(args.db)
+        except FileNotFoundError as exc:
+            print(f"HATA: {exc}", file=sys.stderr)
+            return 1
+        print(format_sbb_analysis_report(summary))
+        return 0
     elif args.command == "explain":
         return run_explain(
             db_path=args.db,

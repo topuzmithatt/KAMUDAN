@@ -1,36 +1,41 @@
-# SBB Kamu İlan (`kamuilan.sbb.gov.tr`) Gece Operasyonu Raporu
+# SBB Kamu İlan (`kamuilan.sbb.gov.tr`) Gece Operasyonu Nihai Raporu
 
-**Dal:** `feat/sbb-kamuilan`  
-**Başlangıç Zamanı:** 2026-12-09 03:25 (+03:00)  
-**Üretim DB Parmak İzi (ÖNCE):**
-- Yol: `C:\Users\topuz\Desktop\kamudan\data\kamudan.sqlite3`
-- Boyut (`Length`): `2785280` bayt
-- Son Değiştirme (`LastWriteTime`): `9.12.2026 03:10:56`
+**Dal:** `feat/sbb-kamuilan` (taban: `master` @ `d6e022f`)  
+**Başlangıç / Bitiş:** 2026-12-09 03:25 — 03:51 (+03:00)  
+**Genel Durum:** **4 / 4 Milestone Tamamlandı** — Tam regresyon `267/267` geçti, üretim veritabanına dokunulmadı, `git push` yapılmadı.
 
 ---
 
-## İlerleme Durumu
+## 1. Tamamlanan Milestone'lar ve Commit Geçmişi
 
-- [x] **Milestone 1:** Çevrimdışı önbellek (`data/raw_cache/sbb_20261209-032658/`) + `kamudan/scrapers/pdf_extractor.py`
-- [x] **Milestone 2:** `sbb_fetcher.py`, `sbb_adapter.py`, KK çakışma koruması, CLI/bot entegrasyonu, staging 7 profil doğrulaması
-- [x] **Milestone 3:** Gerçek SBB fixture'ları, `tests/test_sbb_integration.py`, tam `pytest` %100 yeşil (`264/264`)
-- [ ] **Milestone 4:** Arşiv keşfi, pasif aktarım kilidi, `sbb-analiz`, temizlik ve nihai doğrulama
+- [x] **Milestone 1 (`3d382fc`):** Çevrimdışı önbellek (`data/raw_cache/sbb_20261209-032658/`) + `kamudan/scrapers/pdf_extractor.py` + `pypdf` / `beautifulsoup4` bağımlılıkları
+- [x] **Milestone 2 (`80dd566`):** `sbb_fetcher.py`, `sbb_adapter.py`, Kariyer Kapısı çakışma koruması, `fetch-sbb` CLI, bot/handler pasif kilit ve link entegrasyonu, staging 7 profil doğrulaması
+- [x] **Milestone 3 (`3b8f693`):** Gerçek SBB fixture'ları (`tests/fixtures/gercek_sbb/`), `tests/test_sbb_integration.py`, tam `pytest` %100 yeşil (`264/264`)
+- [x] **Milestone 4 (bu commit):** Arşiv keşfi ve pasif aktarım kilidi (`--arsiv`, `--yil`, `--sayfa-limiti`), salt-okunur `sbb-analiz` komutu, arşiv fixture & testleri, geçici dosya temizliği ve tam `pytest` %100 yeşil (`267/267`)
+
+```text
+3b8f693 test(sbb): gercek SBB fixture'lari, entegrasyon testleri ve gece raporu (Bolum A)
+80dd566 feat(sbb): fetcher, adapter, KK cakisma korumasi ve CLI/bot entegrasyonu
+3d382fc feat(sbb): PDF metin cikarici altyapisi
++ HEAD  feat(sbb): arsiv ilan destegi, gecmis analiz araci ve nihai gece raporu
+```
 
 ---
 
-## 1. SBB Aktif Portal Teknik Yapısı ve Mimari Kararlar
+## 2. SBB Aktif Portal Teknik Yapısı ve Mimari Kararlar
 
-- **Kaynak Erişimi:** `https://kamuilan.sbb.gov.tr/` doğrudan `HTTP 200` sunucu taraflı HTML dönüyor (CAPTCHA/Cloudflare yok). `Referer: https://kamuilan.sbb.gov.tr/` başlığıyla `ilanDetay.aspx?kod=...` bağlantıları doğrudan seçilebilir metinli resmî PDF (`%PDF-1.5`) veriyor.
-- **PDF & HTML Kütüphaneleri:** Hafif saf Python `pypdf` + `beautifulsoup4` (`pyproject.toml` ve `requirements.txt` güncellendi).
-- **Şema Koruması:** Veritabanı şema sürümü (`v9`) **değiştirilmedi**; `Job.source`, `Job.external_id`, `Job.source_url`, `Job.is_active` ve `JobPosition.is_external_reference` alanları mevcut sütunlar + `raw_data` / `general_conditions` JSON alanları üzerinden geriye uyumlu yönetildi.
+- **Kaynak Erişimi:** `https://kamuilan.sbb.gov.tr/` doğrudan `HTTP 200` sunucu taraflı ASP.NET WebForms HTML dönüyor (CAPTCHA / Cloudflare yok). `Referer: https://kamuilan.sbb.gov.tr/` başlığıyla `ilanDetay.aspx?kod=...` bağlantıları seçilebilir metinli resmî PDF (`%PDF-1.5`) veriyor.
+- **Kütüphaneler:** Saf Python `pypdf` ve `beautifulsoup4` (`pyproject.toml` ve `requirements.txt` güncellendi).
+- **Şema Koruması (`v9`):** Veritabanı şema sürümü değiştirilmedi. `Job.source`, `Job.external_id`, `Job.source_url`, `Job.is_active` ve `JobPosition.is_external_reference` alanları mevcut sütunlar + `raw_data` / `general_conditions` JSON alanları üzerinden geriye uyumlu yönetildi.
 - **Kariyer Kapısı Çapraz Kaynak Çakışma Koruması:** `find_duplicate_kariyer_kapisi_job()` aynı normalize edilmiş kurum + yakın son başvuru tarihi (±2 gün) + yüksek başlık örtüşmesinde (veya aynı ilan numarasında) mevcut `kariyer_kapisi` kaydına dokunmadan SBB kaydını `skipped_duplicate_kk` olarak atlar.
-- **Bot & Handler Entegrasyonu:** `extract_job_links_and_meta()` SBB ilanları için doğrudan `https://kamuilan.sbb.gov.tr/ilanDetay.aspx?kod=...` linkini üretir; `evaluate_all_jobs()` `raw_data.is_active == False` olan arşiv/pasif ilanları kesin olarak aktif `/ilanlar` ve `/bildirim` dışına alır.
+- **Bot & Bildirim Entegrasyonu:** `extract_job_links_and_meta()` SBB ilanları için doğrudan `https://kamuilan.sbb.gov.tr/ilanDetay.aspx?kod=...` bağlantısını üretir. `evaluate_all_jobs()` `raw_data.is_active == False` olan arşiv/pasif ilanları `/ilanlar` ve `NotificationService` dışına kesin olarak kilitler.
+- **Kod Uydurmama Politikası:** ÖSYM nitelik CSV'sinde birebir karşılığı olmayan fakülte/bölüm adları, çok kadrolu karma 4/B tabloları, 8 branşlı Uzman Yardımcısı ilanları veya taranmış/metinsiz PDF'ler (`< 80` karakter) için kesinlikle nitelik kodu uydurulmaz; dürüst biçimde `is_external_reference=True` / `UNRESOLVED` işaretlenir.
 
 ---
 
-## 2. Aktif Örneklem Ayrıştırma Tablosu (`data/raw_cache/sbb_20261209-032658/`)
+## 3. Aktif Örneklem Ayrıştırma Tablosu (`data/raw_cache/sbb_20261209-032658/`)
 
-Ana sayfa taramasında **146 benzersiz ilan** bulundu (`104` kapsam içi, `42` akademik elendi). İndirilen 8 çeşitli aktif PDF'in staging DB (`$env:TEMP\kamudan_sbb_staging.sqlite3`) ayrıştırma sonuçları (2. çalıştırmada `yeni=0, güncellenen=0, değişmeyen=8` ile idempotency doğrulandı):
+Ana sayfa taramasında **146 benzersiz ilan** bulundu (`104` kapsam içi, `42` akademik elendi). İndirilen 8 çeşitli aktif PDF'in tamamı temiz seçilebilir metinliydi (`0` taranmış/boş PDF). Staging DB üzerinde 2. çalıştırmada `yeni=0, güncellenen=0, değişmeyen=8` ile idempotency doğrulandı:
 
 | # | Kurum | Pozisyon | Düzey | Kodlar | UNRESOLVED / Dış Atıf | KPSS Yıl / Tür / Taban | Yaş | Son Başvuru |
 |---|---|---:|---|---|---|---|---|---|
@@ -45,7 +50,7 @@ Ana sayfa taramasında **146 benzersiz ilan** bulundu (`104` kapsam içi, `42` a
 
 ---
 
-## 3. 7 Profil `cli explain` Özeti (Staging DB — 8 SBB İlanı)
+## 4. 7 Profil `cli explain` Özeti (Staging DB — 8 Aktif SBB İlanı)
 
 | Profil | Toplam | EŞLEŞİYOR | BELİRSİZ | UYUMSUZ | Eşleşenler |
 |---|---:|---:|---:|---:|---|
@@ -57,12 +62,115 @@ Ana sayfa taramasında **146 benzersiz ilan** bulundu (`104` kapsam içi, `42` a
 | 6. Lisans İşletme (`2026:P3:80, P24/P48:82`) | 8 | 2 | 5 | 1 | Karayolları + TCDD Müfettiş Yrd. |
 | 7. Lisans Tarih (KPSS'siz) | 8 | 0 | 6 | 2 | - |
 
-- **Notlar:** Sıfır yalancı pozitif. Çok kadrolu 4/B üniversite ve 8 branşlı Uzman Yardımcısı tabloları kod uydurulmadan dürüst biçimde `BELİRSİZ` (`is_external_reference=True`) bırakılmıştır.
+- **Sonuç:** Sıfır yalancı pozitif. Çok kadrolu 4/B ve çok branşlı Uzman Yardımcısı tabloları dürüst biçimde `BELİRSİZ` (`is_external_reference=True`) bırakıldı.
 
 ---
 
-## 4. Milestone 3 — Fixture'lar ve Tam Regresyon (`Bölüm A Kapanışı`)
+## 5. Bölüm B — Arşiv Keşfi, Pasif Aktarım Kilidi ve `sbb-analiz`
 
-- **Fixture Klasörü:** `tests/fixtures/gercek_sbb/` (toplam 324 KB: `index_sample.html`, `manifest.json`, `ilan_04.pdf` 119 KB, `ilan_06.pdf` 154 KB).
-- **Test Paketi:** `tests/test_sbb_integration.py` (10 entegrasyon testi: gerçek PDF çıkarma, bozuk/taranmış PDF dürüst fallback, Türkçe akademik eleme, yıl devirli tarih aralığı, idempotency, Kariyer Kapısı çapraz kaynak çakışma koruması, pozitif/negatif `MatchingEngine`, CLI dry-run + üretim DB güvenlik duvarı + cooldown + HTTP 403/429 anında durma, bildirim servisinde aktif/pasif SBB kilidi).
-- **Tam `pytest` Sonucu (M3 Kapısı):** **264 / 264 geçti** (`Command exited with code 0`, süre: `3m51s`, `0` hata).
+### Arşiv Portal Mimarisi ve Canlı Keşif Notu
+- **Mekanizma:** SBB arşivi ayrı bir alt alan adında değil, doğrudan `https://kamuilan.sbb.gov.tr/` üzerindeki ASP.NET WebForms formu (`txb_arsiv_kurum`, `ddl_yil` `2014–2026`, `ddl_ktg` kategori kodları, `bt_ara2=SORGULA`) üzerinden çalışıyor.
+- **HTML Yapısı:** Sorgu sonucu `#UpdatePanel1` içindeki `<ul class="cbp_tmtimeline" id="nav2">` zaman çizelgesinde dönüyor; her `<li>` bloğunda `<time><h4>31 Aralık 2025</h4></time>`, `<p class="alt_p1">` (kurum) ve `<p class="alt_p2">` (başlık) yer alıyor.
+- **Yakalanan Örneklem (`data/raw_cache/sbb_arsiv_20261209-034159/`):** `2025` + `ktg=16` (4/B Sözleşmeli) sorgusu **40 gerçek arşiv ilanı** döndürdü (`39` kapsam içi, `1` iptal ilanı elendi).
+- **HTTP 500 & ViewState Bulgusu:** 3. istekte (`2024`) önceki POST cevabının `__VIEWSTATE` değeri tekrar kullanılınca sunucu `HTTP 500` döndü; Kural 3 gereği canlı ağ **anında kesildi** ve çalışma tamamen yakalanan yerel önbellekle tamamlandı. Kalıcı çözüm olarak `SbbFetcher.fetch_archive_html()` her arşiv POST'undan önce daima taze `GET` ile güncel `__VIEWSTATE` alacak şekilde yazıldı.
+- **Pasif & Bildirim Kilidi:** `--arsiv` ile aktarılan tüm kayıtlar `is_active=False`, `is_archive=True`, `ilan_turu="SBB Arşiv İlanı"` olarak kaydedilir; `NotificationService.dispatch_all_pending` testinde (`include_uncertain=True` dahil) **0 bildirim** ürettiği doğrulandı.
+
+### Gerçek Staging `sbb-analiz` Çıktısı (8 Aktif + 39 Arşiv = 47 SBB İlanı)
+
+```text
+=== SBB KAMU İLAN ANALİZ RAPORU ===
+Veritabanı: C:\Users\topuz\AppData\Local\Temp\kamudan_sbb_staging.sqlite3
+Toplam SBB İlan: 47 (Aktif: 8, Pasif/Arşiv: 39)
+Toplam Pozisyon: 47 | Taranmış/Boş PDF: 0 | Yalnızca Metadata: 39
+UNRESOLVED Oranı: 46/47 (%97.9) | Dış Atıf Oranı: 46/47 (%97.9)
+
+-- Yıl / Ay Yoğunluğu --
+  2025-12: 39
+  2026-12: 8
+
+-- En Çok İlan Açan Kurumlar (İlk 10) --
+    2 | TRABZON ÜNİVERSİTESİ
+    2 | AKSARAY ÜNİVERSİTESİ
+    2 | İSTANBUL ÜNİVERSİTESİ-CERRAHPAŞA
+    2 | TEKİRDAĞ NAMIK KEMAL ÜNİVERSİTESİ
+    1 | MERAM BELEDİYE BAŞKANLIĞI
+    1 | ABDULLAH GÜL ÜNİVERSİTESİ
+    1 | BİTLİS EREN ÜNİVERSİTESİ
+    1 | BANDIRMA ONYEDİ EYLÜL ÜNİVERSİTESİ
+    1 | SELÇUK ÜNİVERSİTESİ
+    1 | IĞDIR ÜNİVERSİTESİ
+
+-- İlan Türü Dağılımı --
+  SBB Arşiv İlanı: 39
+  SBB Kamu İlanı: 8
+
+-- Eğitim Düzeyi Dağılımı --
+  belirsiz: 41
+  lisans: 4
+  onlisans: 1
+  ortaogretim: 1
+
+-- KPSS İstatistikleri --
+  Taban Puan (n=6): min=50.0 | ort=68.33 | maks=80.0
+  Puan Türleri: P3:3, P94:2, P48:2, P93:1, P2:1, P12:1, P14:1, P19:1, P24:1, P29:1, P39:1, P1:1
+```
+
+---
+
+## 6. Bütünlük ve Regresyon Kanıtları
+
+### Tam `pytest` Sonucu (Milestone 4 Final Kapısı)
+- **Fixture'lar:** `tests/fixtures/gercek_sbb/` (`index_sample.html`, `archive_sample.html` 7 KB, `manifest.json`, `ilan_04.pdf`, `ilan_06.pdf` — toplam ~331 KB).
+- **Yeni Testler:** `tests/test_sbb_integration.py` içinde **13 entegrasyon ve birim testi** (aktif PDF/HTML, taranmış PDF, akademik & iptal filtresi, yıl devirli tarih, idempotency, KK çakışma koruması, pozitif/negatif eşleştirme, CLI güvenlik duvarı + cooldown + HTTP 403/429 kesme, aktif/pasif bildirim kilidi, arşiv HTML ayrıştırma, arşiv pasif/0-bildirim kilidi, `sbb-analiz` CLI).
+- **Ham `pytest` Özeti:**
+```text
+........................................................................ [ 26%]
+........................................................................ [ 53%]
+........................................................................ [ 80%]
+...................................................                      [100%]
+267 passed, 8 warnings in 220.80s (0:03:40)
+Command exited with code 0.
+```
+
+### Üretim Veritabanı Parmak İzi (`data/kamudan.sqlite3`) — ÖNCE / SONRA
+| Kontrol | Yol | Boyut (`Length`) | Son Değiştirme (`LastWriteTime`) |
+|---|---|---:|---|
+| **ÖNCE** | `C:\Users\topuz\Desktop\kamudan\data\kamudan.sqlite3` | `2785280` | `9.12.2026 03:10:56` |
+| **SONRA** | `C:\Users\topuz\Desktop\kamudan\data\kamudan.sqlite3` | `2785280` | `9.12.2026 03:10:56` |
+
+- Geçici test veritabanı `$env:TEMP\kamudan_sbb_staging.sqlite3` görev sonunda silindi (`Test-Path` = `False`).
+- `data/*.yedek-*`, `.env`, `data/nitelik_*.csv` ve `tests/fixtures/gercek/` dosyalarına **hiç dokunulmadı**.
+
+---
+
+## 7. Sabah Tek Adımda İnceleme, Birleştirme ve Güvenli Çalıştırma Komutları
+
+### 1) Değişiklikleri İncele
+```powershell
+git log master..feat/sbb-kamuilan --oneline
+git diff --stat master..feat/sbb-kamuilan
+```
+
+### 2) Beğenince `master` Dalına Al
+```powershell
+git checkout master
+git merge --no-ff feat/sbb-kamuilan
+```
+
+### 3) Aktif SBB İlanlarını Üretim DB'ye Güvenle Çek (Otomatik Yedekli)
+```powershell
+# Önce ağa çıkmadan dry-run kontrolü:
+.venv\Scripts\python -m kamudan.cli fetch-sbb --max-ilan 15
+
+# Canlı çekim + üretim DB'ye güvenli yazma (otomatik zaman damgalı yedek alır):
+.venv\Scripts\python -m kamudan.cli fetch-sbb --confirm-live --max-ilan 15 --write --allow-production --yes
+```
+
+### 4) Geçmiş Arşivi Güvenle Çek ve Analiz Et (Pasif, 0 Bildirim)
+```powershell
+# Yalnızca metadata (en hızlı, en nazik, PDF indirmez):
+.venv\Scripts\python -m kamudan.cli fetch-sbb --arsiv --yil 2025 --metadata-only --max-ilan 50 --confirm-live --write --db "$env:TEMP\sbb_arsiv_analiz.sqlite3"
+
+# Salt-okunur geçmiş analiz raporu:
+.venv\Scripts\python -m kamudan.cli sbb-analiz --db "$env:TEMP\sbb_arsiv_analiz.sqlite3"
+```

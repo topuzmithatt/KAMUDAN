@@ -11,6 +11,7 @@ import sys
 import time
 from typing import Any
 
+from bs4 import BeautifulSoup
 import httpx
 
 from kamudan.config import DATA_DIR, KAMUDAN_DB
@@ -29,6 +30,7 @@ from kamudan.scrapers.sbb_adapter import (
     SBB_BASE_URL,
     SbbAdapter,
     find_duplicate_kariyer_kapisi_job,
+    parse_sbb_archive_html,
     parse_sbb_index_html,
 )
 from kamudan.services.qualification_service import QualificationService
@@ -137,6 +139,37 @@ class SbbFetcher:
         except httpx.HTTPError as exc:
             raise FatalSbbFetchError(f"SBB ana sayfası alınamadı: {type(exc).__name__}") from exc
         self._check_response_safety(resp, "index", check_html=True)
+        return resp.text
+
+    def fetch_archive_html(
+        self,
+        yil: int | None = None,
+        kategori: str = "0",
+        kurum: str = "",
+    ) -> str:
+        """Perform a fresh GET for ASP.NET ViewState followed by a polite POST to SBB archive search."""
+        index_html = self.fetch_index_html()
+        soup = BeautifulSoup(index_html, "html.parser")
+        hidden: dict[str, str] = {}
+        for inp in soup.find_all("input", type="hidden"):
+            name = inp.get("name")
+            if name:
+                hidden[name] = inp.get("value", "")
+
+        self._polite_sleep()
+        form_data = {
+            **hidden,
+            "txb_ara": "",
+            "txb_arsiv_kurum": kurum,
+            "ddl_yil": str(yil) if yil else "0",
+            "ddl_ktg": str(kategori or "0"),
+            "bt_ara2": "SORGULA",
+        }
+        try:
+            resp = self._get_client().post(SBB_BASE_URL, data=form_data, headers={"Referer": SBB_BASE_URL})
+        except httpx.HTTPError as exc:
+            raise FatalSbbFetchError(f"SBB arşiv sorgusu alınamadı: {type(exc).__name__}") from exc
+        self._check_response_safety(resp, f"archive_{yil or 'all'}", check_html=True)
         return resp.text
 
     def fetch_detail_pdf(self, href_or_kod: str) -> tuple[bytes | None, int]:
@@ -359,12 +392,15 @@ def run_sbb_fetch(
     yes: bool = False,
     include_academic: bool = False,
     metadata_only: bool = False,
+    arsiv: bool = False,
+    yil: int | None = None,
+    sayfa_limiti: int = 1,
     cache_base_dir: Path | None = None,
     client: httpx.Client | None = None,
     delay_seconds: float = SBB_REQUEST_DELAY,
     ref_date: datetime.date | None = None,
 ) -> int:
-    """Main entry point for CLI `fetch-sbb` command."""
+    """Main entry point for CLI `fetch-sbb` command (supports active and passive archive modes)."""
     cache_root = cache_base_dir or (DATA_DIR / "raw_cache")
 
     if write:
@@ -382,6 +418,7 @@ def run_sbb_fetch(
             allow_production=allow_production,
             yes=yes,
             include_academic=include_academic,
+            is_archive=arsiv,
             metadata_only=metadata_only,
             ref_date=ref_date,
         )
@@ -391,9 +428,11 @@ def run_sbb_fetch(
     if effective_max < 1:
         print(f"HATA: --max-ilan en az 1 olmalıdır (verilen: {effective_max}).", file=sys.stderr)
         return 1
+    safe_page_limit = max(1, min(5, int(sayfa_limiti or 1)))
 
     if not confirm_live:
-        print("=== SBB KAMU İLAN DRY-RUN (CANLI AĞ KAPALI) ===")
+        mode_tag = f"ARŞİV (yıl={yil or 'tümü'}, sayfa_limiti={safe_page_limit})" if arsiv else "AKTİF İLANLAR"
+        print(f"=== SBB KAMU İLAN DRY-RUN ({mode_tag} — CANLI AĞ KAPALI) ===")
         print(f"Hedef: {SBB_BASE_URL}")
         print(f"Maksimum ilan: {effective_max} | Akademik dahil: {include_academic} | Yalnızca metadata: {metadata_only}")
         print("Canlı ağa çıkmak için --confirm-live, çevrimdışı önbellekten okumak için --from-cache <klasör> ekleyin.")
@@ -406,18 +445,30 @@ def run_sbb_fetch(
 
     existing_ids = get_existing_job_guids(db_path) if db_path else set()
     ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    session_dir = cache_root / f"sbb_{ts}"
+    prefix = "sbb_arsiv" if arsiv else "sbb"
+    session_dir = cache_root / f"{prefix}_{ts}"
     session_dir.mkdir(parents=True, exist_ok=True)
 
     fetcher = SbbFetcher(client=client, delay_seconds=delay_seconds)
     try:
-        index_html = fetcher.fetch_index_html()
-        (session_dir / "index.html").write_text(index_html, encoding="utf-8")
-        listings, idx_stats = parse_sbb_index_html(index_html, include_academic=include_academic)
-        print(
-            f"SBB ana sayfa tarandı: toplam={idx_stats['total_unique']}, kapsam_içi={idx_stats['in_scope']}, "
-            f"akademik_atlanan={idx_stats['academic_skipped']}"
-        )
+        if arsiv:
+            arch_html = fetcher.fetch_archive_html(yil=yil, kategori="0")
+            (session_dir / f"arsiv_{yil or 'all'}.html").write_text(arch_html, encoding="utf-8")
+            listings, idx_stats = parse_sbb_archive_html(
+                arch_html, year_hint=yil, include_academic=include_academic
+            )
+            print(
+                f"SBB arşiv tarandı (yıl={yil or 'tümü'}): toplam={idx_stats['total_unique']}, "
+                f"kapsam_içi={idx_stats['in_scope']}, akademik_atlanan={idx_stats['academic_skipped']}"
+            )
+        else:
+            index_html = fetcher.fetch_index_html()
+            (session_dir / "index.html").write_text(index_html, encoding="utf-8")
+            listings, idx_stats = parse_sbb_index_html(index_html, include_academic=include_academic)
+            print(
+                f"SBB ana sayfa tarandı: toplam={idx_stats['total_unique']}, kapsam_içi={idx_stats['in_scope']}, "
+                f"akademik_atlanan={idx_stats['academic_skipped']}"
+            )
 
         # Skip already-registered sbb:<kod> jobs in read-only mode
         fresh = [it for it in listings if f"sbb:{it['kod']}" not in existing_ids][:effective_max]
@@ -432,7 +483,7 @@ def run_sbb_fetch(
             pdf_bytes, status_code = fetcher.fetch_detail_pdf(it["href"])
             if pdf_bytes is None:
                 continue
-            fname = f"ilan_{idx:02d}.pdf"
+            fname = f"{'arsiv' if arsiv else 'ilan'}_{idx:02d}.pdf"
             (session_dir / fname).write_bytes(pdf_bytes)
             pdf_res = extract_pdf_text(pdf_bytes)
             items_with_pdfs.append((it, pdf_res))
@@ -450,7 +501,8 @@ def run_sbb_fetch(
 
         manifest = {
             "captured_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            "is_archive": False,
+            "is_archive": arsiv,
+            "archive_year": yil,
             "stats": idx_stats,
             "all_listings": listings,
             "downloaded": downloaded_meta,
@@ -464,10 +516,10 @@ def run_sbb_fetch(
             db_path=db_path,
             allow_production=allow_production,
             yes=yes,
-            is_archive=False,
+            is_archive=arsiv,
             ref_date=ref_date,
         )
-        mode_lbl = "YAZMA" if write else "DRY-RUN"
+        mode_lbl = "ARŞİV YAZMA" if (arsiv and write) else ("YAZMA" if write else "DRY-RUN")
         print(
             f"[SBB {mode_lbl}] işlenen={stats['processed']} | yeni={stats['created']} | güncellenen={stats['updated']} | "
             f"KK_mükerrer_atlanan={stats['skipped_duplicate_kk']} | belirsiz={stats['unresolved']}"
