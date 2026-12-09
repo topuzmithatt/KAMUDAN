@@ -32,6 +32,7 @@ from kamudan.handlers.ilanlar_handler import (
     extract_job_links_and_meta,
     format_turkish_date,
     get_job_sort_key,
+    get_upcoming_start_info,
     is_job_expired,
     is_ranking_only_position,
     is_sbb_job,
@@ -188,6 +189,7 @@ def serialize_position_item(
 
     hours_left = _deadline_hours_left(job.application_end, now=now)
     is_urgent = hours_left is not None and 0.0 <= hours_left <= 48.0
+    upcoming = get_upcoming_start_info(job.application_start, now=now)
 
     crit_list = _compact_critical_warnings(pos)
     city_full = (pos.city or "").strip() or "Belirtilmemiş"
@@ -225,6 +227,10 @@ def serialize_position_item(
         "kpss_is_ranking_only": is_ranking_only_position(pos),
         "application_start": job.application_start,
         "application_end": job.application_end,
+        "start_formatted": format_turkish_date(job.application_start) if job.application_start else "",
+        "is_upcoming": upcoming is not None,
+        "start_badge_text": upcoming["badge_text"] if upcoming else "",
+        "start_detail_text": upcoming["detail_text"] if upcoming else "",
         "deadline_formatted": format_turkish_date(job.application_end),
         "deadline_short": _format_short_deadline(job.application_end),
         "is_urgent": is_urgent,
@@ -613,6 +619,8 @@ def get_job_detail(
         )
     )
 
+    upcoming = get_upcoming_start_info(job.application_start, now=now)
+
     return {
         "job_id": job.id,
         "source_job_id": job.source_job_id,
@@ -621,6 +629,10 @@ def get_job_detail(
         "institution_raw": job.institution,
         "application_start": job.application_start,
         "application_end": job.application_end,
+        "start_formatted": format_turkish_date(job.application_start) if job.application_start else "",
+        "is_upcoming": upcoming is not None,
+        "start_badge_text": upcoming["badge_text"] if upcoming else "",
+        "start_detail_text": upcoming["detail_text"] if upcoming else "",
         "deadline_formatted": format_turkish_date(job.application_end),
         "deadline_short": _format_short_deadline(job.application_end),
         "is_active": _is_job_strictly_active(job, now=now),

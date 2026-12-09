@@ -559,6 +559,11 @@ a:hover {
   color: var(--text-primary);
 }
 
+.badge-trigger {
+  font-family: inherit;
+  cursor: pointer;
+}
+
 .city-popover {
   display: none;
   position: absolute;

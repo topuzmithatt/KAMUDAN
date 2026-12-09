@@ -422,6 +422,60 @@ def _pretty_institution(name: str | None) -> str:
     return " ".join(out)
 
 
+def get_upcoming_start_info(
+    application_start: str | None,
+    now: datetime.datetime | datetime.date | str | None = None,
+) -> dict[str, Any] | None:
+    """Return structured upcoming-start metadata if application_start is strictly after today's date, else None."""
+    if not application_start or not str(application_start).strip() or str(application_start).strip() == "belirtilmemiş":
+        return None
+    s = str(application_start).strip()
+    dt: datetime.datetime | None = None
+    try:
+        iso_cand = s.replace(" ", "T")
+        if "T" in iso_cand:
+            dt = datetime.datetime.fromisoformat(iso_cand.replace("Z", "+00:00")).replace(tzinfo=None)
+        elif len(s) == 10 and s.count("-") == 2:
+            dt = datetime.datetime.fromisoformat(s)
+        elif "." in s:
+            parts = s.split(".")
+            if len(parts) == 3:
+                dt = datetime.datetime(int(parts[2]), int(parts[1]), int(parts[0]))
+    except (ValueError, TypeError, IndexError):
+        dt = None
+
+    if dt is None:
+        return None
+
+    if now is None:
+        ref_date = datetime.date.today()
+    elif isinstance(now, datetime.datetime):
+        ref_date = now.date()
+    elif isinstance(now, datetime.date):
+        ref_date = now
+    else:
+        try:
+            ref_date = datetime.date.fromisoformat(str(now).strip()[:10])
+        except ValueError:
+            ref_date = datetime.date.today()
+
+    days_until = (dt.date() - ref_date).days
+    if days_until <= 0:
+        return None
+
+    short_date = f"{dt.day} {SHORT_TR_MONTHS.get(dt.month, str(dt.month))}"
+    formatted = format_turkish_date(s)
+    countdown = "Yarın başlıyor" if days_until == 1 else f"{days_until} gün sonra başlıyor"
+    return {
+        "days_until": days_until,
+        "short_date": short_date,
+        "formatted": formatted,
+        "countdown": countdown,
+        "badge_text": f"Başlangıç: {short_date}",
+        "detail_text": f"{formatted} ({countdown})",
+    }
+
+
 def _format_short_deadline(
     raw_date: str | None,
     now: datetime.datetime | datetime.date | str | None = None,
@@ -1089,6 +1143,9 @@ def format_position_card(
             meta_bits.append(f"📍 {html.escape(short_city)}")
         if pos.quota is not None:
             meta_bits.append(f"👥 {pos.quota}")
+        upcoming = get_upcoming_start_info(job.application_start, now=now)
+        if upcoming:
+            meta_bits.append(f"⏳ {html.escape(upcoming['badge_text'])}")
         meta_bits.append(f"📅 {html.escape(short_end)}")
         if is_nokpss:
             meta_bits.append("KPSS'siz")

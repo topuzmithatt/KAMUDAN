@@ -191,6 +191,7 @@
         else if (item.status === "uncertain") badges += '<span class="badge badge-uncertain">Doğrulanamayan</span>';
         else if (item.status === "unmatched") badges += '<span class="badge badge-unmatched">Uyumsuz</span>';
         badges += ' <span class="badge">' + window.Kamudan.esc(item.source_label) + "</span>";
+        if (item.is_upcoming) badges += " " + window.Kamudan.renderUpcomingBadgeHtml(item);
         if (item.is_urgent) badges += ' <span class="badge badge-unmatched">Son 48 Saat</span>';
         if (item.is_saved) badges += ' <span class="badge badge-accent">Kaydedildi</span>';
         if (item.is_applied) badges += ' <span class="badge badge-matched">Başvuruldu</span>';

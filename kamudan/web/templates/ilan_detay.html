@@ -13,6 +13,7 @@
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
         <span class="badge">{{ job.source_label }}</span>
         {% if job.ilan_no %}<span class="badge mono">{{ job.ilan_no }}</span>{% endif %}
+        {% if job.is_upcoming %}<span class="badge badge-uncertain">{{ job.start_badge_text }} · Henüz Başlamadı</span>{% endif %}
         {% if not job.is_active %}<span class="badge badge-unmatched">Süresi Dolmuş / Arşiv</span>{% endif %}
       </div>
       <h1 class="page-title">{{ job.institution }}</h1>
@@ -31,10 +32,17 @@
   </div>
 
   <div class="panel panel-tight tabular" style="margin-bottom:18px;display:flex;flex-wrap:wrap;gap:12px 24px;font-size:13.5px;">
-    <div><strong>Son Başvuru:</strong> {{ job.deadline_formatted }}</div>
     {% if job.application_start %}
-      <div><strong>Başlangıç:</strong> {{ job.application_start[:10] }}</div>
+      <div>
+        <strong>Başlangıç:</strong>
+        {% if job.is_upcoming %}
+          <span style="color:var(--badge-uncertain-text);font-weight:600;">{{ job.start_detail_text }} (Henüz başlamadı)</span>
+        {% else %}
+          {{ job.start_formatted or job.application_start[:10] }}
+        {% endif %}
+      </div>
     {% endif %}
+    <div><strong>Son Başvuru:</strong> {{ job.deadline_formatted }}</div>
     <div><strong>Pozisyon Sayısı:</strong> {{ job.positions_count }}</div>
   </div>
 

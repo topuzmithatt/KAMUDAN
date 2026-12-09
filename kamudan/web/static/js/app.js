@@ -370,6 +370,12 @@
       '<div style="font-size:13.5px;color:var(--text-secondary);margin-bottom:10px;">' +
       esc(job.title) +
       "</div>" +
+      (job.is_upcoming
+        ? '<div style="font-size:13px;color:var(--badge-uncertain-text);margin-bottom:4px;" class="tabular">' +
+          "<strong>Başlangıç:</strong> " +
+          esc(job.start_detail_text) +
+          " — <span>Başvurular henüz başlamadı</span></div>"
+        : "") +
       '<div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;" class="tabular">' +
       "<strong>Son Başvuru:</strong> " +
       esc(job.deadline_formatted) +
@@ -451,18 +457,33 @@
     return "<span>" + esc((item && item.city_compact) || "") + "</span>";
   }
 
+  function renderUpcomingBadgeHtml(item) {
+    if (!item || !item.is_upcoming || !item.start_badge_text) return "";
+    return (
+      '<span class="city-popover-wrap">' +
+      '<button type="button" class="badge badge-uncertain badge-trigger" aria-expanded="false">' +
+      esc(item.start_badge_text) +
+      "</button>" +
+      '<span class="city-popover" role="tooltip">' +
+      '<span class="city-popover-title">Başvurular Henüz Başlamadı</span>' +
+      '<span class="city-popover-list">' +
+      esc(item.start_detail_text || item.start_badge_text) +
+      "</span></span></span>"
+    );
+  }
+
   function closeAllCityPopovers(exceptWrap) {
     document.querySelectorAll(".city-popover-wrap.is-open").forEach(function (w) {
       if (w === exceptWrap) return;
       w.classList.remove("is-open");
-      const btn = w.querySelector(".city-trigger");
+      const btn = w.querySelector(".city-trigger, .badge-trigger");
       if (btn) btn.setAttribute("aria-expanded", "false");
     });
   }
 
   function initCityPopovers() {
     document.addEventListener("click", function (ev) {
-      const trigger = ev.target && ev.target.closest ? ev.target.closest(".city-trigger") : null;
+      const trigger = ev.target && ev.target.closest ? ev.target.closest(".city-trigger, .badge-trigger") : null;
       if (trigger) {
         ev.stopPropagation();
         const wrap = trigger.closest(".city-popover-wrap");
@@ -510,6 +531,7 @@
     renderPositionCards,
     bindPositionHandlers,
     renderCityHtml,
+    renderUpcomingBadgeHtml,
   };
 
   document.addEventListener("DOMContentLoaded", function () {

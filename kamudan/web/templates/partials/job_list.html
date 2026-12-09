@@ -48,6 +48,15 @@
               <span class="badge badge-unmatched">Uyumsuz</span>
             {% endif %}
             <span class="badge">{{ item.source_label }}</span>
+            {% if item.is_upcoming %}
+              <span class="city-popover-wrap">
+                <button type="button" class="badge badge-uncertain badge-trigger" aria-expanded="false">{{ item.start_badge_text }}</button>
+                <span class="city-popover" role="tooltip">
+                  <span class="city-popover-title">Başvurular Henüz Başlamadı</span>
+                  <span class="city-popover-list">{{ item.start_detail_text }}</span>
+                </span>
+              </span>
+            {% endif %}
             {% if item.is_urgent %}
               <span class="badge badge-unmatched">Son 48 Saat</span>
             {% endif %}

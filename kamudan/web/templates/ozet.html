@@ -40,6 +40,15 @@
                   <span class="badge badge-unmatched">Acil</span>
                   {% if item.status == 'matched' %}<span class="badge badge-matched">Eşleşen</span>{% endif %}
                   <span class="badge">{{ item.source_label }}</span>
+                  {% if item.is_upcoming %}
+                    <span class="city-popover-wrap">
+                      <button type="button" class="badge badge-uncertain badge-trigger" aria-expanded="false">{{ item.start_badge_text }}</button>
+                      <span class="city-popover" role="tooltip">
+                        <span class="city-popover-title">Başvurular Henüz Başlamadı</span>
+                        <span class="city-popover-list">{{ item.start_detail_text }}</span>
+                      </span>
+                    </span>
+                  {% endif %}
                 </div>
                 <h3 class="job-row-title">{{ item.title }}</h3>
                 <div class="job-row-inst">{{ item.institution }}</div>
@@ -84,6 +93,15 @@
                 <div class="job-row-top">
                   {% if item.status == 'matched' %}<span class="badge badge-matched">Eşleşen</span>{% elif item.status == 'uncertain' %}<span class="badge badge-uncertain">Doğrulanamayan</span>{% endif %}
                   <span class="badge">{{ item.source_label }}</span>
+                  {% if item.is_upcoming %}
+                    <span class="city-popover-wrap">
+                      <button type="button" class="badge badge-uncertain badge-trigger" aria-expanded="false">{{ item.start_badge_text }}</button>
+                      <span class="city-popover" role="tooltip">
+                        <span class="city-popover-title">Başvurular Henüz Başlamadı</span>
+                        <span class="city-popover-list">{{ item.start_detail_text }}</span>
+                      </span>
+                    </span>
+                  {% endif %}
                 </div>
                 <h3 class="job-row-title">{{ item.title }}</h3>
                 <div class="job-row-inst">{{ item.institution }}</div>
@@ -194,7 +212,9 @@ document.addEventListener("DOMContentLoaded", function () {
           .map((it) =>
             '<article class="job-row" data-job-id="' + it.job_id + '" data-ak="' + window.Kamudan.esc(it.action_key || "") + '" onclick="if(!event.target.closest(\'a,button,.city-popover-wrap\')){window.Kamudan.openDrawer(this.dataset.jobId, this.dataset.ak);}"><div class="job-row-main"><div class="job-row-top">' +
             (isNear ? '<span class="badge badge-uncertain">Yakın Fırsat</span>' : '<span class="badge badge-matched">Eşleşen</span>') +
-            ' <span class="badge">' + window.Kamudan.esc(it.source_label) + "</span></div>" +
+            ' <span class="badge">' + window.Kamudan.esc(it.source_label) + "</span>" +
+            (it.is_upcoming ? " " + window.Kamudan.renderUpcomingBadgeHtml(it) : "") +
+            "</div>" +
             '<h3 class="job-row-title">' + window.Kamudan.esc(it.title) + "</h3>" +
             '<div class="job-row-inst">' + window.Kamudan.esc(it.institution) + "</div>" +
             (isNear && it.near_miss_reasons && it.near_miss_reasons.length

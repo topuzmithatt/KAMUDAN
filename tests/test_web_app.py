@@ -459,3 +459,42 @@ def test_city_popover_for_multicity_non_nationwide_jobs(web_env):
     assert 'class="city-trigger"' in home_html
     assert "İlan İlleri (4)" in home_html
     assert "ANKARA, İSTANBUL, İZMİR, BURSA" in home_html
+
+
+def test_upcoming_start_badge_and_countdown(web_env):
+    client, db = web_env
+    repo = JobRepository(db)
+
+    future_start = (TODAY + datetime.timedelta(days=5)).isoformat() + "T09:00:00"
+    future_end = (TODAY + datetime.timedelta(days=12)).isoformat() + "T17:00:00"
+
+    up_job, _ = repo.upsert_job(
+        Job(
+            source_job_id="kk-upcoming",
+            title="YAKINDA BAŞLAYACAK İLAN",
+            institution="HSK TEST",
+            source_hash="kk-upcoming",
+            raw_data=json.dumps({"source": "kariyer_kapisi"}),
+            application_start=future_start,
+            application_end=future_end,
+        ),
+        [_pos("VHKİ", "kk-upcoming:p1", ["3249"])],
+    )
+
+    items = client.get("/api/jobs?tab=all&q=HSK%20TEST").json()["items"]
+    assert len(items) == 1
+    assert items[0]["is_upcoming"] is True
+    assert items[0]["start_badge_text"].startswith("Başlangıç: ")
+    assert "5 gün sonra başlıyor" in items[0]["start_detail_text"]
+
+    # Today-start job from web_env must NOT be marked upcoming
+    kk1_items = client.get("/api/jobs?tab=all&q=TARIM").json()["items"]
+    assert kk1_items[0]["is_upcoming"] is False
+
+    home_html = client.get("/").text
+    assert "Başvurular Henüz Başlamadı" in home_html
+    assert items[0]["start_badge_text"] in home_html
+
+    detail_html = client.get(f"/ilan/{up_job.id}").text
+    assert "Henüz Başlamadı" in detail_html
+    assert "5 gün sonra başlıyor" in detail_html
