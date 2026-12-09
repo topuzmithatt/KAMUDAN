@@ -25,6 +25,7 @@ from kamudan.config import (
     TELEGRAM_BOT_TOKEN,
 )
 from kamudan.database import init_db
+from kamudan.handlers.analytics_handler import analiz_command, kurum_command
 from kamudan.handlers.bildirim_handler import bildirim_callback_handler, bildirim_command
 from kamudan.handlers.durum_handler import get_durum_conversation_handler
 from kamudan.handlers.extras_handler import (
@@ -145,6 +146,8 @@ BOT_COMMANDS: list[BotCommand] = [
     BotCommand("start", "Ana menü ve profil özeti"),
     BotCommand("ilanlar", "Uygun ilanları listele (/ilanlar kelime)"),
     BotCommand("ozet", "İlan özet bülteni (yeni, acil, yakın)"),
+    BotCommand("analiz", "SBB aktif ve arşiv ilan istatistikleri"),
+    BotCommand("kurum", "Kurum geçmiş alım takvimi (/kurum ad)"),
     BotCommand("takvim", "Son başvuru takvimini indir (.ics)"),
     BotCommand("not", "Başvuru takip notlarım"),
     BotCommand("durum", "Profil, ek bilgiler ve kara liste"),
@@ -215,6 +218,8 @@ def build_application(
     app.add_handler(CallbackQueryHandler(ilanlar_callback_handler, pattern=r"^(?:ilan_|sart:)"))
     app.add_handler(CommandHandler("ozet", ozet_command))
     app.add_handler(CallbackQueryHandler(ozet_command, pattern=r"^menu:ozet$"))
+    app.add_handler(CommandHandler("analiz", analiz_command))
+    app.add_handler(CommandHandler("kurum", kurum_command))
     app.add_handler(CommandHandler("takvim", takvim_command))
     app.add_handler(CallbackQueryHandler(takvim_command, pattern=r"^menu:takvim$"))
     app.add_handler(CommandHandler("not", not_command))

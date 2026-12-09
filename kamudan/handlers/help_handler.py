@@ -17,6 +17,8 @@ HELP_TEXT = """
 • */profil* - Profilinizi sıfırdan oluşturur veya baştan düzenler.
 • */ilanlar* - Profilinizle eşleşen ilanları listeler (*/ilanlar ankara*, */ilanlar tekniker* gibi arama destekler).
 • */ozet* - Eşleşen, son 7 günde açılan, yaklaşan ve *💡 … olsaydı başvurabilirdin* ilanlarının özet bültenini gösterir.
+• */analiz* - SBB aktif ve geçmiş arşiv ilanlarının mevsimsel yoğunluk, kurum ve KPSS taban puan analizini gösterir (ör. */analiz 2025*).
+• */kurum* - Yazdığınız kurumun aktif ilanlarını ve geçmiş yıllarda hangi aylarda ilan açtığını listeler (ör. */kurum sağlık bakanlığı*).
 • */takvim* - Kaydedilen/eşleşen ilanların son başvuru tarihlerini *Google, Apple ve Samsung Takvim* uyumlu `.ics` dosyası olarak indirir.
 • */not* - İlanlara eklediğiniz kişisel başvuru takip notlarınızı listeler.
 • */bildirim* - Otomatik yeni ilan, son 48 saat hatırlatıcısı, ilan değişiklik bildirimi ve günlük/haftalık özet bülteni ayarlarını yönetir.

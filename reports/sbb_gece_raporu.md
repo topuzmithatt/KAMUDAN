@@ -287,6 +287,24 @@ git merge --no-ff feat/sbb-kamuilan
 - **Örneklem Arşiv PDF Doğrulaması (`11` PDF):** `11` ilan -> **`24` pozisyon** | KPSS çıkarılan: **`23/24` (%95.8)** | Tam doğrulanmış: **`15/24` (%62.5)** | Tümü `is_active=False`.
 - **Pasif & Bildirim Kilidi Kanıtı (Staging DB):** `1.159 / 1.159` kayıt `is_active=False`; `NotificationService.dispatch_all_pending` (`include_uncertain=True` açıkken bile) **`0` bildirim** üretti.
 
+---
+
+## 14. Milestone 11 — Geçmiş Analiz Motoru, Telegram `/analiz` & `/kurum` ve Pasif Arşiv Aktarımı
+
+- **Zenginleştirilen Analiz Servisi (`kamudan/services/sbb_analytics.py`):**
+  - Yıllık dağılım (`by_year`), 12 aylık mevsimsellik (`Ocak..Aralık`), en yoğun alım ayları, kategori kırılımı, KPSS puan türü bazlı `min / medyan / ort / maks` istatistikleri.
+  - `get_institution_history(kurum_adi)`: Kariyer Kapısı + SBB aktif ve arşiv verilerini birleştirerek kurumun hem aktif ilanlarını hem geçmiş alım aylarını özetler.
+  - CLI genişletmesi: `python -m kamudan.cli sbb-analiz --db <yol> [--kurum "<ad>"] [--yil <YYYY>] [--json]`.
+- **Telegram Bot Entegrasyonu (`kamudan/handlers/analytics_handler.py`, `bot.py`, `help_handler.py`):**
+  - `/analiz [yıl]` ve `/kurum <kurum adı>` komutları `BOT_COMMANDS`, `build_application()` ve `/yardim` menüsüne eklendi.
+  - Yeni test paketi: `tests/test_sbb_analytics_and_bot.py` (`18/18` SBB + analiz/bot testi geçti).
+- **Üretim DB Pasif Arşiv Aktarımı (`data/kamudan.sqlite3`):**
+  - Otomatik yedek: `data/kamudan.sqlite3.yedek-20261209-045519` (`3342336` bayt).
+  - Aktarım: `1.158` yeni pasif arşiv ilanı eklendi (`1` KK mükerrer atlandı), **aktif ilan sayısı tam `60` olarak sabit kaldı** (`32` KK + `28` SBB).
+  - Üretim DB kopyasında `NotificationService` dry-run: `archive_leaked=0` (`0` arşiv bildirimi).
+  - **Üretim DB Son Durumu (`cli status`):** Toplam **1.239 ilan** (`53` KK + `28` SBB Aktif + `1.158` SBB Arşiv | `Aktif: 60`), **1.413 pozisyon** (`201` KK + `54` SBB Aktif + `1.158` SBB Arşiv), şema `v9`.
+
+
 
 
 

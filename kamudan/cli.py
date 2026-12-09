@@ -436,6 +436,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=None,
         help="Analiz edilecek SQLite veritabanı yolu (salt okunur)",
     )
+    sbb_analiz_parser.add_argument(
+        "--kurum",
+        default=None,
+        help="Belirli bir kurumun aktif + arşiv geçmiş profilini gösterir",
+    )
+    sbb_analiz_parser.add_argument(
+        "--yil",
+        type=int,
+        default=None,
+        help="Analizi belirli bir yılla sınırlar (ör. 2025)",
+    )
+    sbb_analiz_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        default=False,
+        help="Sonucu JSON formatında yazdırır",
+    )
 
     # Subparser: explain
     explain_parser = subparsers.add_parser(
@@ -551,13 +569,29 @@ def main(argv: Sequence[str] | None = None) -> int:
             sayfa_limiti=args.sayfa_limiti,
         )
     elif args.command == "sbb-analiz":
-        from kamudan.services.sbb_analytics import analyze_sbb_database, format_sbb_analysis_report
+        import json as _json
+        from kamudan.services.sbb_analytics import (
+            analyze_sbb_database,
+            format_institution_history_report,
+            format_sbb_analysis_report,
+            get_institution_history,
+        )
         try:
-            summary = analyze_sbb_database(args.db)
+            if args.kurum:
+                hist = get_institution_history(args.kurum, db_path=args.db)
+                if args.as_json:
+                    print(_json.dumps(hist, ensure_ascii=False, indent=2))
+                else:
+                    print(format_institution_history_report(hist, telegram=False))
+                return 0
+            summary = analyze_sbb_database(args.db, year=args.yil)
         except FileNotFoundError as exc:
             print(f"HATA: {exc}", file=sys.stderr)
             return 1
-        print(format_sbb_analysis_report(summary))
+        if args.as_json:
+            print(_json.dumps(summary, ensure_ascii=False, indent=2))
+        else:
+            print(format_sbb_analysis_report(summary))
         return 0
     elif args.command == "explain":
         return run_explain(

@@ -1020,6 +1020,7 @@ class SbbAdapter:
             "is_active": is_active_flag,
             "is_archive": is_archive,
             "archive_year": listing.get("archive_year"),
+            "archive_category": listing.get("archive_category"),
             "sbb_kod": kod,
             "category": listing.get("category") or "",
             "date_range": date_range,

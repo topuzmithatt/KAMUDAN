@@ -209,14 +209,14 @@ def _load_existing_kk_jobs(db_path: str | Path) -> list[Any]:
         return []
 
 
-def _load_existing_sbb_sem_map(db_path: str | Path) -> dict[tuple[str, str, str], str]:
-    """Map normalized (institution, title, application_end[:10]) -> existing sbb:<kod> for IV-rotation dedup."""
+def _load_existing_sbb_sem_map(db_path: str | Path) -> dict[tuple[str, str, str], tuple[str, bool]]:
+    """Map normalized (institution, title, application_end[:10]) -> (existing sbb:<kod>, is_active)."""
     p = Path(db_path)
     if not p.exists() or p.stat().st_size == 0:
         return {}
     try:
         repo = JobRepository(str(p))
-        out: dict[tuple[str, str, str], str] = {}
+        out: dict[tuple[str, str, str], tuple[str, bool]] = {}
         for j in repo.list_all_jobs(include_quarantined=False):
             if j.source == "sbb_kamuilan" or (j.source_job_id or "").startswith("sbb:"):
                 key = (
@@ -224,7 +224,7 @@ def _load_existing_sbb_sem_map(db_path: str | Path) -> dict[tuple[str, str, str]
                     normalize_tr(j.title or ""),
                     str(j.application_end or "")[:10],
                 )
-                out[key] = j.source_job_id
+                out[key] = (j.source_job_id, bool(j.is_active))
         return out
     except Exception:
         return {}
@@ -296,13 +296,18 @@ def ingest_sbb_items(
             normalize_tr(job.title or ""),
             str(job.application_end or "")[:10],
         )
-        if sem_key in existing_sbb_sem and existing_sbb_sem[sem_key] != job.source_job_id:
-            old_id = existing_sbb_sem[sem_key]
-            job.source_job_id = old_id
-            for pi, p in enumerate(positions):
-                p.source_position_id = f"{old_id}:p{pi}"
+        if sem_key in existing_sbb_sem:
+            old_id, old_is_active = existing_sbb_sem[sem_key]
+            # Never downgrade an existing active SBB job with passive archive metadata
+            if is_archive and old_is_active:
+                stats["unchanged"] += 1
+                continue
+            if old_id != job.source_job_id:
+                job.source_job_id = old_id
+                for pi, p in enumerate(positions):
+                    p.source_position_id = f"{old_id}:p{pi}"
         else:
-            existing_sbb_sem[sem_key] = job.source_job_id
+            existing_sbb_sem[sem_key] = (job.source_job_id, bool(job.is_active))
         stats["processed"] += 1
         if pdf_res is None or pdf_res.is_scanned_or_empty:
             stats["scanned_or_empty"] += 1
