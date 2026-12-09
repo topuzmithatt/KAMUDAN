@@ -230,6 +230,36 @@ def _load_existing_sbb_sem_map(db_path: str | Path) -> dict[tuple[str, str, str]
         return {}
 
 
+def _deactivate_duplicate_sbb_job(db_path: Path, sbb_source_job_id: str, kk_source_job_id: str) -> None:
+    """Deactivate a previously stored SBB row once a richer Kariyer Kapısı duplicate is confirmed."""
+    if not db_path.exists() or not sbb_source_job_id.startswith("sbb:"):
+        return
+    import sqlite3
+
+    try:
+        conn = sqlite3.connect(str(db_path))
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT id, raw_data FROM jobs WHERE source_job_id = ?",
+            (sbb_source_job_id,),
+        ).fetchone()
+        if row:
+            try:
+                raw = json.loads(row["raw_data"] or "{}")
+            except Exception:
+                raw = {}
+            raw["is_active"] = False
+            raw["duplicate_of_kk"] = kk_source_job_id
+            conn.execute(
+                "UPDATE jobs SET raw_data = ? WHERE id = ?",
+                (json.dumps(raw, ensure_ascii=False), row["id"]),
+            )
+            conn.commit()
+        conn.close()
+    except Exception as exc:
+        logger.warning("Mükerrer SBB kaydı pasife alınamadı (%s): %s", sbb_source_job_id, exc)
+
+
 def ingest_sbb_items(
     items_with_pdfs: list[tuple[dict[str, Any], PdfExtractionResult | None]],
     write: bool = False,
@@ -237,6 +267,7 @@ def ingest_sbb_items(
     allow_production: bool = False,
     yes: bool = False,
     is_archive: bool = False,
+    include_academic: bool = False,
     ref_date: datetime.date | None = None,
 ) -> dict[str, int]:
     """
@@ -289,6 +320,7 @@ def ingest_sbb_items(
             pdf_result=pdf_res,
             ref_date=ref_date,
             is_archive=is_archive,
+            include_academic=include_academic,
         )
         # Re-anchor rotating AES `kod` to existing SBB job ID when same (institution, title, deadline) exists
         sem_key = (
@@ -296,8 +328,10 @@ def ingest_sbb_items(
             normalize_tr(job.title or ""),
             str(job.application_end or "")[:10],
         )
+        was_existing_active_sbb = False
         if sem_key in existing_sbb_sem:
             old_id, old_is_active = existing_sbb_sem[sem_key]
+            was_existing_active_sbb = bool(old_is_active)
             # Never downgrade an existing active SBB job with passive archive metadata
             if is_archive and old_is_active:
                 stats["unchanged"] += 1
@@ -323,6 +357,8 @@ def ingest_sbb_items(
         dup_kk = find_duplicate_kariyer_kapisi_job(job, existing_kk_jobs)
         if dup_kk is not None:
             stats["skipped_duplicate_kk"] += 1
+            if was_existing_active_sbb and target_path is not None:
+                _deactivate_duplicate_sbb_job(target_path, job.source_job_id, dup_kk.source_job_id)
             logger.info(
                 "SBB ilanı mevcut Kariyer Kapısı kaydıyla mükerrer olduğu için atlandı: %s <-> %s",
                 job.source_job_id,
@@ -417,6 +453,7 @@ def run_sbb_from_cache(
             allow_production=allow_production,
             yes=yes,
             is_archive=is_archive or bool(manifest.get("is_archive")),
+            include_academic=include_academic,
             ref_date=ref_date,
         )
     except RuntimeError:
@@ -567,6 +604,7 @@ def run_sbb_fetch(
             allow_production=allow_production,
             yes=yes,
             is_archive=arsiv,
+            include_academic=include_academic,
             ref_date=ref_date,
         )
         mode_lbl = "ARŞİV YAZMA" if (arsiv and write) else ("YAZMA" if write else "DRY-RUN")

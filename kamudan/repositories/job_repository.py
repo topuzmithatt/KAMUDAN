@@ -238,6 +238,22 @@ class JobRepository:
                 for fname in JOB_META_FIELDS
                 if (getattr(job, fname) or None) != (existing[fname] or None)
             ]
+            # Persist active/academic status transitions stored in raw_data JSON (e.g. SBB expiration or ALES filter)
+            if job.raw_data and existing["raw_data"] and job.raw_data != existing["raw_data"]:
+                try:
+                    ex_raw = json.loads(existing["raw_data"])
+                    in_raw = json.loads(job.raw_data)
+                    if (
+                        isinstance(ex_raw, dict)
+                        and isinstance(in_raw, dict)
+                        and (
+                            ex_raw.get("is_active") != in_raw.get("is_active")
+                            or ex_raw.get("is_academic") != in_raw.get("is_academic")
+                        )
+                    ):
+                        changed_fields.append("is_active")
+                except Exception:
+                    pass
             was_quarantined = bool(existing["is_quarantined"])
             if was_quarantined:
                 changed_fields.append("is_quarantined")
@@ -482,10 +498,24 @@ class JobRepository:
                 return None
             return self._fetch_job_with_positions(cursor, row)
 
+    @staticmethod
+    def _is_raw_data_inactive(raw_data: str | None) -> bool:
+        if not raw_data:
+            return False
+        try:
+            payload = json.loads(raw_data)
+            if isinstance(payload, dict) and (
+                payload.get("is_active") is False or payload.get("is_archive") is True
+            ):
+                return True
+        except (json.JSONDecodeError, TypeError):
+            return False
+        return False
+
     def list_active_jobs(self, limit: int = 50, offset: int = 0) -> list[Job]:
         """
         List active jobs sorted by closest application_end ascending.
-        Excludes quarantined and expired jobs.
+        Excludes quarantined, expired, archived, and explicitly deactivated jobs.
         """
         now = datetime.datetime.now(datetime.timezone.utc).isoformat()
         with get_db_connection(self.db_path) as conn:
@@ -499,12 +529,14 @@ class JobRepository:
                 WHERE is_quarantined = 0
                   AND (application_end IS NULL OR application_end >= ?)
                 ORDER BY (application_end IS NULL) ASC, application_end ASC
-                LIMIT ? OFFSET ?
                 """,
-                (now, limit, offset),
+                (now,),
             )
-            rows = cursor.fetchall()
-            return [self._fetch_job_with_positions(cursor, r) for r in rows]
+            active_rows = [
+                r for r in cursor.fetchall() if not self._is_raw_data_inactive(r["raw_data"])
+            ]
+            sliced = active_rows[offset : offset + limit] if limit is not None else active_rows[offset:]
+            return [self._fetch_job_with_positions(cursor, r) for r in sliced]
 
     def list_all_jobs(self, include_quarantined: bool = False) -> list[Job]:
         """List all jobs in database."""
@@ -541,14 +573,15 @@ class JobRepository:
             if active_only:
                 cursor.execute(
                     """
-                    SELECT COUNT(*) FROM jobs
+                    SELECT raw_data FROM jobs
                     WHERE is_quarantined = 0 AND (application_end IS NULL OR application_end >= ?)
                     """,
                     (now,),
                 )
+                return sum(1 for r in cursor.fetchall() if not self._is_raw_data_inactive(r["raw_data"]))
             else:
                 cursor.execute("SELECT COUNT(*) FROM jobs")
-            return cursor.fetchone()[0]
+                return cursor.fetchone()[0]
 
     def count_positions(self) -> int:
         """Count total job positions in database."""

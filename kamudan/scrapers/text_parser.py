@@ -1204,6 +1204,12 @@ class PositionTextParser:
                 "ortaöğretim mezunu",
                 "ortaogretim mezunu",
             )
+        ) or bool(
+            re.match(
+                r"^(?:en\s+az\s+)?(?:ortaöğretim|ortaogretim|lise)\s+(?:düzeyinde\s+eğitim\s+veren\s+)?"
+                r"(?:kurum\w*|okul\w*|program\w*|bölüm\w*)\s+herhangi\s+bir\w*\s+mezun",
+                without_parens,
+            )
         )
         if is_general_lise and not has_specific_field:
             parsed.qualification_codes = ["2001"]
@@ -1227,6 +1233,19 @@ class PositionTextParser:
                     without_parens,
                 )
             )
+            or (
+                "ilgili " not in without_parens
+                and not has_specific_field
+                and bool(
+                    re.match(
+                        r"^(?:en\s+az\s+(?:iki|2)\s+yıllık\s+)?"
+                        r"ön\s*lisans\s+(?:düzeyinde\s+eğitim\s+veren\s+)?"
+                        r"(?:yükseköğretim\s+|yükseköğrenim\s+|meslek\s+yüksekokul\w*\s+)?"
+                        r"(?:kurum\w*|okul\w*|program\w*|bölüm\w*)\s+herhangi\s+bir\w*\s+mezun",
+                        without_parens,
+                    )
+                )
+            )
         )
         if is_general_onlisans:
             parsed.qualification_codes = ["3001"]
@@ -1247,15 +1266,30 @@ class PositionTextParser:
                 "ilgili " not in without_parens
                 and "tablo" not in without_parens
                 and "ekteki" not in without_parens
-                and bool(
-                    re.match(
-                        r"^(?:(?:yurt\s+içi\s+(?:veya|ve)\s+yurt\s+dışındaki|türkiye(?:'|’)?de\s+yerleşik)\s+)?"
-                        r"(?:en\s+az\s+(?:dört|dort|4)\s+yıllık\s+)?"
-                        r"(?:(?:yükseköğretim|yüksek\s+öğretim|yükseköğrenim)\s+kurumlar[ıi]n[ıi]n\s+|üniversitelerin\s*;?\s*|fakültelerin\s+)?"
-                        r"(?:herhangi\s+bir\s+)?lisans\s+"
-                        r"(?:düzeyinde\s+eğitim\s+veren\s+)?"
-                        r"(?:program(?:[ıi]|lar[ıi]n)?(?:[ıi]n)?\s*(?:herhangi\s+)?(?:birinden|dan)|bölüm(?:ü|leri|lerin)?(?:den)?\s*(?:herhangi\s+)?(?:birinden)?|mezun)",
-                        without_parens,
+                and (
+                    bool(
+                        re.match(
+                            r"^(?:(?:yurt\s+içi\s+(?:veya|ve)\s+yurt\s+dışındaki|türkiye(?:'|’)?de\s+yerleşik)\s+)?"
+                            r"(?:en\s+az\s+(?:dört|dort|4)\s+yıllık\s+)?"
+                            r"(?:(?:yükseköğretim|yüksek\s+öğretim|yükseköğrenim)\s+kurumlar[ıi]n[ıi]n\s+|üniversitelerin\s*;?\s*|fakültelerin\s+)?"
+                            r"(?:herhangi\s+bir\s+)?lisans\s+"
+                            r"(?:düzeyinde\s+eğitim\s+veren\s+)?"
+                            r"(?:program(?:[ıi]|lar[ıi]n)?(?:[ıi]n)?\s*(?:herhangi\s+)?(?:birinden|dan)|bölüm(?:ü|leri|lerin)?(?:den)?\s*(?:herhangi\s+)?(?:birinden)?|mezun)",
+                            without_parens,
+                        )
+                    )
+                    or (
+                        not has_specific_field
+                        and bool(
+                            re.match(
+                                r"^(?:(?:yurt\s+içi\s+(?:veya|ve)\s+yurt\s+dışındaki|türkiye(?:'|’)?de\s+yerleşik)\s+)?"
+                                r"(?:en\s+az\s+(?:dört|dort|4)\s+yıllık\s+)?"
+                                r"lisans\s+(?:düzeyinde\s+eğitim\s+veren\s+)?"
+                                r"(?:yükseköğretim\s+|yüksek\s+öğretim\s+|yükseköğrenim\s+)?"
+                                r"(?:kurum\w*|okul\w*|fakülte\w*|program\w*|bölüm\w*)\s+herhangi\s+bir\w*\s+mezun",
+                                without_parens,
+                            )
+                        )
                     )
                 )
             )

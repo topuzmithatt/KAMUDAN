@@ -713,5 +713,265 @@ def test_prose_section_multi_role_pdf_splitting_and_nationwide_city(tmp_path: Pa
     assert eng.match(prof, buro_nufus).status == MatchingStatus.UYUMSUZ
 
 
+def test_reversed_general_degree_wording_in_parser_and_sbb_table(tmp_path: Path) -> None:
+    """'Lisans düzeyinde eğitim veren kurumların herhangi birinden mezun olmak' -> 4001 (and 3001/2001)."""
+    from kamudan.scrapers.pdf_extractor import ExtractedPdfTable
+    from kamudan.scrapers.text_parser import PositionTextParser
+
+    q_repo = _init_db_with_quals(tmp_path / "gen_deg.sqlite3")
+    tp = PositionTextParser(qualification_repo=q_repo)
+    p_lisans = tp.parse(
+        {
+            "unvan": "İtfaiye Eri",
+            "ilanBaslik": "İtfaiye Eri",
+            "ilanMetni": "Lisans düzeyinde eğitim veren kurumların herhangi birinden mezun olmak. 2026 KPSS P3 en az 70 puan.",
+            "ilAdi": "AĞRI",
+            "kontenjan": 2,
+        },
+        0,
+        "test_gen_l",
+    )
+    assert p_lisans.education_level == "lisans"
+    assert p_lisans.qualification_codes == ["4001"]
+
+    p_onlisans = tp.parse(
+        {
+            "unvan": "Zabıta Memuru",
+            "ilanBaslik": "Zabıta Memuru",
+            "ilanMetni": "Ön lisans düzeyinde eğitim veren kurumların herhangi birinden mezun olmak. 2026 KPSS P93 en az 65 puan.",
+            "ilAdi": "ANKARA",
+            "kontenjan": 1,
+        },
+        0,
+        "test_gen_o",
+    )
+    assert p_onlisans.education_level == "onlisans"
+    assert p_onlisans.qualification_codes == ["3001"]
+
+    adapter = SbbAdapter(qualification_repo=q_repo)
+    tbl = ExtractedPdfTable(
+        page_start=1,
+        page_end=1,
+        raw_column_count=6,
+        headers=["UNVANI", "NİTELİĞİ", "KPSS TÜRÜ", "TABAN PUAN", "ADET", "CİNSİYET"],
+        rows=[
+            [
+                "İtfaiye Eri",
+                "Lisans düzeyinde eğitim veren kurumların herhangi birinden mezun olmak. En az C sınıfı sürücü belgesi.",
+                "KPSS P3",
+                "70",
+                "2",
+                "Erkek",
+            ]
+        ],
+    )
+    pdf_res = PdfExtractionResult(
+        text="ELEŞKİRT BELEDİYE BAŞKANLIĞI 2026 KPSS P3 en az 70 puan ile itfaiye eri alımı",
+        page_count=2,
+        char_count=120,
+        is_scanned_or_empty=False,
+        tables=[tbl],
+    )
+    _, positions = adapter.adapt_listing(
+        {"kod": "ELESKIRT", "institution": "ELEŞKİRT BELEDİYE BAŞKANLIĞI", "title": "2 İTFAİYE ERİ ALACAK", "date_range": "1 Aralık - 20 Aralık"},
+        pdf_res,
+        ref_date=datetime.date(2026, 12, 9),
+    )
+    assert len(positions) == 1
+    assert positions[0].qualification_codes == ["4001"]
+    assert positions[0].is_education_unresolved is False
+
+
+def test_unnumbered_pozisyonu_icin_prose_splitter_and_zero_3461_leak(tmp_path: Path) -> None:
+    """Style B Ministry prose ads ('<Ünvan> Pozisyonu İçin:' + Merkez/Taşra scope) split cleanly without 3461 'Personel' false match."""
+    q_repo = _init_db_with_quals(tmp_path / "dkmp_style.sqlite3")
+    adapter = SbbAdapter(qualification_repo=q_repo)
+    prose_text = (
+        "T.C. ÖRNEK BAKANLIĞI SÖZLEŞMELİ PERSONEL ALIM İLANI\n"
+        "A. GENEL ŞARTLAR:\n"
+        "657 sayılı Kanunun 48 inci maddesindeki şartları taşımak.\n"
+        "B. ÖZEL ŞARTLAR:\n"
+        "GENEL MÜDÜRLÜK MERKEZ (ANKARA) TEŞKİLATINDA İSTİHDAM EDİLECEK POZİSYONLAR:\n"
+        "Destek Personeli (Temizlik) Pozisyonu İçin:\n"
+        "a) Ortaöğretim (Lise ve dengi) mezunu olmak.\n"
+        "b) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Ortaöğretim), KPSSP94 puan türünden asgari 50 ve üzerinde puan almış olmak.\n"
+        "Tekniker (Bilgisayar) Pozisyonu İçin:\n"
+        "a) Bilgisayar Programcılığı ön lisans programından mezun olmak.\n"
+        "b) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Önlisans), KPSSP93 puan türünden asgari 70 ve üzerinde puan almış olmak.\n"
+        "GENEL MÜDÜRLÜK TAŞRA TEŞKİLATINDA İSTİHDAM EDİLECEK POZİSYONLAR:\n"
+        "Destek Personeli (Temizlik) Pozisyonu İçin:\n"
+        "a) Ortaöğretim (Lise ve dengi) mezunu olmak.\n"
+        "b) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Ortaöğretim), KPSSP94 puan türünden asgari 50 ve üzerinde puan almış olmak.\n"
+        "Avukat Pozisyonu İçin:\n"
+        "a) Hukuk lisans programından mezun olmak.\n"
+        "b) 2026 yılı Kamu Personel Seçme Sınavında (KPSS (B) Lisans), KPSSP3 puan türünden asgari 70 ve üzerinde puan almış olmak.\n"
+        "3. BAŞVURU YERİ, TARİHİ VE ŞEKLİ\n"
+        "Başvurular e-Devlet üzerinden alınacaktır.\n" + (" " * 1000)
+    )
+    pdf_res = PdfExtractionResult(text=prose_text, page_count=4, char_count=len(prose_text), is_scanned_or_empty=False)
+    _, positions = adapter.adapt_listing(
+        {"kod": "MINSTYLEB", "institution": "ÖRNEK GENEL MÜDÜRLÜĞÜ", "title": "406 SÖZLEŞMELİ PERSONEL ALACAK", "date_range": "2 Aralık - 20 Aralık"},
+        pdf_res,
+        ref_date=datetime.date(2026, 12, 9),
+    )
+    assert len(positions) == 4
+    by_t = {p.title: p for p in positions}
+    assert "Destek Personeli (Temizlik) (Merkez)" in by_t
+    assert "Destek Personeli (Temizlik) (Taşra)" in by_t
+    assert by_t["Destek Personeli (Temizlik) (Merkez)"].city == "ANKARA"
+    assert by_t["Destek Personeli (Temizlik) (Taşra)"].city == "Türkiye Geneli (Merkez ve Taşra)"
+    tek = by_t["Tekniker (Bilgisayar)"]
+    assert tek.city == "ANKARA"
+    assert "3249" in tek.qualification_codes
+    assert "3461" not in tek.qualification_codes  # Must NEVER leak from "Kamu Personel Seçme Sınavında"
+    assert by_t["Avukat"].qualification_codes == ["4419"]
+
+
+def test_single_level_a_group_multi_kpss_preserves_codes(tmp_path: Path) -> None:
+    """Single-level A-group ads (e.g. GİB 40 DGUY with P17/P18/P22/P23/P47/P48) keep exact codes + honest İİBF UNRESOLVED."""
+    q_repo = _init_db_with_quals(tmp_path / "agroup.sqlite3")
+    adapter = SbbAdapter(qualification_repo=q_repo)
+    pdf_text = (
+        "GELİR İDARESİ BAŞKANLIĞI 40 DEVLET GELİR UZMAN YARDIMCISI GİRİŞ SINAVI\n"
+        "1) En az dört yıllık lisans eğitimi veren hukuk, siyasal bilgiler, iktisat, işletme, "
+        "iktisadi ve idari bilimler fakültelerinden mezun olmak.\n"
+        "2) ÖSYM tarafından 2025 ve 2026 yıllarında yapılan Kamu Personel Seçme Sınavlarının (KPSS) "
+        "KPSSP17, KPSSP18, KPSSP22, KPSSP23, KPSSP47 ve KPSSP48 puan türlerinin herhangi birinden 70 ve üzeri puan almış olmak.\n"
+    )
+    pdf_res = PdfExtractionResult(text=pdf_text, page_count=3, char_count=len(pdf_text), is_scanned_or_empty=False)
+    _, positions = adapter.adapt_listing(
+        {"kod": "GIB40", "institution": "GELİR İDARESİ BAŞKANLIĞI", "title": "40 DEVLET GELİR UZMAN YARDIMCISI ALACAK", "date_range": "2 Aralık - 20 Aralık"},
+        pdf_res,
+        ref_date=datetime.date(2026, 12, 9),
+    )
+    assert len(positions) == 1
+    p = positions[0]
+    assert p.education_level == "lisans"
+    assert "4419" in p.qualification_codes  # Hukuk
+    assert "4421" in p.qualification_codes  # İktisat
+    assert "4431" in p.qualification_codes  # İşletme
+    assert p.is_education_unresolved is True  # Broad İİBF/SBF stays honestly unresolved
+
+    eng = MatchingEngine()
+    hukuk_prof = Profile(
+        user_id=802,
+        education_level="lisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=802, program_name="Hukuk")],
+        qualification_codes=[UserQualificationCode(user_id=802, code="4419", source_type="program")],
+        kpss_records=[UserKPSS(user_id=802, kpss_year=2026, kpss_type="P48", kpss_score=80.0)],
+        cities=[UserCity(user_id=802, city_name="", is_all=True)],
+    )
+    assert eng.match(hukuk_prof, p).status == MatchingStatus.ESLESIYOR
+
+
+def test_hidden_ales_academic_pdf_auto_deactivated(tmp_path: Path) -> None:
+    """Generic title ('3 ALACAK') hiding an ALES Araştırma Görevlisi PDF is automatically marked inactive & academic."""
+    q_repo = _init_db_with_quals(tmp_path / "ales.sqlite3")
+    adapter = SbbAdapter(qualification_repo=q_repo)
+    pdf_text = (
+        "BURSA TEKNİK ÜNİVERSİTESİ REKTÖRLÜĞÜNDEN\n"
+        "ARAŞTIRMA GÖREVLİSİ ALIM İLANI\n"
+        "2547 sayılı Yükseköğretim Kanunu uyarınca ALES puanından en az 70 almış adaylar başvurabilir.\n"
+    )
+    pdf_res = PdfExtractionResult(text=pdf_text, page_count=2, char_count=len(pdf_text), is_scanned_or_empty=False)
+    job, _ = adapter.adapt_listing(
+        {"kod": "BTU3", "institution": "BURSA TEKNİK ÜNİVERSİTESİ", "title": "3 ALACAK", "date_range": "2 Aralık - 20 Aralık"},
+        pdf_res,
+        ref_date=datetime.date(2026, 12, 9),
+    )
+    meta = json.loads(job.raw_data or "{}")
+    assert meta["is_academic"] is True
+    assert meta["is_active"] is False
+    assert job.is_active is False
+
+
+def test_affiliated_general_directorate_kk_dedup_and_stale_deactivation(tmp_path: Path) -> None:
+    """SBB General Directorate ad matches Kariyer Kapısı parent Ministry ad via birim_adi/title and deactivates stale SBB duplicate."""
+    db_file = tmp_path / "dedup_affiliated.sqlite3"
+    _init_db_with_quals(db_file)
+    repo = JobRepository(str(db_file))
+
+    kk_job = Job(
+        source_job_id="kk-dkmp-1",
+        title="TARIM VE ORMAN BAKANLIĞI - DOĞA KORUMA VE MİLLİ PARKLAR GENEL MÜDÜRLÜĞÜ- SÖZLEŞMELİ PERSONEL ALIMI İLANI",
+        institution="TARIM VE ORMAN BAKANLIĞI",
+        birim_adi="DOĞA KORUMA VE MİLLİ PARKLAR GENEL MÜDÜRLÜĞÜ",
+        application_start="2026-12-01",
+        application_end="2026-12-13T23:59:00",
+        link="https://kariyerkapisi.gov.tr/IlanDetay?i=kk-dkmp-1",
+        source_hash="h_kk",
+        raw_data=json.dumps({"source": "kariyer_kapisi"}),
+    )
+    kk_pos = JobPosition(
+        source_position_id="kk-dkmp-1:p0",
+        title="TEKNİKER (BİLGİSAYAR)",
+        advertisement_title="TEKNİKER (BİLGİSAYAR)",
+        city="ANKARA",
+        quota=1,
+        education_level="onlisans",
+        kpss_type="P93",
+        kpss_min_score=70.0,
+        kpss_year=2026,
+        qualification_codes=["3249"],
+        general_conditions="{}",
+    )
+    repo.upsert_job_detailed(kk_job, [kk_pos])
+
+    # Pre-insert a stale active SBB duplicate as if imported before KK existed
+    stale_sbb = Job(
+        source_job_id="sbb:STALEDKMP",
+        title="406 SÖZLEŞMELİ PERSONEL ALACAK",
+        institution="DOĞA KORUMA VE MİLLİ PARKLAR GENEL MÜDÜRLÜĞÜ",
+        application_start="2026-12-01",
+        application_end="2026-12-13T23:59:00",
+        link="https://kamuilan.sbb.gov.tr/ilanDetay.aspx?kod=STALEDKMP",
+        source_hash="h_sbb",
+        raw_data=json.dumps({"source": "sbb_kamuilan", "is_active": True}),
+    )
+    repo.upsert_job_detailed(
+        stale_sbb,
+        [
+            JobPosition(
+                source_position_id="sbb:STALEDKMP:p0",
+                title="406 SÖZLEŞMELİ PERSONEL ALACAK",
+                general_conditions="{}",
+            )
+        ],
+    )
+
+    assert find_duplicate_kariyer_kapisi_job(stale_sbb, [kk_job]) is kk_job
+
+    pdf_res = PdfExtractionResult(
+        text="DOĞA KORUMA VE MİLLİ PARKLAR 406 SÖZLEŞMELİ PERSONEL 2026 KPSS P93 P3 P94",
+        page_count=1,
+        char_count=90,
+        is_scanned_or_empty=False,
+    )
+    stats = ingest_sbb_items(
+        items_with_pdfs=[
+            (
+                {
+                    "kod": "NEWKODDKMP",
+                    "institution": "DOĞA KORUMA VE MİLLİ PARKLAR GENEL MÜDÜRLÜĞÜ",
+                    "title": "406 SÖZLEŞMELİ PERSONEL ALACAK",
+                    "date_range": "1 Aralık - 13 Aralık",
+                },
+                pdf_res,
+            )
+        ],
+        write=True,
+        db_path=str(db_file),
+        ref_date=datetime.date(2026, 12, 9),
+    )
+    assert stats["skipped_duplicate_kk"] == 1
+    # Verify stale SBB duplicate is now deactivated while KK job remains untouched and active
+    active_jobs = repo.list_active_jobs()
+    active_ids = {j.source_job_id for j in active_jobs}
+    assert "kk-dkmp-1" in active_ids
+    assert "sbb:STALEDKMP" not in active_ids
+
+
+
 
 

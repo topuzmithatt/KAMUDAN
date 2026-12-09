@@ -446,6 +446,24 @@ def _parse_iso_to_date(raw: str | None) -> datetime.date | None:
         return None
 
 
+def _kk_institution_matches(sbb_inst: str, kk: Job) -> bool:
+    """Match SBB institution key against Kariyer Kapısı institution, affiliated birim_adi, or title."""
+    if not sbb_inst:
+        return False
+    for raw_cand in (kk.institution, kk.birim_adi):
+        kk_inst = normalize_institution_key(raw_cand)
+        if not kk_inst:
+            continue
+        if (sbb_inst == kk_inst) or (sbb_inst in kk_inst) or (kk_inst in sbb_inst):
+            return True
+    # Affiliated General Directorate placed inside KK title (e.g. "TARIM VE ORMAN BAKANLIĞI - DOĞA KORUMA VE MİLLİ PARKLAR...")
+    if len(sbb_inst) >= 10:
+        kk_title_key = normalize_institution_key(kk.title)
+        if kk_title_key and sbb_inst in kk_title_key:
+            return True
+    return False
+
+
 def find_duplicate_kariyer_kapisi_job(
     sbb_job: Job,
     existing_kk_jobs: Sequence[Job],
@@ -466,11 +484,7 @@ def find_duplicate_kariyer_kapisi_job(
         if sbb_job.ilan_no and kk.ilan_no and sbb_job.ilan_no.strip().upper() == kk.ilan_no.strip().upper():
             return kk
 
-        kk_inst = normalize_institution_key(kk.institution)
-        if not sbb_inst or not kk_inst:
-            continue
-        inst_match = (sbb_inst == kk_inst) or (sbb_inst in kk_inst) or (kk_inst in sbb_inst)
-        if not inst_match:
+        if not _kk_institution_matches(sbb_inst, kk):
             continue
 
         # Check deadline proximity (±2 days)
@@ -500,11 +514,7 @@ def find_duplicate_kariyer_kapisi_job(
                 if other.source != SBB_SOURCE_NAME
                 and not (other.source_job_id or "").startswith("sbb:")
                 and _parse_iso_to_date(other.application_end) == sbb_end
-                and (
-                    normalize_institution_key(other.institution) == kk_inst
-                    or sbb_inst in normalize_institution_key(other.institution)
-                    or normalize_institution_key(other.institution) in sbb_inst
-                )
+                and _kk_institution_matches(sbb_inst, other)
             ]
             generic_sbb = bool(
                 re.search(
@@ -786,6 +796,74 @@ def _infer_edu_level_from_kpss_types(kpss_types: Sequence[str]) -> str | None:
     return None
 
 
+def _is_explicit_general_degree_text(level: str | None, norm_text: str) -> bool:
+    """
+    Detect explicit general-degree wording (any high-school / associate / bachelor degree)
+    regardless of Turkish word order (e.g. 'herhangi bir lisans' OR
+    'lisans düzeyinde eğitim veren kurumların herhangi birinden mezun').
+    """
+    if not level or not norm_text:
+        return False
+    if "ilgili " in norm_text or "ekteki" in norm_text:
+        return False
+    if level == "ortaogretim":
+        return (
+            "herhangi bir ortaöğretim" in norm_text
+            or "ortaöğretim kurumlarının herhangi bir" in norm_text
+            or "lise ve dengi" in norm_text
+            or "lise veya dengi" in norm_text
+            or bool(
+                re.search(
+                    r"\b(?:ortaöğretim|lise)\s+(?:düzeyinde\s+eğitim\s+veren\s+)?"
+                    r"(?:kurum\w*|okul\w*|program\w*|bölüm\w*)\s+herhangi\s+bir\w*\s+mezun",
+                    norm_text,
+                )
+            )
+            or (
+                "ortaöğretim" in norm_text
+                and not re.search(r"bölüm|alan|dal|meslek\s+lise|teknik\s+lise|sağlık\s+meslek", norm_text)
+            )
+        )
+    if level == "onlisans":
+        return (
+            "herhangi bir önlisans" in norm_text
+            or "herhangi bir ön lisans" in norm_text
+            or "önlisans programlarının birinden" in norm_text
+            or "ön lisans programlarının birinden" in norm_text
+            or bool(
+                re.search(
+                    r"\bön\s*lisans\s+(?:düzeyinde\s+eğitim\s+veren\s+)?"
+                    r"(?:yükseköğretim\s+|yükseköğrenim\s+|meslek\s+yüksekokul\w*\s+)?"
+                    r"(?:kurum\w*|okul\w*|program\w*|bölüm\w*)\s+herhangi\s+bir\w*\s+mezun",
+                    norm_text,
+                )
+            )
+        )
+    if level == "lisans":
+        return (
+            "herhangi bir lisans" in norm_text
+            or "fakültelerin herhangi bir" in norm_text
+            or "lisans programlarının birinden" in norm_text
+            or "en az lisans düzeyinde mezun" in norm_text
+            or bool(
+                re.search(
+                    r"\blisans\s+(?:düzeyinde\s+eğitim\s+veren\s+)?"
+                    r"(?:yükseköğretim\s+|yüksek\s+öğretim\s+|yükseköğrenim\s+)?"
+                    r"(?:kurum\w*|okul\w*|fakülte\w*|program\w*|bölüm\w*)\s+herhangi\s+bir\w*\s+mezun",
+                    norm_text,
+                )
+            )
+            or (
+                "lisans mezun" in norm_text
+                and not re.search(
+                    r"bölüm|program|fakülte|mühendis|hukuk|iktisat|işletme|maliye|hemşire|psikoloji",
+                    norm_text,
+                )
+            )
+        )
+    return False
+
+
 class SbbAdapter:
     """Translate SBB HTML listing metadata + extracted PDF text into Job and JobPosition models."""
 
@@ -827,23 +905,42 @@ class SbbAdapter:
 
     def _match_exact_osym_programs_in_cell(self, level: str | None, cell_text: str) -> list[str]:
         """
-        Zero-fabrication exact ÖSYM program matcher for concise SBB table cells.
-        Uses strict word-boundary exact matching against official ÖSYM CSV program names only.
+        Zero-fabrication exact ÖSYM program matcher for concise SBB table cells & prose blocks.
+        Uses strict word-boundary exact matching against official ÖSYM CSV program names only,
+        excluding KPSS/health/driver clauses and ultra-ambiguous generic words ('personel', 'eğitim', 'yönetim').
         """
         if not level or not cell_text:
             return []
         norm_text = normalize_tr(cell_text)
-        norm_text = re.split(r"\b(?:sürücü\s+belge|ehliyet|en\s+az\s+\d+\s+yıl\s+tecrübe|mesleki\s+deneyim)\b", norm_text)[0]
+        # Cut non-education clauses (KPSS exam name, driver license, health, work experience)
+        norm_text = re.split(
+            r"\b(?:kamu\s+personel\w*\s+seçme|kpss|sürücü\s+belge|ehliyet|"
+            r"görevini\s+devamlı|en\s+az\s+\d+\s+yıl\s+tecrübe|mesleki\s+deneyim)\b",
+            norm_text,
+        )[0]
+        # Mask non-program administrative phrases that collide with 1-word ÖSYM program names
+        norm_text = re.sub(
+            r"\b(?:sözleşmeli\s+personel\w*|destek\s+personel\w*|büro\s+personel\w*|"
+            r"eğitim\s+veren|eğitim\s+düzey\w*|yönetim\s+kurul\w*)\b",
+            " ",
+            norm_text,
+        )
         catalog = self._get_exact_program_catalog(level)
         if not catalog:
             return []
 
+        ambiguous_single_words = {"personel", "eğitim", "yönetim"}
         found_codes: list[str] = []
         covered_spans: list[tuple[int, int]] = []
         for norm_prog, codes in catalog:
             if norm_prog not in norm_text:
                 continue
-            pat = re.compile(rf"(?<![a-zçğıöşü0-9]){re.escape(norm_prog)}(?![a-zçğıöşü0-9])")
+            if norm_prog in ambiguous_single_words:
+                pat = re.compile(
+                    rf"(?<![a-zçğıöşü0-9]){re.escape(norm_prog)}(?=\s+(?:program\w*|bölüm\w*|ön\s*lisans))"
+                )
+            else:
+                pat = re.compile(rf"(?<![a-zçğıöşü0-9]){re.escape(norm_prog)}(?![a-zçğıöşü0-9])")
             for m in pat.finditer(norm_text):
                 st, en = m.span()
                 if any(cs <= st and en <= ce for cs, ce in covered_spans):
@@ -860,6 +957,7 @@ class SbbAdapter:
         pdf_result: PdfExtractionResult | None,
         ref_date: datetime.date | None = None,
         is_archive: bool = False,
+        include_academic: bool = False,
     ) -> tuple[Job, list[JobPosition]]:
         """Convert one SBB listing + PDF extraction into (Job, [JobPosition, ...])."""
         today = ref_date or datetime.date.today()
@@ -905,6 +1003,7 @@ class SbbAdapter:
 
         positions: list[JobPosition] = []
         is_scanned = pdf_result is None or pdf_result.is_scanned_or_empty
+        is_ales_pdf = False
 
         if is_scanned:
             # Honest fallback: keep job visible, never fabricate codes or conditions
@@ -977,12 +1076,15 @@ class SbbAdapter:
                 if rich:
                     pos_tables = rich
 
-            # Academic ALES-only PDFs slipped past title filter (e.g. Bursa Teknik "3 ALACAK"): keep honest external_ref
+            # Academic ALES-only PDFs slipped past title filter (e.g. Bursa Teknik "3 ALACAK"):
+            # mark inactive unless include_academic=True so non-academic users never receive ALES faculty ads.
             is_ales_pdf = bool(
                 re.search(r"\bALES\b", norm_pdf_text)
-                and not re.search(r"\bKPSS\b", norm_pdf_text, re.IGNORECASE)
+                and not re.search(r"\bKPSS", norm_pdf_text, re.IGNORECASE)
                 and re.search(r"\b(?:araştırma\s+görevlisi|öğretim\s+görevlisi|öğretim\s+üyesi)\b", norm_pdf_text, re.IGNORECASE)
             )
+            if is_ales_pdf and not include_academic:
+                is_active_flag = False
 
             if pos_tables and not is_ales_pdf:
                 positions = self._adapt_positions_from_tables(
@@ -1022,6 +1124,7 @@ class SbbAdapter:
             "source": SBB_SOURCE_NAME,
             "is_active": is_active_flag,
             "is_archive": is_archive,
+            "is_academic": bool(listing.get("is_academic")) or is_ales_pdf,
             "archive_year": listing.get("archive_year"),
             "archive_category": listing.get("archive_category"),
             "sbb_kod": kod,
@@ -1076,7 +1179,25 @@ class SbbAdapter:
                 or re.search(r"alan\s+uzmanı|proje\s+bazlı", title, re.IGNORECASE)
             )
         )
-        is_multi_branch_table = bool(eff_quota >= 5 and len(parsed.kpss_types) >= 3)
+        has_branch_specific_kpss = bool(
+            re.search(
+                r"grup(?:lara)?\s+göre|alanlar[ıi]na\s+göre\s+puan\s+tür|bölümlere\s+göre\s+puan\s+tür|"
+                r"1\.\s*grup.{0,250}2\.\s*grup",
+                normalize_tr(norm_pdf_text[:12000]),
+                re.DOTALL,
+            )
+        )
+        # Single-level A-Grubu ads accepting multiple P-types for ONE uniform degree list (e.g. GİB 40 DGUY)
+        # must preserve parsed.qualification_codes and education_condition_tree instead of wiping them.
+        is_multi_branch_table = bool(
+            eff_quota >= 5
+            and len(parsed.kpss_types) >= 3
+            and (
+                len(kpss_level_groups) >= 2
+                or has_branch_specific_kpss
+                or not parsed.qualification_codes
+            )
+        )
         is_unparsed_table = bool(parsed.education_level is None and not parsed.qualification_codes)
         is_multi_role_table = is_multi_level_4b or is_multi_branch_table or is_ales_pdf
 
@@ -1325,34 +1446,14 @@ class SbbAdapter:
                         if ec not in qual_codes:
                             qual_codes.append(ec)
 
-                if not qual_codes and eff_edu_level:
-                    if eff_edu_level == "ortaogretim" and (
-                        "herhangi bir ortaöğretim" in norm_row_edu
-                        or "lise ve dengi" in norm_row_edu
-                        or (
-                            "ortaöğretim" in norm_row_edu
-                            and not re.search(r"bölüm|alan|dal|meslek\s+lise|teknik\s+lise|sağlık\s+meslek", norm_row_edu)
-                        )
-                    ):
+                if not qual_codes and eff_edu_level and _is_explicit_general_degree_text(eff_edu_level, norm_row_edu):
+                    if eff_edu_level == "ortaogretim":
                         qual_codes = ["2001"]
                         field_statuses["education_code"] = FieldStatus.VERIFIED.value
-                    elif eff_edu_level == "onlisans" and (
-                        "herhangi bir önlisans" in norm_row_edu
-                        or "herhangi bir ön lisans" in norm_row_edu
-                        or "önlisans programlarının birinden" in norm_row_edu
-                        or "ön lisans programlarının birinden" in norm_row_edu
-                    ):
+                    elif eff_edu_level == "onlisans":
                         qual_codes = ["3001"]
                         field_statuses["education_code"] = FieldStatus.VERIFIED.value
-                    elif eff_edu_level == "lisans" and (
-                        "herhangi bir lisans" in norm_row_edu
-                        or "lisans programlarının birinden" in norm_row_edu
-                        or "en az lisans düzeyinde mezun" in norm_row_edu
-                        or (
-                            "lisans mezun" in norm_row_edu
-                            and not re.search(r"bölüm|program|fakülte|mühendis|hukuk|iktisat|işletme|maliye|hemşire|psikoloji", norm_row_edu)
-                        )
-                    ):
+                    elif eff_edu_level == "lisans":
                         qual_codes = ["4001"]
                         field_statuses["education_code"] = FieldStatus.VERIFIED.value
 
@@ -1463,9 +1564,9 @@ class SbbAdapter:
         if not norm_pdf_text or len(norm_pdf_text) < 1500:
             return []
 
-        # Locate 'ÖZEL ŞARTLAR' section up to 'BAŞVURU VE BAŞVURU ŞEKLİ' / 'BAŞVURU ŞEKLİ'
+        # Locate 'ÖZEL ŞARTLAR' / 'ARANAN NİTELİKLER' section up to 'BAŞVURU ...' / 'SINAVIN ŞEKLİ'
         m_start = re.search(
-            r"(?:^|\n)\s*(?:[A-ZÇĞİÖŞÜ]\)|[IVX]+\.|\d+\.)?\s*ÖZEL\s+ŞARTLAR\b[^\n]*\n",
+            r"(?:^|\n)\s*(?:[A-ZÇĞİÖŞÜ][.)]|[IVX]+\.|\d+[.)])?\s*(?:ÖZEL\s+ŞARTLAR|ARANAN\s+NİTELİKLER)\b[^\n]*\n",
             norm_pdf_text,
             re.IGNORECASE,
         )
@@ -1473,7 +1574,7 @@ class SbbAdapter:
             return []
         tail = norm_pdf_text[m_start.end() :]
         m_end = re.search(
-            r"(?:^|\n)\s*(?:[A-ZÇĞİÖŞÜ]\)|[IVX]+\.|\d+\.)?\s*(?:BAŞVURU\s+VE\s+BAŞVURU\s+ŞEKLİ|BAŞVURU\s+ŞEKLİ|BAŞVURU\s+TARİH|SINAVIN\s+ŞEKLİ)\b",
+            r"(?:^|\n)\s*(?:[A-ZÇĞİÖŞÜ][.)]|[IVX]+\.|\d+[.)])?\s*(?:BAŞVURU\s+VE\s+BAŞVURU\s+ŞEKLİ|BAŞVURU\s+ŞEKLİ|BAŞVURU\s+YERİ|BAŞVURU\s+TARİH|SINAVIN\s+ŞEKLİ)\b",
             tail,
             re.IGNORECASE,
         )
@@ -1481,19 +1582,67 @@ class SbbAdapter:
         if len(special_block) < 500:
             return []
 
-        # Find numbered role headings like "1-ARŞİV UZMANI:", "10-BÜRO PERSONELİ:", "13-KORUMA VE GÜVENLİK GÖREVLİSİ (Silahlı):"
-        major_re = re.compile(
+        # Style A: numbered role headings ("1-ARŞİV UZMANI:", "10-BÜRO PERSONELİ:", "1. Büro Personeli:")
+        numbered_re = re.compile(
             r"(?m)^\s*(\d{1,2})\s*[-.)]\s*([A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜ\s/()\-]{2,70}?)\s*:?\s*$"
         )
-        major_matches = [
-            m
-            for m in major_re.finditer(special_block)
-            if not re.match(r"^(?:GENEL|ORTAK|BAŞVURU|SINAV|DİĞER\s+HUSUS)", m.group(2).strip(), re.IGNORECASE)
-            and any(ch.isalpha() for ch in m.group(2))
+        numbered_mixed_re = re.compile(
+            r"(?m)^\s*(\d{1,2})\s*[-.)]\s*([A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşü\s/()\-]{2,65}?)\s*:\s*$"
+        )
+        # Style B: explicit unnumbered role headings ("Destek Personeli (Temizlik) Pozisyonu İçin:", "Avukat Kadrosu İçin:")
+        named_role_re = re.compile(
+            r"(?m)^\s*([A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşü\s/()\-]{1,70}?)\s+(?:Pozisyonu|Pozisyonları|Kadrosu|Kadroları|Unvanı|Ünvanı)\s+İçin\s*:\s*$",
+            re.IGNORECASE,
+        )
+
+        def _is_valid_major_heading(raw_h: str) -> bool:
+            h = raw_h.strip()
+            if not any(ch.isalpha() for ch in h):
+                return False
+            nh = normalize_tr(h)
+            if re.match(r"^(?:genel|ortak|başvuru|sınav|diğer\s+husus|istenilen\s+belge)", nh):
+                return False
+            if re.search(r"\b(?:olmak|gerekmektedir|şarttır|bulunmamak|alınacaktır)\b", nh):
+                return False
+            return True
+
+        major_entries: list[tuple[int, int, str]] = []
+        named_matches = [
+            (m.start(), m.end(), m.group(1))
+            for m in named_role_re.finditer(special_block)
+            if _is_valid_major_heading(m.group(1))
         ]
-        # Require at least 3 numbered role headings to treat as a structured multi-role prose ad
-        if len(major_matches) < 3:
+        numbered_matches = [
+            (m.start(), m.end(), m.group(2))
+            for m in numbered_re.finditer(special_block)
+            if _is_valid_major_heading(m.group(2))
+        ]
+        if len(numbered_matches) < 3:
+            numbered_mixed_matches = [
+                (m.start(), m.end(), m.group(2))
+                for m in numbered_mixed_re.finditer(special_block)
+                if _is_valid_major_heading(m.group(2))
+            ]
+            if len(numbered_mixed_matches) > len(numbered_matches):
+                numbered_matches = numbered_mixed_matches
+
+        if len(named_matches) >= 3 and len(named_matches) >= len(numbered_matches):
+            major_entries = named_matches
+        elif len(numbered_matches) >= 3:
+            major_entries = numbered_matches
+        else:
             return []
+
+        # Detect Merkez (Ankara) vs Taşra organizational scope headers inside special_block
+        scope_markers: list[tuple[int, str, str]] = []
+        for sm in re.finditer(
+            r"(?m)^\s*[^\n]{0,40}\b(MERKEZ(?:\s*\(ANKARA\))?|TAŞRA)\s+TEŞKİLAT[^\n]{0,60}:\s*$",
+            special_block,
+            re.IGNORECASE,
+        ):
+            tag = "Merkez" if "merkez" in normalize_tr(sm.group(1)) else "Taşra"
+            city_val = "ANKARA" if tag == "Merkez" else "Türkiye Geneli (Merkez ve Taşra)"
+            scope_markers.append((sm.start(), tag, city_val))
 
         # Extract document-level general KPSS conditions from text before ÖZEL ŞARTLAR
         preamble = norm_pdf_text[: m_start.start()]
@@ -1548,15 +1697,34 @@ class SbbAdapter:
             r"(?m)^\s*([A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşü\s\-]{2,40}\s*\([^)\n]{2,55}\))\s*:\s*$"
         )
 
-        leaf_blocks: list[tuple[str, str, str | None]] = []
-        for idx, m in enumerate(major_matches):
-            raw_role = re.sub(r"\s+", " ", m.group(2)).strip(" :")
+        def _scope_for_offset(offset: int) -> tuple[str | None, str | None]:
+            tag: str | None = None
+            city_val: str | None = None
+            for pos_off, s_tag, s_city in scope_markers:
+                if pos_off <= offset:
+                    tag = s_tag
+                    city_val = s_city
+                else:
+                    break
+            return tag, city_val
+
+        # leaf_blocks: (leaf_title, leaf_text, hint_lvl, scope_tag, scope_city)
+        leaf_blocks: list[tuple[str, str, str | None, str | None, str | None]] = []
+        for idx, (m_start_off, m_end_off, m_raw_role) in enumerate(major_entries):
+            raw_role = re.sub(r"\s+", " ", m_raw_role).strip(" :")
             role_title = _tr_title(raw_role) if raw_role.isupper() else raw_role
-            blk_start = m.end()
-            blk_end = major_matches[idx + 1].start() if idx + 1 < len(major_matches) else len(special_block)
-            blk_text = special_block[blk_start:blk_end].strip()
+            blk_start = m_end_off
+            blk_end = major_entries[idx + 1][0] if idx + 1 < len(major_entries) else len(special_block)
+            # Trim trailing organizational scope banner from the end of this block if next block starts a new scope
+            blk_raw = special_block[blk_start:blk_end]
+            for pos_off, _, _ in scope_markers:
+                if blk_start < pos_off < blk_end:
+                    blk_raw = special_block[blk_start:pos_off]
+                    break
+            blk_text = blk_raw.strip()
             if len(blk_text) < 25:
                 continue
+            s_tag, s_city = _scope_for_offset(m_start_off)
 
             lvl_subs = list(level_sub_re.finditer(blk_text))
             if lvl_subs:
@@ -1573,7 +1741,7 @@ class SbbAdapter:
                         if re.search(r"ön\s*lisans", sub_hdr, re.IGNORECASE)
                         else ("ortaogretim" if re.search(r"ortaöğretim|lise", sub_hdr, re.IGNORECASE) else "lisans")
                     )
-                    leaf_blocks.append((leaf_title, f"{sub_hdr}:\n{sub_body}\n{shared_intro[:500]}", hint_lvl))
+                    leaf_blocks.append((leaf_title, f"{sub_hdr}:\n{sub_body}\n{shared_intro[:500]}", hint_lvl, s_tag, s_city))
                 continue
 
             br_subs = [
@@ -1588,23 +1756,33 @@ class SbbAdapter:
                     sub_start = bm.end()
                     sub_end = br_subs[si + 1].start() if si + 1 < len(br_subs) else len(blk_text)
                     sub_body = blk_text[sub_start:sub_end].strip()
-                    leaf_blocks.append((sub_hdr, f"{sub_hdr}:\n{sub_body}\n{shared_intro[:500]}", None))
+                    leaf_blocks.append((sub_hdr, f"{sub_hdr}:\n{sub_body}\n{shared_intro[:500]}", None, s_tag, s_city))
                 continue
 
-            leaf_blocks.append((role_title, blk_text, None))
+            leaf_blocks.append((role_title, blk_text, None, s_tag, s_city))
 
         if len(leaf_blocks) < 3:
             return []
 
+        # Disambiguate duplicate role titles appearing in both Merkez and Taşra scopes
+        title_counts: dict[str, int] = {}
+        for lt, _, _, _, _ in leaf_blocks:
+            k = normalize_tr(lt)
+            title_counts[k] = title_counts.get(k, 0) + 1
+
         out_positions: list[JobPosition] = []
-        for pos_idx, (leaf_title, leaf_text, hint_lvl) in enumerate(leaf_blocks):
+        for pos_idx, (raw_leaf_title, leaf_text, hint_lvl, s_tag, s_city) in enumerate(leaf_blocks):
+            leaf_title = raw_leaf_title
+            if s_tag and title_counts.get(normalize_tr(raw_leaf_title), 0) > 1 and s_tag.lower() not in raw_leaf_title.lower():
+                leaf_title = f"{raw_leaf_title} ({s_tag})"
+            leaf_city = s_city or eff_default_city
             clean_leaf = _normalize_pdf_text_for_parser(leaf_text)
             parsed = self.parser.parse(
                 raw_position={
                     "unvan": leaf_title,
                     "ilanBaslik": leaf_title,
                     "ilanMetni": clean_leaf,
-                    "ilAdi": eff_default_city or "",
+                    "ilAdi": leaf_city or "",
                     "kontenjan": None,
                 },
                 position_index=pos_idx,
@@ -1651,20 +1829,12 @@ class SbbAdapter:
             if exact_leaf_codes and not explicit_any_degree:
                 qual_codes = [c for c in qual_codes if c not in ("2001", "3001", "4001")]
 
-            if not qual_codes and eff_edu_level:
-                if eff_edu_level == "ortaogretim" and (
-                    "herhangi bir ortaöğretim" in norm_leaf
-                    or "lise ve dengi" in norm_leaf
-                    or ("ortaöğretim" in norm_leaf and not re.search(r"meslek\s+lise|alanından|dalından|bölümünden", norm_leaf))
-                ):
+            if not qual_codes and eff_edu_level and _is_explicit_general_degree_text(eff_edu_level, norm_leaf):
+                if eff_edu_level == "ortaogretim":
                     qual_codes = ["2001"]
-                elif eff_edu_level == "onlisans" and (
-                    "herhangi bir önlisans" in norm_leaf or "herhangi bir ön lisans" in norm_leaf
-                ):
+                elif eff_edu_level == "onlisans":
                     qual_codes = ["3001"]
-                elif eff_edu_level == "lisans" and (
-                    "herhangi bir lisans" in norm_leaf or "lisans programlarının birinden" in norm_leaf
-                ):
+                elif eff_edu_level == "lisans":
                     qual_codes = ["4001"]
 
             field_statuses = dict(parsed.field_statuses)
@@ -1704,7 +1874,7 @@ class SbbAdapter:
                     source_position_id=f"{source_job_id}:p{pos_idx}",
                     title=leaf_title,
                     advertisement_title=leaf_title,
-                    city=eff_default_city or parsed.city,
+                    city=leaf_city or parsed.city,
                     quota=None,
                     education_level=eff_edu_level,
                     education_condition_tree=edu_tree,
