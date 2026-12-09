@@ -612,6 +612,7 @@ class JobRepository:
             gc_effective = gc_raw
             prohibit_higher = False
             kpss_req = True
+            is_ext_ref = False
             uncontrolled = []
             if gc_raw:
                 try:
@@ -620,6 +621,8 @@ class JobRepository:
                         prohibit_higher = bool(gc_dict.get("no_higher_education", False))
                         if "kpss_required" in gc_dict:
                             kpss_req = bool(gc_dict["kpss_required"])
+                        if "is_external_reference" in gc_dict:
+                            is_ext_ref = bool(gc_dict["is_external_reference"])
                         if "uncontrolled_conditions" in gc_dict:
                             uncontrolled = list(gc_dict["uncontrolled_conditions"])
 
@@ -671,6 +674,7 @@ class JobRepository:
                 kpss_required=kpss_req,
                 uncontrolled_conditions=uncontrolled,
                 advertisement_title=p_row["advertisement_title"] if "advertisement_title" in p_row.keys() else None,
+                is_external_reference=is_ext_ref,
             )
             positions.append(pos)
 

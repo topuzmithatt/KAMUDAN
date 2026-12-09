@@ -393,11 +393,18 @@ def extract_job_links_and_meta(job: Job) -> tuple[str, str | None, str | None, s
     from kamudan import config
 
     guid = (job.source_job_id or "").strip()
-    template = getattr(config, "ILAN_URL_TEMPLATE", "https://kariyerkapisi.gov.tr/IlanDetay?i={guid}")
-    if "{guid}" in template:
-        ilan_sayfasi_url = template.format(guid=guid)
+    if job.link and (
+        guid.startswith("sbb:")
+        or job.source == "sbb_kamuilan"
+        or str(job.link).strip().lower().startswith("https://kamuilan.sbb.gov.tr")
+    ):
+        ilan_sayfasi_url = str(job.link).strip()
     else:
-        ilan_sayfasi_url = template
+        template = getattr(config, "ILAN_URL_TEMPLATE", "https://kariyerkapisi.gov.tr/IlanDetay?i={guid}")
+        if "{guid}" in template:
+            ilan_sayfasi_url = template.format(guid=guid)
+        else:
+            ilan_sayfasi_url = template
 
     # Primary source: typed fields stored on Job from database
     iln_no = str(job.ilan_no).strip() if job.ilan_no and str(job.ilan_no).strip() else None
@@ -923,7 +930,15 @@ class IlanlarService:
         general_codes = {"2001", "3001", "4001"}
 
         for job in jobs:
-            # Check expired
+            # Check explicit inactive flag (e.g. archived SBB jobs) or expired deadline
+            if job.raw_data:
+                try:
+                    raw_meta = json.loads(job.raw_data)
+                    if isinstance(raw_meta, dict) and raw_meta.get("is_active") is False:
+                        expired_count += len(job.positions)
+                        continue
+                except (json.JSONDecodeError, TypeError):
+                    pass
             if is_job_expired(job.application_end, now=now):
                 expired_count += len(job.positions)
                 continue

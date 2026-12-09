@@ -343,6 +343,71 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Hedef veritabanında zaten kayıtlı olan ilanları atlamaz, yeniden çeker (varsayılan: kayıtlı ilanlar atlanır)",
     )
 
+    # Subparser: fetch-sbb
+    fetch_sbb_parser = subparsers.add_parser(
+        "fetch-sbb",
+        help="SBB Kamu İlan (kamuilan.sbb.gov.tr) ilanlarını güvenli ve kibar biçimde çeker veya önbellekten aktarır",
+    )
+    fetch_sbb_parser.add_argument(
+        "--confirm-live",
+        action="store_true",
+        default=False,
+        help="Gerçek canlı SBB isteği yapılmasını onaylar (olmadan yalnızca dry-run çalışır)",
+    )
+    fetch_sbb_parser.add_argument(
+        "--from-cache",
+        default=None,
+        help="Canlı ağa çıkmadan mevcut SBB önbellek klasöründen (manifest.json + PDF) okur",
+    )
+    fetch_sbb_parser.add_argument(
+        "--max-ilan",
+        type=int,
+        default=None,
+        help="Çekilecek/işlenecek maksimum ilan sayısı (varsayılan: 15)",
+    )
+    fetch_sbb_parser.add_argument(
+        "--force",
+        action="store_true",
+        default=False,
+        help="30 dakikalık soğuma süresini (sbb_status.json) aşar",
+    )
+    fetch_sbb_parser.add_argument(
+        "--write",
+        action="store_true",
+        default=False,
+        help="Veritabanına gerçekten yazar (varsayılan: dry-run)",
+    )
+    fetch_sbb_parser.add_argument(
+        "--db",
+        default=None,
+        help="Yazma yapılacak SQLite veritabanı yolu",
+    )
+    fetch_sbb_parser.add_argument(
+        "--allow-production",
+        action="store_true",
+        default=False,
+        help="Hedef veritabanı üretim DB ise kontrollü aktarıma izin verir (yedekleme + --yes zorunlu)",
+    )
+    fetch_sbb_parser.add_argument(
+        "--yes",
+        "-y",
+        action="store_true",
+        default=False,
+        help="Üretim DB yazma onayını etkileşimsiz verir",
+    )
+    fetch_sbb_parser.add_argument(
+        "--include-academic",
+        action="store_true",
+        default=False,
+        help="Akademik ilanları da dahil eder (varsayılan: hariç tutulur)",
+    )
+    fetch_sbb_parser.add_argument(
+        "--metadata-only",
+        action="store_true",
+        default=False,
+        help="PDF indirmeden yalnızca liste metadata'sını işler",
+    )
+
     # Subparser: explain
     explain_parser = subparsers.add_parser(
         "explain",
@@ -438,6 +503,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             allow_production=args.allow_production,
             yes=args.yes,
             yenile=getattr(args, "yenile", False),
+        )
+    elif args.command == "fetch-sbb":
+        from kamudan.scrapers.sbb_fetcher import run_sbb_fetch
+        return run_sbb_fetch(
+            confirm_live=args.confirm_live,
+            from_cache=args.from_cache,
+            write=args.write,
+            db_path=args.db,
+            max_ilan=args.max_ilan,
+            force=args.force,
+            allow_production=args.allow_production,
+            yes=args.yes,
+            include_academic=args.include_academic,
+            metadata_only=args.metadata_only,
         )
     elif args.command == "explain":
         return run_explain(
