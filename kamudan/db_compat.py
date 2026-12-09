@@ -78,17 +78,21 @@ class PgCursorWrapper:
 
     def __init__(self, cur: Any = None, *, lastrowid: int | None = None) -> None:
         self._cur = cur
+        self._noop = cur is None
         self.lastrowid = lastrowid
 
     @property
     def rowcount(self) -> int:
-        return self._cur.rowcount if self._cur is not None else 0
+        if self._noop or self._cur is None:
+            return 0
+        return self._cur.rowcount
 
     def execute(self, sql: str, params: Sequence[Any] = ()) -> "PgCursorWrapper":
         pg_sql, is_noop = translate_sql_for_pg(sql)
         if is_noop:
-            self._cur = None
+            self._noop = True
             return self
+        self._noop = False
         is_insert = pg_sql.lstrip().upper().startswith("INSERT ")
         if is_insert and "RETURNING" not in pg_sql.upper():
             try:
@@ -107,23 +111,24 @@ class PgCursorWrapper:
     def executemany(self, sql: str, seq_of_params: Iterable[Sequence[Any]]) -> "PgCursorWrapper":
         pg_sql, is_noop = translate_sql_for_pg(sql)
         if is_noop:
-            self._cur = None
+            self._noop = True
             return self
+        self._noop = False
         self._cur.executemany(pg_sql, [tuple(p) for p in seq_of_params])
         return self
 
     def fetchone(self) -> Any:
-        if self._cur is None:
+        if self._noop or self._cur is None:
             return None
         return _wrap_row(self._cur.fetchone())
 
     def fetchall(self) -> list[Any]:
-        if self._cur is None:
+        if self._noop or self._cur is None:
             return []
         return [_wrap_row(r) for r in self._cur.fetchall()]
 
     def __iter__(self):
-        if self._cur is None:
+        if self._noop or self._cur is None:
             return iter(())
         return (_wrap_row(r) for r in self._cur)
 
