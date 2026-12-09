@@ -126,6 +126,20 @@ def test_all_pages_render(web_env):
     for path in ["/", "/profil", "/ozet", "/analiz", "/analiz?year=2021", "/kurum", "/takvim", "/health"]:
         r = client.get(path)
         assert r.status_code == 200, path
+    home_html = client.get("/").text
+    assert "/static/img/favicon.svg" in home_html
+    assert "/static/img/logo-light.svg" in home_html
+    assert "/static/img/logo-dark.svg" in home_html
+    for svg_path in [
+        "/favicon.ico",
+        "/static/img/favicon.svg",
+        "/static/img/logo-light.svg",
+        "/static/img/logo-dark.svg",
+    ]:
+        sr = client.get(svg_path)
+        assert sr.status_code == 200, svg_path
+        assert "image/svg+xml" in sr.headers.get("content-type", "")
+        assert "viewBox=" in sr.text
     kk = _job_id(client, "kariyer_kapisi")
     r = client.get(f"/ilan/{kk}")
     assert r.status_code == 200

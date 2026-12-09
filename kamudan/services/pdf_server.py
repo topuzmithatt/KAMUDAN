@@ -152,6 +152,7 @@ def render_kariyer_kapisi_viewer_html(job: Job, apply_url: str | None = None) ->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{inst} — {title} | KAMUDAN</title>
+<link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
 <style>
   * {{ box-sizing: border-box; }}
   body {{
@@ -320,6 +321,7 @@ def render_pdf_viewer_html(job: Job, pdf_url: str, apply_url: str | None = None)
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=3">
 <title>{inst} — {title}</title>
+<link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
 <style>
   :root {{
     --bg: #0f172a;
@@ -550,6 +552,17 @@ class SbbPdfServer:
 
             def do_GET(self) -> None:
                 path = self.path.split("?", 1)[0]
+
+                if path in ("/favicon.ico", "/static/img/favicon.svg"):
+                    fav_path = Path(__file__).resolve().parent.parent / "web" / "static" / "img" / "favicon.svg"
+                    if fav_path.exists():
+                        self._send_bytes(
+                            HTTPStatus.OK,
+                            fav_path.read_bytes(),
+                            "image/svg+xml",
+                            {"Cache-Control": "public, max-age=86400"},
+                        )
+                        return
 
                 if path == "/health":
                     self._send_bytes(

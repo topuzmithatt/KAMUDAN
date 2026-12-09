@@ -1,21 +1,24 @@
 <!DOCTYPE html>
 <html lang="tr">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}KAMUDAN — Kamu Personeli Alım İlanları{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
+  <link rel="shortcut icon" href="/static/img/favicon.svg">
+  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
   <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/app.css">
   <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
 </head>
+
 <body data-authenticated="{{ 'true' if current_user else 'false' }}">
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="/">
-        <img class="brand-logo brand-logo-light" src="/static/img/favicon.svg" alt="" width="28" height="28" aria-hidden="true">
-        <img class="brand-logo brand-logo-dark" src="/static/img/logo-dark.svg" alt="" width="28" height="28" aria-hidden="true">
-        <span>KAMUDAN</span>
+        <img class="brand-logo brand-logo-light" src="/static/img/logo-light.svg" alt="KAMUDAN" height="28">
+        <img class="brand-logo brand-logo-dark" src="/static/img/logo-dark.svg" alt="KAMUDAN" height="28">
       </a>
 
       <nav class="nav-links" aria-label="Ana gezinme">
@@ -29,11 +32,12 @@
       <div class="nav-actions">
         <a class="btn btn-sm {% if active_nav == 'profil' %}btn-primary{% endif %}" href="/profil">Profilim</a>
         {% if current_user %}
-          <button type="button" class="btn btn-subtle btn-sm" id="nav-tg-status" onclick="openTelegramModal()">
-            {{ current_user.first_name or current_user.username or ('TG #' ~ current_user.telegram_id) }}
-          </button>
+        <button type="button" class="btn btn-subtle btn-sm" id="nav-tg-status" onclick="openTelegramModal()">
+          {{ current_user.first_name or current_user.username or ('TG #' ~ current_user.telegram_id) }}
+        </button>
         {% else %}
-          <button type="button" class="btn btn-sm" id="nav-tg-connect" onclick="openTelegramModal()">Telegram Bağla</button>
+        <button type="button" class="btn btn-sm" id="nav-tg-connect" onclick="openTelegramModal()">Telegram
+          Bağla</button>
         {% endif %}
         <button type="button" class="btn btn-subtle btn-sm" id="theme-toggle-btn" title="Tema değiştir">Koyu</button>
       </div>
@@ -45,9 +49,8 @@
   </main>
 
   <footer class="site-footer">
-    <div style="display:flex;align-items:center;gap:8px;">
-      <img class="brand-logo brand-logo-light" src="/static/img/logo-wide-light.svg" alt="KAMUDAN" style="width:auto;height:20px;">
-      <img class="brand-logo brand-logo-dark" src="/static/img/logo-wide-dark.svg" alt="KAMUDAN" style="width:auto;height:20px;">
+    <div style="display:inline-flex;align-items:center;gap:6px;">
+      <img src="/static/img/favicon.svg" alt="" width="18" height="18" style="border-radius:3px;flex-shrink:0;">
       <span>KAMUDAN — Kariyer Kapısı ve SBB Kamu İlan takip aracı.</span>
     </div>
     <div>Bilgiler resmî ilan metinlerinden derlenir; başvurmadan önce ilgili kurum duyurusunu mutlaka inceleyin.</div>
@@ -74,35 +77,40 @@
         <button type="button" class="btn btn-sm" onclick="closeTelegramModal()">Kapat</button>
       </div>
       {% if current_user %}
-        <p style="margin:0 0 12px;font-size:13.5px;color:var(--text-secondary);">
-          Bağlı hesap: <strong>{{ current_user.first_name or current_user.username or current_user.telegram_id }}</strong>.
-          Profil, favoriler, başvuru notları ve bildirim ayarlarınız Telegram botuyla çift yönlü senkronizedir.
-        </p>
-        <div style="display:flex;gap:8px;">
-          <a href="/profil" class="btn btn-primary btn-sm">Profil ve Bildirim Ayarları</a>
-          <button type="button" class="btn btn-danger btn-sm" onclick="logoutTelegram()">Bağlantıyı Kes</button>
-        </div>
+      <p style="margin:0 0 12px;font-size:13.5px;color:var(--text-secondary);">
+        Bağlı hesap: <strong>{{ current_user.first_name or current_user.username or current_user.telegram_id
+          }}</strong>.
+        Profil, favoriler, başvuru notları ve bildirim ayarlarınız Telegram botuyla çift yönlü senkronizedir.
+      </p>
+      <div style="display:flex;gap:8px;">
+        <a href="/profil" class="btn btn-primary btn-sm">Profil ve Bildirim Ayarları</a>
+        <button type="button" class="btn btn-danger btn-sm" onclick="logoutTelegram()">Bağlantıyı Kes</button>
+      </div>
       {% else %}
-        <p style="margin:0 0 12px;font-size:13px;color:var(--text-secondary);">
-          Telegram botunda <code class="mono">/web</code> komutunu yazarak aldığınız 6 haneli kodu aşağıya girin.
-          Dilerseniz tarayıcıdaki misafir profilinizi de Telegram hesabınıza aktarabilirsiniz.
-        </p>
-        <div class="filter-group">
-          <label class="field-label" for="tg-link-code-input">6 Haneli Eşleme Kodu</label>
-          <input id="tg-link-code-input" type="text" class="input mono" maxlength="8" placeholder="Örn: 482910" autocomplete="one-time-code">
-        </div>
-        <div class="filter-group" id="tg-import-guest-wrap" style="display:none;">
-          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-            <input type="checkbox" id="tg-import-guest-cb">
-            <span>Tarayıcıdaki misafir profilimi Telegram hesabıma aktar</span>
-          </label>
-        </div>
-        <div id="tg-link-error" style="display:none;margin-bottom:10px;font-size:12.5px;color:var(--badge-unmatch-text);"></div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary" onclick="verifyTelegramCode()">Hesabı Bağla</button>
-          <button type="button" class="btn btn-subtle btn-sm" onclick="requestWebCode()">Web'den Kod Üret</button>
-        </div>
-        <div id="tg-generated-code-box" style="display:none;margin-top:12px;padding:10px;background:var(--bg-subtle);border:1px solid var(--border-default);border-radius:4px;font-size:12.5px;"></div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--text-secondary);">
+        Telegram botunda <code class="mono">/web</code> komutunu yazarak aldığınız 6 haneli kodu aşağıya girin.
+        Dilerseniz tarayıcıdaki misafir profilinizi de Telegram hesabınıza aktarabilirsiniz.
+      </p>
+      <div class="filter-group">
+        <label class="field-label" for="tg-link-code-input">6 Haneli Eşleme Kodu</label>
+        <input id="tg-link-code-input" type="text" class="input mono" maxlength="8" placeholder="Örn: 482910"
+          autocomplete="one-time-code">
+      </div>
+      <div class="filter-group" id="tg-import-guest-wrap" style="display:none;">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+          <input type="checkbox" id="tg-import-guest-cb">
+          <span>Tarayıcıdaki misafir profilimi Telegram hesabıma aktar</span>
+        </label>
+      </div>
+      <div id="tg-link-error" style="display:none;margin-bottom:10px;font-size:12.5px;color:var(--badge-unmatch-text);">
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary" onclick="verifyTelegramCode()">Hesabı Bağla</button>
+        <button type="button" class="btn btn-subtle btn-sm" onclick="requestWebCode()">Web'den Kod Üret</button>
+      </div>
+      <div id="tg-generated-code-box"
+        style="display:none;margin-top:12px;padding:10px;background:var(--bg-subtle);border:1px solid var(--border-default);border-radius:4px;font-size:12.5px;">
+      </div>
       {% endif %}
     </div>
   </div>
@@ -169,5 +177,5 @@
   </script>
   {% block scripts %}{% endblock %}
 </body>
-</html>
 
+</html>

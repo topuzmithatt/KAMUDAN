@@ -1,10 +1,13 @@
 /* KAMUDAN Web Application Styles — Editorial Civic Utility Layout */
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
-html, body {
+html,
+body {
   margin: 0;
   padding: 0;
   background-color: var(--bg-page);
@@ -98,10 +101,16 @@ a:hover {
 
 .brand-logo {
   display: inline-block;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: var(--radius-sm);
   flex-shrink: 0;
+}
+
+.brand-logo {
+  display: block;
+  height: 28px;
+  width: auto;
 }
 
 .brand-logo-dark {
@@ -113,7 +122,7 @@ a:hover {
 }
 
 [data-theme="dark"] .brand-logo-dark {
-  display: inline-block;
+  display: block;
 }
 
 .nav-links {
@@ -226,7 +235,9 @@ a:hover {
   color: var(--accent);
 }
 
-.input, .select, .textarea {
+.input,
+.select,
+.textarea {
   width: 100%;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
@@ -238,7 +249,9 @@ a:hover {
   line-height: 1.4;
 }
 
-.input:focus, .select:focus, .textarea:focus {
+.input:focus,
+.select:focus,
+.textarea:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
   border-color: var(--accent);
@@ -621,6 +634,7 @@ a:hover {
 }
 
 @media (hover: hover) {
+
   .city-popover-wrap:hover .city-popover,
   .city-popover-wrap:focus-within .city-popover {
     display: block;
@@ -1155,7 +1169,8 @@ a:hover {
   font-size: 13.5px;
 }
 
-.data-table th, .data-table td {
+.data-table th,
+.data-table td {
   padding: 10px 12px;
   text-align: left;
   border-bottom: 1px solid var(--border-default);
@@ -1447,7 +1462,8 @@ details.accordion .accordion-body {
     font-size: 12.5px;
   }
 
-  .page-container, .page-narrow {
+  .page-container,
+  .page-narrow {
     padding: 14px 12px 32px;
   }
 
@@ -1455,7 +1471,9 @@ details.accordion .accordion-body {
     font-size: 18px;
   }
 
-  .input, .select, .textarea {
+  .input,
+  .select,
+  .textarea {
     font-size: 16px;
     min-height: 40px;
   }
@@ -1677,5 +1695,9 @@ details.accordion .accordion-body {
   .nav-actions .btn {
     padding: 5px 8px;
     font-size: 12px;
+  }
+
+  .brand-logo {
+    height: 24px;
   }
 }

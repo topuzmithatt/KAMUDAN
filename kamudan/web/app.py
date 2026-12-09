@@ -72,6 +72,20 @@ def create_app(
     def health_probe() -> JSONResponse:
         return JSONResponse({"status": "ok"})
 
+    @application.get("/favicon.ico", include_in_schema=False)
+    def favicon_svg() -> Response:
+        fav_path = STATIC_DIR / "img" / "favicon.svg"
+        if not fav_path.exists():
+            raise HTTPException(status_code=404, detail="Favicon bulunamadı.")
+        return Response(
+            content=fav_path.read_bytes(),
+            media_type="image/svg+xml",
+            headers={
+                "Cache-Control": "public, max-age=86400",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
     @application.get("/view/{job_id}", response_class=HTMLResponse, tags=["pdf"])
     def view_official_job(request: Request, job_id: int) -> HTMLResponse:
         """Render responsive PDF.js viewer (SBB) or official announcement sheet (Kariyer Kapısı)."""
