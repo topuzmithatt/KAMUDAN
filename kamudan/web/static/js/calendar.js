@@ -68,16 +68,38 @@
 
       const idx = events.length;
       const colorVar = "var(--cal-c" + (idx % 8) + ")";
+      const isExpired = Boolean(it.is_expired || it.is_active === false);
+      const kpssTypes = Array.isArray(it.kpss_types)
+        ? it.kpss_types.filter(Boolean)
+        : it.kpss_type
+          ? [it.kpss_type]
+          : [];
+      let kpssText = "KPSS aranmıyor";
+      if (it.kpss_required !== false) {
+        const parts = [];
+        if (it.kpss_year) parts.push(String(it.kpss_year));
+        if (kpssTypes.length) parts.push(kpssTypes.join("/"));
+        if (it.kpss_min_score != null) parts.push("(" + it.kpss_min_score + "+)");
+        kpssText = parts.length ? "KPSS " + parts.join(" ") : "KPSS gerekli";
+      }
       const ev = {
         key: it.action_key,
         jobId: it.job_id,
         title: it.title || it.job_title || "İlan",
         institution: it.institution || "",
         cityCompact: it.city_compact || "",
-        ilanUrl: it.ilan_url || "",
+        ilanUrl: isExpired ? "" : (it.ilan_url || ""),
         isSaved: Boolean(it.is_saved),
         isApplied: Boolean(it.is_applied),
-        isUpcoming: Boolean(it.is_upcoming),
+        isUpcoming: Boolean(it.is_upcoming) && !isExpired,
+        isExpired: isExpired,
+        startBadgeText: it.start_badge_text || "",
+        startFormatted: it.start_formatted || formatTrFull(start),
+        deadlineFormatted: it.deadline_formatted || formatTrFull(end),
+        quota: it.quota,
+        educationLabel: it.education_label || "",
+        kpssText: kpssText,
+        criticalWarningsText: it.critical_warnings_text || "",
         startDate: start,
         endDate: end,
         startYmd: toYmd(start),
@@ -219,14 +241,128 @@
       });
     }
 
+    function buildHoverCard() {
+      let card = document.getElementById("kamudan-cal-hover-card");
+      if (!card) {
+        card = document.createElement("div");
+        card.id = "kamudan-cal-hover-card";
+        card.className = "cal-hover-card";
+        card.setAttribute("role", "dialog");
+        card.setAttribute("aria-label", "İlan önizleme");
+        document.body.appendChild(card);
+      }
+      return card;
+    }
+
+    const hoverCard = buildHoverCard();
+    let hoverHideTimer = null;
+
+    function cancelHoverHide() {
+      if (hoverHideTimer) {
+        clearTimeout(hoverHideTimer);
+        hoverHideTimer = null;
+      }
+    }
+
+    function hideHoverCardNow() {
+      cancelHoverHide();
+      hoverCard.classList.remove("is-open");
+    }
+
+    function scheduleHoverHide() {
+      cancelHoverHide();
+      hoverHideTimer = setTimeout(function () {
+        hoverCard.classList.remove("is-open");
+      }, 180);
+    }
+
+    hoverCard.addEventListener("mouseenter", cancelHoverHide);
+    hoverCard.addEventListener("mouseleave", scheduleHoverHide);
+    window.addEventListener("scroll", hideHoverCardNow, { passive: true });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") hideHoverCardNow();
+    });
+
+    function showHoverCard(ev, anchorEl) {
+      if (!ev || !anchorEl) return;
+      cancelHoverHide();
+
+      const badges = [];
+      if (ev.isExpired) badges.push('<span class="badge badge-unmatched">Süresi Doldu</span>');
+      if (ev.isApplied) badges.push('<span class="badge badge-matched">Başvuruldu</span>');
+      if (ev.isSaved) badges.push('<span class="badge badge-accent">Kaydedildi</span>');
+      if (ev.isUpcoming && ev.startBadgeText) {
+        badges.push('<span class="badge badge-uncertain">' + esc(ev.startBadgeText) + "</span>");
+      }
+
+      const metaRows = [
+        '<div><strong>Başlangıç:</strong> <span class="tabular">' + esc(ev.startFormatted) + "</span></div>",
+        '<div><strong>Son Başvuru:</strong> <span class="tabular">' + esc(ev.deadlineFormatted) + "</span></div>",
+        '<div><strong>Şehir / Düzey:</strong> ' + esc(ev.cityCompact || "Belirtilmemiş") + (ev.educationLabel ? " · " + esc(ev.educationLabel) : "") + "</div>",
+        '<div><strong>KPSS / Kontenjan:</strong> <span class="tabular">' + esc(ev.kpssText) + (ev.quota != null ? " · " + esc(ev.quota) + " kişi" : "") + "</span></div>",
+      ];
+      if (ev.criticalWarningsText) {
+        metaRows.push('<div style="color:var(--badge-uncertain-text);"><strong>Kontrol:</strong> ' + esc(ev.criticalWarningsText) + "</div>");
+      }
+
+      const detailHref = "/ilan/" + esc(ev.jobId) + "?pos=" + encodeURIComponent(ev.key);
+      hoverCard.innerHTML =
+        (badges.length ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;">' + badges.join("") + "</div>" : "") +
+        '<div class="cal-hover-card-title">' + esc(ev.title) + "</div>" +
+        '<div class="cal-hover-card-inst">' + esc(ev.institution) + "</div>" +
+        '<div class="cal-hover-card-meta">' + metaRows.join("") + "</div>" +
+        '<div class="cal-hover-card-actions">' +
+        '<button type="button" class="btn btn-primary btn-sm" id="cal-hover-drawer-btn">Detayları Gör</button>' +
+        '<a class="btn btn-subtle btn-sm" href="' + detailHref + '">Tam Sayfa</a>' +
+        "</div>";
+
+      const drawerBtn = hoverCard.querySelector("#cal-hover-drawer-btn");
+      if (drawerBtn) {
+        drawerBtn.addEventListener("click", function (clickEv) {
+          clickEv.stopPropagation();
+          hideHoverCardNow();
+          if (window.Kamudan) {
+            window.Kamudan.openDrawer(ev.jobId, ev.key);
+          }
+        });
+      }
+
+      hoverCard.classList.add("is-open");
+      const rect = anchorEl.getBoundingClientRect();
+      const cardRect = hoverCard.getBoundingClientRect();
+      const vw = window.innerWidth || document.documentElement.clientWidth;
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+
+      let left = rect.left;
+      if (left + cardRect.width > vw - 12) {
+        left = vw - cardRect.width - 12;
+      }
+      if (left < 12) left = 12;
+
+      let top = rect.bottom + 6;
+      if (top + cardRect.height > vh - 12) {
+        top = rect.top - cardRect.height - 6;
+      }
+      if (top < 12) top = 12;
+
+      hoverCard.style.left = Math.round(left) + "px";
+      hoverCard.style.top = Math.round(top) + "px";
+    }
+
     function renderAgenda(events) {
       const selDate = parseIsoDate(state.selectedYmd) || today;
       const dayEvents = eventsForDay(selDate.getTime(), events);
+      const activeCnt = dayEvents.filter(function (ev) { return !ev.isExpired; }).length;
+      const expiredCnt = dayEvents.length - activeCnt;
+      const countParts = [];
+      if (activeCnt > 0 || expiredCnt === 0) countParts.push(activeCnt + " aktif ilan");
+      if (expiredCnt > 0) countParts.push(expiredCnt + " süresi doldu");
+
       let html =
         '<div class="cal-day-agenda panel">' +
         '<div class="cal-agenda-header">' +
         '<strong class="tabular">' + esc(formatTrFull(selDate)) + "</strong>" +
-        '<span class="badge tabular">' + dayEvents.length + " aktif ilan</span>" +
+        '<span class="badge tabular">' + esc(countParts.join(" · ")) + "</span>" +
         "</div>";
 
       if (!dayEvents.length) {
@@ -238,12 +374,18 @@
           const isStart = ev.startYmd === state.selectedYmd;
           const isEnd = ev.endYmd === state.selectedYmd;
           let dayTag = "";
-          if (isStart && isEnd) dayTag = '<span class="badge badge-uncertain">Başlangıç &amp; Son Gün</span>';
-          else if (isStart) dayTag = '<span class="badge badge-accent">Başvuru Başlangıcı</span>';
-          else if (isEnd) dayTag = '<span class="badge badge-unmatched">Son Gün</span>';
+          if (ev.isExpired) {
+            dayTag = '<span class="badge badge-unmatched">Süresi Doldu</span>';
+          } else if (isStart && isEnd) {
+            dayTag = '<span class="badge badge-uncertain">Başlangıç &amp; Son Gün</span>';
+          } else if (isStart) {
+            dayTag = '<span class="badge badge-accent">Başvuru Başlangıcı</span>';
+          } else if (isEnd) {
+            dayTag = '<span class="badge badge-unmatched">Son Gün</span>';
+          }
 
           html +=
-            '<div class="cal-agenda-row" data-job-id="' + esc(ev.jobId) + '" data-ak="' + esc(ev.key) + '">' +
+            '<div class="cal-agenda-row' + (ev.isExpired ? " is-expired" : "") + '" data-job-id="' + esc(ev.jobId) + '" data-ak="' + esc(ev.key) + '">' +
             '<span class="cal-swatch" style="background:' + ev.color + ';" aria-hidden="true"></span>' +
             '<div style="min-width:0;flex:1;">' +
             '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
@@ -256,8 +398,9 @@
             ' · <span class="tabular">' + esc(formatTrShort(ev.startDate)) + " &rarr; " + esc(formatTrShort(ev.endDate)) + "</span>" +
             "</div></div>" +
             '<div style="display:flex;gap:6px;flex-shrink:0;">' +
-            '<a class="btn btn-subtle btn-sm" href="/ilan/' + esc(ev.jobId) + "?pos=" + encodeURIComponent(ev.key) + '">Detay</a>' +
-            '<a class="btn btn-subtle btn-sm" href="/api/calendar.ics?scope=job&job_id=' + esc(ev.jobId) + '">.ics</a>' +
+            '<button type="button" class="btn btn-subtle btn-sm" onclick="window.Kamudan.openDrawer(' +
+            esc(ev.jobId) + ", '" + esc(ev.key).replace(/'/g, "\\'") + "')\">Detay</button>" +
+            (ev.isExpired ? "" : '<a class="btn btn-subtle btn-sm" href="/api/calendar.ics?scope=job&job_id=' + esc(ev.jobId) + '">.ics</a>') +
             "</div></div>";
         });
         html += "</div>";
@@ -358,18 +501,17 @@
               "cal-bar",
               seg.startsHere ? "starts-here" : "",
               seg.endsHere ? "ends-here" : "",
+              seg.ev.isExpired ? "is-expired" : "",
             ]
               .filter(Boolean)
               .join(" ");
             const gridCol = (seg.colStart + 1) + " / span " + span;
             const gridRow = seg.lane + 1;
-            const label = seg.ev.title + (seg.ev.institution ? " — " + seg.ev.institution : "");
             html +=
               '<button type="button" class="' + classes + '" ' +
               'style="grid-column:' + gridCol + ";grid-row:" + gridRow + ";--bar-color:" + seg.ev.color + ';" ' +
               'data-ev-key="' + esc(seg.ev.key) + '" ' +
-              'data-job-id="' + esc(seg.ev.jobId) + '" ' +
-              'title="' + esc(label + " (" + formatTrShort(seg.ev.startDate) + " - " + formatTrShort(seg.ev.endDate) + ")") + '">' +
+              'data-job-id="' + esc(seg.ev.jobId) + '">' +
               esc(seg.ev.title) +
               "</button>";
           });
@@ -385,9 +527,9 @@
         html += '<div class="cal-legend">';
         events.slice(0, 16).forEach(function (ev) {
           html +=
-            '<button type="button" class="cal-legend-item" data-ev-key="' + esc(ev.key) + '" data-job-id="' + esc(ev.jobId) + '">' +
+            '<button type="button" class="cal-legend-item' + (ev.isExpired ? " is-expired" : "") + '" data-ev-key="' + esc(ev.key) + '" data-job-id="' + esc(ev.jobId) + '">' +
             '<span class="cal-swatch" style="background:' + ev.color + ';" aria-hidden="true"></span>' +
-            '<span class="cal-legend-text">' + esc(ev.title) + "</span>" +
+            '<span class="cal-legend-text">' + esc(ev.title) + (ev.isExpired ? " (Süresi Doldu)" : "") + "</span>" +
             '<span class="cal-legend-dates tabular">' + esc(formatTrShort(ev.startDate)) + "–" + esc(formatTrShort(ev.endDate)) + "</span>" +
             "</button>";
         });
@@ -451,15 +593,26 @@
         });
       });
 
+      const evByKey = new Map();
+      events.forEach(function (ev) { evByKey.set(ev.key, ev); });
+
       rootEl.querySelectorAll(".cal-bar, .cal-legend-item").forEach(function (el) {
         el.addEventListener("mouseenter", function () {
           highlightEvent(el.dataset.evKey, true);
+          const evObj = evByKey.get(el.dataset.evKey);
+          if (evObj) showHoverCard(evObj, el);
         });
         el.addEventListener("mouseleave", function () {
           highlightEvent(el.dataset.evKey, false);
+          scheduleHoverHide();
+        });
+        el.addEventListener("focus", function () {
+          const evObj = evByKey.get(el.dataset.evKey);
+          if (evObj) showHoverCard(evObj, el);
         });
         el.addEventListener("click", function (ev) {
           ev.stopPropagation();
+          hideHoverCardNow();
           if (window.Kamudan) {
             window.Kamudan.openDrawer(el.dataset.jobId, el.dataset.evKey);
           }

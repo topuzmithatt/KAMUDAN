@@ -44,7 +44,7 @@
           </thead>
           <tbody>
             {% for item in tracked_items %}
-              <tr data-trk-ak="{{ item.action_key }}">
+              <tr data-trk-ak="{{ item.action_key }}" class="{% if item.is_expired %}is-expired{% endif %}">
                 <td class="trk-cell-main">
                   <div style="font-weight:600;display:flex;align-items:center;gap:6px;">
                     <span class="trk-swatch-slot"></span>
@@ -67,9 +67,10 @@
                 </td>
                 <td class="trk-cell-status">
                   <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+                    {% if item.is_expired %}<span class="badge badge-unmatched">Süresi Doldu</span>{% endif %}
                     {% if item.is_saved %}<span class="badge badge-accent">Kaydedildi</span>{% endif %}
                     {% if item.is_applied %}<span class="badge badge-matched">Başvuruldu</span>{% endif %}
-                    {% if item.is_upcoming %}
+                    {% if item.is_upcoming and not item.is_expired %}
                       <span class="city-popover-wrap">
                         <button type="button" class="badge badge-uncertain badge-trigger" aria-expanded="false">{{ item.start_badge_text }}</button>
                         <span class="city-popover" role="tooltip">
@@ -81,7 +82,11 @@
                   </div>
                 </td>
                 <td class="trk-cell-deadline tabular" data-label="Son Başvuru:">
-                  <span class="deadline-pill {% if item.is_urgent %}urgent{% endif %}">{{ item.deadline_short }}</span>
+                  {% if item.is_expired %}
+                    <span class="deadline-pill">{{ item.deadline_formatted or item.deadline_short }}</span>
+                  {% else %}
+                    <span class="deadline-pill {% if item.is_urgent %}urgent{% endif %}">{{ item.deadline_short }}</span>
+                  {% endif %}
                 </td>
                 <td class="trk-cell-note">
                   <div class="note-input-row">
@@ -91,8 +96,11 @@
                 </td>
                 <td class="trk-cell-actions">
                   <div style="display:inline-flex;gap:6px;">
-                    {% if item.ilan_url %}<a class="btn btn-subtle btn-sm" href="{{ item.ilan_url }}" target="_blank" rel="noopener">İlan</a>{% endif %}
-                    <a class="btn btn-subtle btn-sm" href="/api/calendar.ics?scope=job&job_id={{ item.job_id }}">.ics</a>
+                    <button type="button" class="btn btn-subtle btn-sm" onclick="window.Kamudan.openDrawer({{ item.job_id }}, '{{ item.action_key }}')">Detay</button>
+                    {% if not item.is_expired %}
+                      {% if item.ilan_url %}<a class="btn btn-subtle btn-sm" href="{{ item.ilan_url }}" target="_blank" rel="noopener">İlan</a>{% endif %}
+                      <a class="btn btn-subtle btn-sm" href="/api/calendar.ics?scope=job&job_id={{ item.job_id }}">.ics</a>
+                    {% endif %}
                   </div>
                 </td>
               </tr>
@@ -160,71 +168,69 @@ document.addEventListener("DOMContentLoaded", function () {
 
   if (!allKeys.length && !guestProf) return;
 
-  const trackedReq = allKeys.length
-    ? fetch("/api/jobs?tab=all&page=1&page_size=100").then((r) => r.json())
-    : Promise.resolve({ items: [] });
+  fetch("/api/calendar/items", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ profile: guestProf, actions: acts }),
+  })
+    .then((r) => r.json())
+    .then(function (calRes) {
+      const trackedItems = calRes.tracked || [];
+      const matchedItems = calRes.matched || [];
 
-  const matchedReq = guestProf
-    ? fetch("/api/jobs/evaluate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile: guestProf, tab: "matched", page: 1, page_size: 100 }),
-      }).then((r) => r.json())
-    : Promise.resolve({ items: [] });
+      if (trackedItems.length) {
+        let rows = trackedItems
+          .map((it) => {
+            const isSaved = acts.saved.includes(it.action_key);
+            const isApplied = acts.applied.includes(it.action_key);
+            const isExpired = Boolean(it.is_expired || it.is_active === false);
+            const noteVal = notes[it.action_key] || "";
+            const actionsHtml = isExpired
+              ? '<button type="button" class="btn btn-subtle btn-sm" onclick="window.Kamudan.openDrawer(' + it.job_id + ", '" + window.Kamudan.esc(it.action_key).replace(/'/g, "\\'") + "')\">Detay</button>"
+              : '<button type="button" class="btn btn-subtle btn-sm" onclick="window.Kamudan.openDrawer(' + it.job_id + ", '" + window.Kamudan.esc(it.action_key).replace(/'/g, "\\'") + "')\">Detay</button>" +
+                (it.ilan_url ? '<a class="btn btn-subtle btn-sm" href="' + window.Kamudan.esc(it.ilan_url) + '" target="_blank" rel="noopener">İlan</a>' : "") +
+                '<a class="btn btn-subtle btn-sm" href="/api/calendar.ics?scope=job&job_id=' + it.job_id + '">.ics</a>';
+            return (
+              '<tr data-trk-ak="' + window.Kamudan.esc(it.action_key) + '"' + (isExpired ? ' class="is-expired"' : "") + ">" +
+              '<td class="trk-cell-main"><div style="font-weight:600;display:flex;align-items:center;gap:6px;"><span class="trk-swatch-slot"></span><a href="/ilan/' + it.job_id + '?pos=' + encodeURIComponent(it.action_key || "") + '">' + window.Kamudan.esc(it.title) + "</a></div>" +
+              '<div style="font-size:12.5px;color:var(--text-secondary);">' + window.Kamudan.esc(it.institution) + " · " + window.Kamudan.renderCityHtml(it) + "</div></td>" +
+              '<td class="trk-cell-status"><div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">' +
+              (isExpired ? '<span class="badge badge-unmatched">Süresi Doldu</span>' : "") +
+              (isSaved ? '<span class="badge badge-accent">Kaydedildi</span>' : "") +
+              (isApplied ? '<span class="badge badge-matched">Başvuruldu</span>' : "") +
+              (it.is_upcoming && !isExpired ? " " + window.Kamudan.renderUpcomingBadgeHtml(it) : "") +
+              "</div></td>" +
+              '<td class="trk-cell-deadline tabular" data-label="Son Başvuru:"><span class="deadline-pill' + (!isExpired && it.is_urgent ? " urgent" : "") + '">' + window.Kamudan.esc(isExpired ? (it.deadline_formatted || it.deadline_short) : it.deadline_short) + "</span></td>" +
+              '<td class="trk-cell-note"><div class="note-input-row">' +
+              '<input type="text" class="input js-guest-trk-note" data-ak="' + window.Kamudan.esc(it.action_key) + '" value="' + window.Kamudan.esc(noteVal) + '" placeholder="Not ekle...">' +
+              '<button type="button" class="btn btn-sm js-guest-trk-save" data-ak="' + window.Kamudan.esc(it.action_key) + '">Kaydet</button>' +
+              "</div></td>" +
+              '<td class="trk-cell-actions"><div style="display:inline-flex;gap:6px;">' + actionsHtml + "</div></td>" +
+              "</tr>"
+            );
+          })
+          .join("");
 
-  Promise.all([trackedReq, matchedReq]).then(function ([allRes, matchedRes]) {
-    const trackedItems = (allRes.items || []).filter((it) => allKeys.includes(it.action_key));
-    const matchedItems = matchedRes.items || [];
+        document.getElementById("tracker-region").innerHTML =
+          '<div class="data-table-wrap tracker-table-wrap"><table class="data-table tracker-table"><thead><tr><th>İlan / Pozisyon</th><th>Durum</th><th>Son Başvuru</th><th>Kişisel Not</th><th style="text-align:right;">İşlemler</th></tr></thead><tbody>' +
+          rows +
+          "</tbody></table></div>";
 
-    if (trackedItems.length) {
-      let rows = trackedItems
-        .map((it) => {
-          const isSaved = acts.saved.includes(it.action_key);
-          const isApplied = acts.applied.includes(it.action_key);
-          const noteVal = notes[it.action_key] || "";
-          return (
-            '<tr data-trk-ak="' + window.Kamudan.esc(it.action_key) + '">' +
-            '<td class="trk-cell-main"><div style="font-weight:600;display:flex;align-items:center;gap:6px;"><span class="trk-swatch-slot"></span><a href="/ilan/' + it.job_id + '?pos=' + encodeURIComponent(it.action_key || "") + '">' + window.Kamudan.esc(it.title) + "</a></div>" +
-            '<div style="font-size:12.5px;color:var(--text-secondary);">' + window.Kamudan.esc(it.institution) + " · " + window.Kamudan.renderCityHtml(it) + "</div></td>" +
-            '<td class="trk-cell-status"><div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">' +
-            (isSaved ? '<span class="badge badge-accent">Kaydedildi</span>' : "") +
-            (isApplied ? '<span class="badge badge-matched">Başvuruldu</span>' : "") +
-            (it.is_upcoming ? " " + window.Kamudan.renderUpcomingBadgeHtml(it) : "") +
-            "</div></td>" +
-            '<td class="trk-cell-deadline tabular" data-label="Son Başvuru:"><span class="deadline-pill' + (it.is_urgent ? " urgent" : "") + '">' + window.Kamudan.esc(it.deadline_short) + "</span></td>" +
-            '<td class="trk-cell-note"><div class="note-input-row">' +
-            '<input type="text" class="input js-guest-trk-note" data-ak="' + window.Kamudan.esc(it.action_key) + '" value="' + window.Kamudan.esc(noteVal) + '" placeholder="Not ekle...">' +
-            '<button type="button" class="btn btn-sm js-guest-trk-save" data-ak="' + window.Kamudan.esc(it.action_key) + '">Kaydet</button>' +
-            "</div></td>" +
-            '<td class="trk-cell-actions"><div style="display:inline-flex;gap:6px;">' +
-            (it.ilan_url ? '<a class="btn btn-subtle btn-sm" href="' + window.Kamudan.esc(it.ilan_url) + '" target="_blank" rel="noopener">İlan</a>' : "") +
-            '<a class="btn btn-subtle btn-sm" href="/api/calendar.ics?scope=job&job_id=' + it.job_id + '">.ics</a>' +
-            "</div></td>" +
-            "</tr>"
-          );
-        })
-        .join("");
-
-      document.getElementById("tracker-region").innerHTML =
-        '<div class="data-table-wrap tracker-table-wrap"><table class="data-table tracker-table"><thead><tr><th>İlan / Pozisyon</th><th>Durum</th><th>Son Başvuru</th><th>Kişisel Not</th><th style="text-align:right;">İşlemler</th></tr></thead><tbody>' +
-        rows +
-        "</tbody></table></div>";
-
-      document.querySelectorAll(".js-guest-trk-save").forEach((btn) => {
-        btn.addEventListener("click", function () {
-          const ak = btn.dataset.ak;
-          const inp = document.querySelector('.js-guest-trk-note[data-ak="' + CSS.escape(ak) + '"]');
-          window.Kamudan.setGuestNote(ak, inp ? inp.value : "");
-          btn.textContent = "Kaydedildi";
-          setTimeout(() => (btn.textContent = "Kaydet"), 1200);
+        document.querySelectorAll(".js-guest-trk-save").forEach((btn) => {
+          btn.addEventListener("click", function () {
+            const ak = btn.dataset.ak;
+            const inp = document.querySelector('.js-guest-trk-note[data-ak="' + CSS.escape(ak) + '"]');
+            window.Kamudan.setGuestNote(ak, inp ? inp.value : "");
+            btn.textContent = "Kaydedildi";
+            setTimeout(() => (btn.textContent = "Kaydet"), 1200);
+          });
         });
-      });
-    }
+      }
 
-    if (calCtrl) {
-      calCtrl.updateDatasets({ tracked: trackedItems, matched: matchedItems });
-    }
-  });
+      if (calCtrl) {
+        calCtrl.updateDatasets({ tracked: trackedItems, matched: matchedItems });
+      }
+    });
 });
 </script>
 {% endblock %}

@@ -179,8 +179,14 @@ def serialize_position_item(
         kpss_types = [str(pos.kpss_type).upper()]
 
     hours_left = _deadline_hours_left(job.application_end, now=now)
-    is_urgent = hours_left is not None and 0.0 <= hours_left <= 48.0
-    upcoming = get_upcoming_start_info(job.application_start, now=now)
+    job_active = _is_job_strictly_active(job, now=now)
+    is_urgent = job_active and hours_left is not None and 0.0 <= hours_left <= 48.0
+    upcoming = get_upcoming_start_info(job.application_start, now=now) if job_active else None
+    if not job_active:
+        links["ilan_url"] = None
+        links["apply_url"] = None
+        links["edevlet_url"] = None
+        links["basvuru_url"] = None
 
     crit_list = _compact_critical_warnings(pos)
     city_full = (pos.city or "").strip() or "Belirtilmemiş"
@@ -224,6 +230,8 @@ def serialize_position_item(
         "start_detail_text": upcoming["detail_text"] if upcoming else "",
         "deadline_formatted": format_turkish_date(job.application_end),
         "deadline_short": _format_short_deadline(job.application_end, now=now),
+        "is_active": job_active,
+        "is_expired": not job_active,
         "is_urgent": is_urgent,
         "is_recent": _is_job_recent(job, now=now),
         "status": status,
@@ -279,6 +287,18 @@ def _matches_source_filter(job: Job, source_filter: str) -> bool:
     return sf == src
 
 
+def _is_historical_archive(job: Job) -> bool:
+    """Return True strictly for SBB historical archive imports (`is_archive=True`)."""
+    if job.raw_data:
+        try:
+            rm = json.loads(job.raw_data)
+            if isinstance(rm, dict) and rm.get("is_archive") is True:
+                return True
+        except (json.JSONDecodeError, TypeError):
+            pass
+    return False
+
+
 def _is_job_strictly_active(job: Job, now: datetime.datetime | None = None) -> bool:
     """Strictly exclude archived/inactive or expired jobs from active web listings."""
     if job.raw_data:
@@ -291,6 +311,121 @@ def _is_job_strictly_active(job: Job, now: datetime.datetime | None = None) -> b
     if is_job_expired(job.application_end, now=now):
         return False
     return True
+
+
+def _load_calendar_user_state(
+    db_path: Path | str,
+    *,
+    user_id: int | None,
+    guest_actions: dict[str, set[str]] | None,
+    guest_keyword_filters: dict[str, list[str]] | None,
+) -> tuple[set[str], set[str], set[str], dict[str, str], list[str]]:
+    saved_keys: set[str] = set()
+    hidden_keys: set[str] = set()
+    applied_keys: set[str] = set()
+    notes_map: dict[str, str] = {}
+    exclude_kws: list[str] = []
+
+    if user_id is not None:
+        acts = PositionActionRepository(db_path).get_user_actions(user_id)
+        saved_keys = set(acts["saved"])
+        hidden_keys = set(acts["hidden"])
+        applied_keys = set(acts["applied"])
+        extras = UserExtrasRepository(db_path)
+        notes_map = extras.get_all_notes(user_id)
+        exclude_kws = extras.get_keyword_filters(user_id)["exclude"]
+    else:
+        if guest_actions:
+            saved_keys = set(guest_actions.get("saved") or ())
+            hidden_keys = set(guest_actions.get("hidden") or ())
+            applied_keys = set(guest_actions.get("applied") or ())
+        if guest_keyword_filters:
+            exclude_kws = list(guest_keyword_filters.get("exclude") or [])
+
+    return saved_keys, applied_keys, hidden_keys, notes_map, exclude_kws
+
+
+def list_calendar_items(
+    db_path: Path | str,
+    *,
+    profile: Profile | None = None,
+    user_id: int | None = None,
+    guest_actions: dict[str, set[str]] | None = None,
+    guest_keyword_filters: dict[str, list[str]] | None = None,
+    now: datetime.datetime | None = None,
+) -> dict[str, list[dict[str, Any]]]:
+    """
+    Build tracked & matched calendar datasets for /takvim.
+
+    Includes both active jobs and non-archive expired jobs (flagged with `is_expired=True`,
+    without apply links) so expired entries remain visible in dimmed state on the calendar.
+    Historical SBB archive imports (`is_archive=True`) are excluded unless explicitly saved/applied.
+    """
+    svc = IlanlarService(str(db_path))
+    saved_keys, applied_keys, hidden_keys, notes_map, exclude_kws = _load_calendar_user_state(
+        db_path,
+        user_id=user_id,
+        guest_actions=guest_actions,
+        guest_keyword_filters=guest_keyword_filters,
+    )
+    tracked_keys = saved_keys | applied_keys
+    general_codes = {"2001", "3001", "4001"}
+
+    all_jobs = svc.job_repo.list_all_jobs(include_quarantined=False)
+    tracked_items: list[dict[str, Any]] = []
+    matched_items: list[dict[str, Any]] = []
+
+    for job in all_jobs:
+        is_arch = _is_historical_archive(job)
+        job_active = _is_job_strictly_active(job, now=now)
+
+        for pos in job.positions:
+            ak = position_action_key(job, pos)
+            if ak in hidden_keys:
+                continue
+
+            is_tracked = ak in tracked_keys
+            if is_arch and not is_tracked:
+                continue
+
+            res = svc.matching_engine.match(profile, pos) if profile is not None else None
+            acts: set[str] = set()
+            if ak in saved_keys:
+                acts.add("saved")
+            if ak in applied_keys:
+                acts.add("applied")
+
+            if is_tracked:
+                tracked_items.append(
+                    serialize_position_item(
+                        job, pos, res, actions=acts, note=notes_map.get(ak, ""), now=now
+                    )
+                )
+
+            if (
+                profile is not None
+                and not is_arch
+                and res is not None
+                and res.status == MatchingStatus.ESLESIYOR
+            ):
+                if not profile.allow_general and any(c in general_codes for c in pos.qualification_codes):
+                    continue
+                if matches_any_keyword(job, pos, exclude_kws):
+                    continue
+                matched_items.append(
+                    serialize_position_item(
+                        job, pos, res, actions=acts, note=notes_map.get(ak, ""), now=now
+                    )
+                )
+
+    def _cal_sort_key(it: dict[str, Any]) -> tuple[int, str]:
+        end_s = str(it.get("application_end") or "9999-99-99")
+        # Active nearest deadline first; expired items grouped below
+        return (1 if it.get("is_expired") else 0, end_s)
+
+    tracked_items.sort(key=_cal_sort_key)
+    matched_items.sort(key=_cal_sort_key)
+    return {"tracked": tracked_items, "matched": matched_items}
 
 
 def list_active_jobs_evaluated(
@@ -610,7 +745,13 @@ def get_job_detail(
         )
     )
 
-    upcoming = get_upcoming_start_info(job.application_start, now=now)
+    job_active = _is_job_strictly_active(job, now=now)
+    upcoming = get_upcoming_start_info(job.application_start, now=now) if job_active else None
+    if not job_active:
+        links["ilan_url"] = None
+        links["apply_url"] = None
+        links["edevlet_url"] = None
+        links["basvuru_url"] = None
 
     return {
         "job_id": job.id,
@@ -626,7 +767,8 @@ def get_job_detail(
         "start_detail_text": upcoming["detail_text"] if upcoming else "",
         "deadline_formatted": format_turkish_date(job.application_end),
         "deadline_short": _format_short_deadline(job.application_end, now=now),
-        "is_active": _is_job_strictly_active(job, now=now),
+        "is_active": job_active,
+        "is_expired": not job_active,
         "positions_count": len(positions_data),
         "positions": positions_data,
         "disclaimer": HONEST_DISCLAIMER,

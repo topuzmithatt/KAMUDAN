@@ -27,7 +27,11 @@ from kamudan.web.deps import (
     get_db_path,
     serialize_profile,
 )
-from kamudan.web.services import get_job_detail, list_active_jobs_evaluated
+from kamudan.web.services import (
+    get_job_detail,
+    list_active_jobs_evaluated,
+    list_calendar_items,
+)
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -283,37 +287,13 @@ def page_takvim(request: Request) -> HTMLResponse:
     matched_items: list[dict[str, Any]] = []
 
     if ctx["user_id"] is not None:
-        saved_res = list_active_jobs_evaluated(
+        cal_data = list_calendar_items(
             db_path,
             profile=ctx["profile_obj"],
             user_id=ctx["user_id"],
-            tab="saved",
-            page=1,
-            page_size=100,
         )
-        applied_res = list_active_jobs_evaluated(
-            db_path,
-            profile=ctx["profile_obj"],
-            user_id=ctx["user_id"],
-            tab="applied",
-            page=1,
-            page_size=100,
-        )
-        seen_ak: set[str] = set()
-        for it in saved_res["items"] + applied_res["items"]:
-            if it["action_key"] not in seen_ak:
-                seen_ak.add(it["action_key"])
-                tracked_items.append(it)
-        if ctx["profile_obj"] is not None:
-            matched_res = list_active_jobs_evaluated(
-                db_path,
-                profile=ctx["profile_obj"],
-                user_id=ctx["user_id"],
-                tab="matched",
-                page=1,
-                page_size=100,
-            )
-            matched_items = matched_res["items"]
+        tracked_items = cal_data["tracked"]
+        matched_items = cal_data["matched"]
 
     ctx["tracked_items"] = tracked_items
     ctx["matched_items"] = matched_items

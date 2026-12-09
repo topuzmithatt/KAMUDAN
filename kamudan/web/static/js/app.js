@@ -341,13 +341,13 @@
 
   function renderDrawerDetail(job, isAuthed) {
     let linksHtml = "";
-    if (job.ilan_url) {
-      linksHtml +=
-        '<a class="btn btn-primary btn-sm" href="' +
-        esc(job.ilan_url) +
-        '" target="_blank" rel="noopener">İlan</a>';
-    }
     if (job.is_active !== false) {
+      if (job.ilan_url) {
+        linksHtml +=
+          '<a class="btn btn-primary btn-sm" href="' +
+          esc(job.ilan_url) +
+          '" target="_blank" rel="noopener">İlan</a>';
+      }
       if (job.apply_url) {
         linksHtml +=
           '<a class="btn btn-sm" href="' +

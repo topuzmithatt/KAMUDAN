@@ -54,6 +54,11 @@ class GuestEvaluateRequest(BaseModel):
     actions: dict[str, list[str]] | None = None
 
 
+class GuestCalendarRequest(BaseModel):
+    profile: ProfilePayload | None = None
+    actions: dict[str, list[str]] | None = None
+
+
 class PositionActionRequest(BaseModel):
     action: Literal["save", "apply", "hide", "clear"]
 
@@ -73,3 +78,4 @@ class TelegramVerifyRequest(BaseModel):
     code: str = Field(..., min_length=4, max_length=12)
     import_guest_profile: bool = False
     guest_profile: ProfilePayload | None = None
+

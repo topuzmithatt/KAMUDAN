@@ -222,8 +222,29 @@ def test_expired_clock_time_hidden_across_web_and_telegram(tmp_path: Path):
     assert "ILN999001" not in client.get("/").text
     assert "ILN999002" in client.get("/").text
     assert "SÜRESİ GEÇEN TEKNİKER" not in client.get("/ozet").text
-    assert "SÜRESİ GEÇEN TEKNİKER" not in client.get("/takvim").text
-    assert "GELİR İDARESİ BAŞKANLIĞI" not in client.get("/takvim").text
+
+    # /takvim retains expired tracked/matched items as dimmed read-only entries without apply/.ics links
+    takvim_html = client.get("/takvim").text
+    assert "SÖZLEŞMELİ TEKNİKER (BİLGİSAYAR)" in takvim_html
+    assert "Süresi Doldu" in takvim_html
+    assert 'class="is-expired"' in takvim_html
+    assert f'/api/calendar.ics?scope=job&job_id={expired_job.id}' not in takvim_html
+    assert "https://www.turkiye.gov.tr/gelir-idaresi" not in takvim_html
+    assert "https://kariyerkapisi.gov.tr/Ilanlar/UyeIlanDetay?i=clock-expired-1" not in takvim_html
+    assert "openDrawer" in takvim_html
+
+    # Guest /api/calendar/items returns expired tracked items without links
+    guest_client = TestClient(app)
+    cal_api = guest_client.post(
+        "/api/calendar/items",
+        json={"actions": {"saved": ["clock-expired-1:p1", "clock-active-1:p1"], "applied": [], "hidden": []}},
+    )
+    assert cal_api.status_code == 200
+    cal_items = cal_api.json()["tracked"]
+    exp_item = next(it for it in cal_items if it["job_id"] == expired_job.id)
+    assert exp_item["is_expired"] is True
+    assert exp_item["apply_url"] is None
+    assert exp_item["ilan_url"] is None
 
     # Single-job .ics export rejects expired job; bulk saved .ics excludes expired job
     assert client.get(f"/api/calendar.ics?scope=job&job_id={expired_job.id}").status_code == 404
@@ -232,8 +253,9 @@ def test_expired_clock_time_hidden_across_web_and_telegram(tmp_path: Path):
     assert "TARIM VE ORMAN" in ics_saved.text
     assert "GELİR İDARESİ" not in ics_saved.text
 
-    # Direct shareable detail URL remains accessible as expired archive without apply/.ics buttons
+    # Direct shareable detail URL remains accessible as expired archive without apply/external/.ics buttons
     det_html = client.get(f"/ilan/{expired_job.id}").text
     assert "Süresi Dolmuş / Arşiv" in det_html
     assert "Takvime Ekle (.ics)" not in det_html
     assert "https://www.turkiye.gov.tr/gelir-idaresi" not in det_html
+    assert "https://kariyerkapisi.gov.tr/Ilanlar/UyeIlanDetay?i=clock-expired-1" not in det_html

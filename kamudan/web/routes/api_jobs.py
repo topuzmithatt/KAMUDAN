@@ -24,6 +24,7 @@ from kamudan.web.deps import (
     get_db_path,
 )
 from kamudan.web.schemas import (
+    GuestCalendarRequest,
     GuestEvaluateRequest,
     PositionActionRequest,
     PositionNoteRequest,
@@ -32,6 +33,7 @@ from kamudan.web.schemas import (
 from kamudan.web.services import (
     get_job_detail,
     list_active_jobs_evaluated,
+    list_calendar_items,
     resolve_position_action_key,
 )
 
@@ -318,6 +320,41 @@ def api_position_note(
     extras.set_note(user_id, action_key, body.note)
     saved_note = extras.get_note(user_id, action_key) or ""
     return {"action_key": action_key, "note": saved_note}
+
+
+@router.post("/calendar/items")
+def api_calendar_items(
+    request: Request,
+    body: GuestCalendarRequest,
+) -> dict[str, Any]:
+    """Return tracked & matched calendar items (including dimmed expired entries) for /takvim."""
+    db_path = get_db_path(request)
+    user_id = get_current_user_id(request)
+    if user_id is not None:
+        profile = UserRepository(db_path).get_profile(user_id)
+        return list_calendar_items(db_path, profile=profile, user_id=user_id)
+
+    profile = None
+    kw: dict[str, list[str]] = {"exclude": [], "prefer": []}
+    if body.profile is not None:
+        payload_dict = body.profile.model_dump()
+        profile = build_profile_from_payload(payload_dict, user_id=0, db_path=db_path)
+        kw = payload_dict.get("keyword_filters") or kw
+
+    guest_actions: dict[str, set[str]] | None = None
+    if body.actions:
+        guest_actions = {
+            "saved": set(body.actions.get("saved") or []),
+            "applied": set(body.actions.get("applied") or []),
+            "hidden": set(body.actions.get("hidden") or []),
+        }
+    return list_calendar_items(
+        db_path,
+        profile=profile,
+        user_id=None,
+        guest_actions=guest_actions,
+        guest_keyword_filters=kw,
+    )
 
 
 @router.get("/calendar.ics")

@@ -950,6 +950,83 @@ a:hover {
   opacity: 0.35;
 }
 
+.cal-bar.is-expired {
+  opacity: 0.36;
+  filter: saturate(25%);
+}
+
+.cal-bar.is-expired:hover,
+.cal-bar.is-expired.is-highlighted {
+  opacity: 0.72;
+  filter: saturate(50%);
+}
+
+.cal-legend-item.is-expired {
+  opacity: 0.56;
+}
+
+.cal-agenda-row.is-expired {
+  opacity: 0.72;
+}
+
+.tracker-table tr.is-expired {
+  opacity: 0.62;
+}
+
+.tracker-table tr.is-expired:hover {
+  opacity: 0.9;
+}
+
+.cal-hover-card {
+  position: fixed;
+  z-index: 95;
+  width: min(320px, calc(100vw - 24px));
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  display: none;
+}
+
+.cal-hover-card.is-open {
+  display: block;
+}
+
+.cal-hover-card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.35;
+  margin-bottom: 3px;
+}
+
+.cal-hover-card-inst {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.cal-hover-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 0;
+  border-top: 1px solid var(--border-default);
+  border-bottom: 1px solid var(--border-default);
+  margin-bottom: 9px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.cal-hover-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .cal-bar.is-highlighted {
   outline: 2px solid var(--text-primary);
   outline-offset: -1px;
