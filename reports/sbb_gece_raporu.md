@@ -174,3 +174,19 @@ git merge --no-ff feat/sbb-kamuilan
 # Salt-okunur geçmiş analiz raporu:
 .venv\Scripts\python -m kamudan.cli sbb-analiz --db "$env:TEMP\sbb_arsiv_analiz.sqlite3"
 ```
+
+---
+
+## 8. Milestone 5 — Tüm Aktif SBB İlanlarının Eksiksiz Önbelleğe Alınması
+
+- **Önbellek Klasörü (gitignored):** `data/raw_cache/sbb_tam_20261209-040450/`
+- **Ana Sayfa Analizi (`index.html`):** Toplam `146` ham bağlantı (`42` akademik, `6` iptal/düzeltme elendi; kalan `98` kapsam içi kaydın `38`'i `#manset` vitrininde `#nav2` ilanlarının farklı şifreli `kod` ile tekrarıdır -> **60 benzersiz kapsam içi aktif ilan**).
+- **İndirme Sonucu:** **58 / 60 benzersiz aktif PDF** indirildi (`%96.7`, toplam **262 sayfa**, **17.59 MB**). Yalnızca 2 belediye ilanı (`BOZKÖY BELEDİYE BAŞKANLIĞI`, `BERGAMA BELEDİYE BAŞKANLIĞI`) 25 sn okuma zaman aşımıyla atlandı; HTTP 403/429/5xx yaşanmadı.
+- **İçerik Profili:**
+  - Seçilebilir metinli PDF: **57 / 58** (`%98.3`)
+  - Taranmış / metinsiz PDF: **1 / 58** (`%1.7`)
+  - `pdfplumber` ile yapısal tablo tespit edilen PDF: **48 / 58** (`%82.8`)
+- **M5 Kritik Teknik Keşifler:**
+  1. SBB `kod` parametresi `%2b` (`+`) ve `%2f` (`/`) içeren rastgele IV'lü şifreli tokendir. `parse_qs` sonrası ham `+` ile URL kurmak 90/98 bağlantıyı bozuyordu; birebir `href` / `quote(kod, safe='')` kullanılarak %100 PDF erişimi sağlandı.
+  2. `#manset` ve `#nav2` aynı ilana farklı `kod` ürettiğinden `parse_sbb_index_html()` ve `sbb_fetcher.py` içinde semantik tekilleştirme (`kurum + başlık + tarih`) zorunludur (M6–M7'de uygulanacak).
+
