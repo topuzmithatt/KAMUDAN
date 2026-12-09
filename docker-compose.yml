@@ -1,0 +1,16 @@
+services:
+  kamudan-bot:
+    build: .
+    container_name: kamudan-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PDF_SERVER_ENABLED: "true"
+      PDF_SERVER_HOST: "0.0.0.0"
+      PDF_SERVER_PORT: "8765"
+    ports:
+      - "8765:8765"
+    volumes:
+      - ./data:/app/data
+

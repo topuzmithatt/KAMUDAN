@@ -14,7 +14,12 @@ from telegram.error import Forbidden, TelegramError
 from kamudan.database import get_db_connection
 from kamudan.handlers.ilanlar_handler import (
     IlanlarService,
+    _compact_city,
+    _compact_critical_warnings,
+    _compact_reason,
+    _format_short_deadline,
     _is_job_recent,
+    _pretty_institution,
     browser_safe_ilan_link,
     build_position_action_buttons,
     clean_display_title,
@@ -261,19 +266,12 @@ def format_notification_message(
         banner = "🔔 <b>YENİ DOĞRULANAMAYAN İLAN</b>"
 
     display_title = clean_display_title(pos.advertisement_title or pos.title)
-    inst = (job.institution or "belirtilmemiş").strip()
-    deadline = format_turkish_date(job.application_end)
-    city = (pos.city or "belirtilmemiş").strip()
-    quota = str(pos.quota) if pos.quota is not None else "belirtilmemiş"
+    inst = _pretty_institution(job.institution)
+    short_deadline = _format_short_deadline(job.application_end)
+    short_city = _compact_city(pos.city)
     ilan_url, basvuru_url, edevlet_url, iln_no = extract_job_links_and_meta(job)
+    is_nokpss = (not getattr(pos, "kpss_required", True)) or (pos.kpss_type is None and pos.kpss_year is None)
 
-    lines = [
-        banner,
-        "━━━━━━━━━━━━━━━━━━━━━",
-        f"📌 <b>{html.escape(display_title)}</b>",
-    ]
-    if iln_no:
-        lines.append(f"🆔 <b>İlan No:</b> {html.escape(iln_no)}")
     safe_ilan_url, safe_ilan_lbl = browser_safe_ilan_link(job, ilan_url, short_label=True)
     apply_target = edevlet_url or basvuru_url
     link_parts: list[str] = []
@@ -281,22 +279,49 @@ def format_notification_message(
         link_parts.append(f'<a href="{html.escape(safe_ilan_url, quote=True)}">{html.escape(safe_ilan_lbl)}</a>')
     if apply_target:
         link_parts.append(f'<a href="{html.escape(apply_target, quote=True)}">Başvuru</a>')
-    lines.extend(
-        [
-            f"🏢 <b>Kurum:</b> {html.escape(inst)}",
-            f"📅 <b>Son Başvuru:</b> {html.escape(deadline)}",
-            f"📍 <b>İl:</b> {html.escape(city)}",
-            f"👥 <b>Kontenjan:</b> {html.escape(quota)}",
-        ]
-    )
+
+    inst_line = f"🏢 {html.escape(inst)}" + (f" · <code>{html.escape(iln_no)}</code>" if iln_no else "")
+    meta_bits: list[str] = []
+    if short_city:
+        meta_bits.append(f"📍 {html.escape(short_city)}")
+    if pos.quota is not None:
+        meta_bits.append(f"👥 {pos.quota}")
+    meta_bits.append(f"📅 {html.escape(short_deadline)}")
+    if is_nokpss:
+        meta_bits.append("KPSS'siz")
+
+    icon = "🟢" if res.status == MatchingStatus.ESLESIYOR else "🟡"
+    lines = [
+        banner,
+        "━━━━━━━━━━━━━━━━━━━━━",
+        f"<b>{icon} {html.escape(display_title)}</b>",
+        inst_line,
+        " · ".join(meta_bits),
+    ]
+
+    if res.status == MatchingStatus.ESLESIYOR:
+        extra_bits: list[str] = []
+        prog_note = next((n for n in res.evidence_notes if n.startswith("program adı eşleşti: ")), None)
+        if prog_note:
+            extra_bits.append(f"✅ {prog_note.replace('program adı eşleşti: ', '')}")
+        crit_warns = _compact_critical_warnings(pos)
+        if extra_bits or crit_warns:
+            parts_w: list[str] = []
+            if extra_bits:
+                parts_w.append(html.escape(" · ".join(extra_bits)))
+            if crit_warns:
+                parts_w.append(f"⚠️ Kontrol: {html.escape(' · '.join(crit_warns))}")
+            lines.append(" | ".join(parts_w))
+    else:
+        reason_txt = _compact_reason(res)
+        if reason_txt:
+            lines.append(f"💬 {html.escape(reason_txt)}")
+
     if link_parts:
         lines.append("🔗 " + " · ".join(link_parts))
 
-    if res.explanation:
-        lines.append(f"💬 {html.escape(res.explanation)}")
-
     if is_test:
-        lines.append("\n<i>Bu bir test bildirimidir; yeni ilanlar sisteme düştüğünde benzer kartlarla otomatik haber alırsınız.</i>")
+        lines.append("\n<i>Test bildirimi — yeni ilanlar sisteme düştüğünde benzer kompakt kartlarla haber alırsınız.</i>")
 
     rows: list[list[InlineKeyboardButton]] = []
     if is_sbb_job(job) and job.id is not None and user_id is not None:
@@ -335,18 +360,17 @@ def format_deadline_reminder_message(
         time_label = f"yaklaşık {days} gün {rem} saat kaldı!" if rem else f"yaklaşık {days} gün kaldı!"
 
     display_title = clean_display_title(pos.advertisement_title or pos.title)
-    inst = (job.institution or "belirtilmemiş").strip()
+    inst = _pretty_institution(job.institution)
     deadline = format_turkish_date(job.application_end)
-    city = (pos.city or "belirtilmemiş").strip()
+    short_city = _compact_city(pos.city)
     ilan_url, basvuru_url, edevlet_url, iln_no = extract_job_links_and_meta(job)
 
-    lines = [
-        f"⏰ <b>SON BAŞVURU HATIRLATICI — {html.escape(time_label)}</b>",
-        "━━━━━━━━━━━━━━━━━━━━━",
-        f"📌 <b>{html.escape(display_title)}</b>",
-    ]
-    if iln_no:
-        lines.append(f"🆔 <b>İlan No:</b> {html.escape(iln_no)}")
+    inst_line = f"🏢 {html.escape(inst)}" + (f" · <code>{html.escape(iln_no)}</code>" if iln_no else "")
+    meta_bits: list[str] = []
+    if short_city:
+        meta_bits.append(f"📍 {html.escape(short_city)}")
+    meta_bits.append(f"📅 {html.escape(deadline)}")
+
     safe_ilan_url, safe_ilan_lbl = browser_safe_ilan_link(job, ilan_url, short_label=True)
     apply_target = edevlet_url or basvuru_url
     link_parts: list[str] = []
@@ -354,17 +378,18 @@ def format_deadline_reminder_message(
         link_parts.append(f'<a href="{html.escape(safe_ilan_url, quote=True)}">{html.escape(safe_ilan_lbl)}</a>')
     if apply_target:
         link_parts.append(f'<a href="{html.escape(apply_target, quote=True)}">Başvuru</a>')
-    lines.extend(
-        [
-            f"🏢 <b>Kurum:</b> {html.escape(inst)}",
-            f"📅 <b>Son Başvuru:</b> {html.escape(deadline)}",
-            f"📍 <b>İl:</b> {html.escape(city)}",
-        ]
-    )
+
+    lines = [
+        f"⏰ <b>SON BAŞVURU HATIRLATICI — {html.escape(time_label)}</b>",
+        "━━━━━━━━━━━━━━━━━━━━━",
+        f"<b>📌 {html.escape(display_title)}</b>",
+        inst_line,
+        " · ".join(meta_bits),
+    ]
     if link_parts:
         lines.append("🔗 " + " · ".join(link_parts))
 
-    lines.append("\n<i>Başvuru yaptıysanız aşağıdaki ✅ Başvurdum düğmesine basarak hatırlatıcıyı kapatabilirsiniz.</i>")
+    lines.append("\n<i>Başvurduysanız aşağıdaki ✅ Başvurdum düğmesiyle hatırlatıcıyı kapatabilirsiniz.</i>")
 
     rows: list[list[InlineKeyboardButton]] = []
     if is_sbb_job(job) and job.id is not None and user_id is not None:
@@ -404,8 +429,8 @@ def _hours_until_deadline(
 
 
 def format_job_change_message(job: Job, event: JobChangeEvent) -> str:
-    """Format a Telegram alert when a tracked/matched job's deadline or quota changes."""
-    inst = (job.institution or "belirtilmemiş").strip()
+    """Format a compact Telegram alert when a tracked/matched job's deadline or quota changes."""
+    inst = _pretty_institution(job.institution)
     title = clean_display_title(job.title)
     ilan_url, basvuru_url, edevlet_url, iln_no = extract_job_links_and_meta(job)
 
@@ -413,18 +438,12 @@ def format_job_change_message(job: Job, event: JobChangeEvent) -> str:
         banner = "🔄 <b>İLAN GÜNCELLENDİ — SON BAŞVURU TARİHİ DEĞİŞTİ!</b>"
         old_s = format_turkish_date(event.old_value)
         new_s = format_turkish_date(event.new_value)
-        diff_line = f"📅 <b>Son Başvuru:</b> {html.escape(old_s)} ➡️ <b>{html.escape(new_s)}</b>"
+        diff_line = f"📅 {html.escape(old_s)} ➡️ <b>{html.escape(new_s)}</b>"
     else:
         banner = "🔄 <b>İLAN GÜNCELLENDİ — KONTENJAN DEĞİŞTİ!</b>"
-        diff_line = f"👥 <b>Toplam Kontenjan:</b> {html.escape(str(event.old_value or '-'))} ➡️ <b>{html.escape(str(event.new_value or '-'))}</b>"
+        diff_line = f"👥 Kontenjan: {html.escape(str(event.old_value or '-'))} ➡️ <b>{html.escape(str(event.new_value or '-'))}</b>"
 
-    lines = [
-        banner,
-        "━━━━━━━━━━━━━━━━━━━━━",
-        f"📌 <b>{html.escape(title)}</b>",
-    ]
-    if iln_no:
-        lines.append(f"🆔 <b>İlan No:</b> {html.escape(iln_no)}")
+    inst_line = f"🏢 {html.escape(inst)}" + (f" · <code>{html.escape(iln_no)}</code>" if iln_no else "")
     safe_ilan_url, safe_ilan_lbl = browser_safe_ilan_link(job, ilan_url, short_label=True)
     apply_target = edevlet_url or basvuru_url
     link_parts: list[str] = []
@@ -432,12 +451,14 @@ def format_job_change_message(job: Job, event: JobChangeEvent) -> str:
         link_parts.append(f'<a href="{html.escape(safe_ilan_url, quote=True)}">{html.escape(safe_ilan_lbl)}</a>')
     if apply_target:
         link_parts.append(f'<a href="{html.escape(apply_target, quote=True)}">Başvuru</a>')
-    lines.extend(
-        [
-            f"🏢 <b>Kurum:</b> {html.escape(inst)}",
-            diff_line,
-        ]
-    )
+
+    lines = [
+        banner,
+        "━━━━━━━━━━━━━━━━━━━━━",
+        f"<b>📌 {html.escape(title)}</b>",
+        inst_line,
+        diff_line,
+    ]
     if link_parts:
         lines.append("🔗 " + " · ".join(link_parts))
     return "\n".join(lines)

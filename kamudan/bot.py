@@ -6,6 +6,8 @@ import asyncio
 import contextlib
 import logging
 import sys
+import time
+import warnings
 
 from telegram import BotCommand, Update
 from telegram.error import Conflict
@@ -16,9 +18,15 @@ from telegram.ext import (
     CommandHandler,
     ContextTypes,
 )
+from telegram.warnings import PTBUserWarning
+
+warnings.filterwarnings("ignore", category=PTBUserWarning)
 
 from kamudan.config import (
     AUTO_FETCH_LIVE,
+    AUTO_FETCH_SBB,
+    AUTO_FETCH_SBB_INTERVAL_HOURS,
+    AUTO_FETCH_SBB_MAX_ILAN,
     AUTO_NOTIFY_ENABLED,
     AUTO_NOTIFY_INTERVAL_MINUTES,
     KAMUDAN_DB,
@@ -101,18 +109,38 @@ def _run_scheduled_live_fetch() -> int:
     )
 
 
+def _run_scheduled_sbb_fetch() -> int:
+    """Run polite incremental live SBB Kamu İlan fetch (skips already-stored ads before downloading PDFs)."""
+    from kamudan.scrapers.sbb_fetcher import run_sbb_fetch
+
+    return run_sbb_fetch(
+        confirm_live=True,
+        max_ilan=AUTO_FETCH_SBB_MAX_ILAN,
+        write=True,
+        db_path=str(KAMUDAN_DB),
+        allow_production=True,
+        yes=True,
+    )
+
+
 async def _auto_notification_loop(
     app: Application,
     interval_minutes: int,
     fetch_live: bool = False,
+    fetch_sbb: bool = False,
+    sbb_interval_hours: float = 6.0,
     initial_delay_seconds: float = 15.0,
 ) -> None:
-    """Periodic background loop that optionally fetches live jobs and sends opt-in notifications."""
+    """Periodic background loop that optionally fetches Kariyer Kapısı & SBB jobs and sends opt-in notifications."""
     interval_seconds = max(60, int(interval_minutes) * 60)
+    sbb_interval_seconds = max(1800.0, float(sbb_interval_hours) * 3600.0)
+    last_sbb_run_ts: float = 0.0
     logger.info(
-        "Otomatik bildirim zamanlayıcısı başlatıldı (aralık=%s dk, canlı çekim=%s).",
+        "Otomatik bildirim zamanlayıcısı başlatıldı (aralık=%s dk, KK canlı=%s, SBB otonom=%s/%sh).",
         interval_minutes,
         fetch_live,
+        fetch_sbb,
+        sbb_interval_hours,
     )
     try:
         if initial_delay_seconds > 0:
@@ -121,9 +149,17 @@ async def _auto_notification_loop(
             if fetch_live:
                 try:
                     rc = await asyncio.to_thread(_run_scheduled_live_fetch)
-                    logger.info("Zamanlanmış canlı ilan kontrolü tamamlandı (rc=%s).", rc)
+                    logger.info("Zamanlanmış Kariyer Kapısı canlı kontrolü tamamlandı (rc=%s).", rc)
                 except Exception as exc:
-                    logger.warning("Zamanlanmış canlı ilan kontrolü hata verdi: %s", type(exc).__name__)
+                    logger.warning("Zamanlanmış Kariyer Kapısı canlı kontrolü hata verdi: %s", type(exc).__name__)
+
+            if fetch_sbb and (time.monotonic() - last_sbb_run_ts >= sbb_interval_seconds or last_sbb_run_ts == 0.0):
+                last_sbb_run_ts = time.monotonic()
+                try:
+                    rc_sbb = await asyncio.to_thread(_run_scheduled_sbb_fetch)
+                    logger.info("Zamanlanmış SBB Kamu İlan kontrolü tamamlandı (rc=%s).", rc_sbb)
+                except Exception as exc:
+                    logger.warning("Zamanlanmış SBB Kamu İlan kontrolü hata verdi: %s", type(exc).__name__)
 
             try:
                 summary = await NotificationService().dispatch_all_pending(app.bot)
@@ -172,6 +208,8 @@ def build_application(
     enable_auto_notify: bool | None = None,
     notify_interval_minutes: int | None = None,
     fetch_live: bool | None = None,
+    fetch_sbb: bool | None = None,
+    sbb_interval_hours: float | None = None,
 ) -> Application:
     """Build and configure the Telegram application with all command and conversation handlers."""
     effective_token = token or TELEGRAM_BOT_TOKEN
@@ -184,6 +222,8 @@ def build_application(
     auto_notify = AUTO_NOTIFY_ENABLED if enable_auto_notify is None else enable_auto_notify
     interval = AUTO_NOTIFY_INTERVAL_MINUTES if notify_interval_minutes is None else max(1, int(notify_interval_minutes))
     do_fetch_live = AUTO_FETCH_LIVE if fetch_live is None else fetch_live
+    do_fetch_sbb = AUTO_FETCH_SBB if fetch_sbb is None else fetch_sbb
+    eff_sbb_hours = AUTO_FETCH_SBB_INTERVAL_HOURS if sbb_interval_hours is None else max(0.5, float(sbb_interval_hours))
 
     async def _post_init(application: Application) -> None:
         from kamudan.config import (
@@ -221,6 +261,8 @@ def build_application(
                     application,
                     interval_minutes=interval,
                     fetch_live=do_fetch_live,
+                    fetch_sbb=do_fetch_sbb,
+                    sbb_interval_hours=eff_sbb_hours,
                 )
             )
 

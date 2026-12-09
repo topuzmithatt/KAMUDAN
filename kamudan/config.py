@@ -75,6 +75,14 @@ PDF_SERVER_PORT: int = int(os.getenv("PDF_SERVER_PORT", "8765"))
 # When left empty and PDF_SERVER_ENABLED=true, bot automatically binds http://127.0.0.1:<PDF_SERVER_PORT> locally.
 SBB_PDF_BASE_URL: str = os.getenv("SBB_PDF_BASE_URL", "").strip().rstrip("/")
 
+# Production DB backup rotation: keep only the latest N timestamped backups
+DB_BACKUP_KEEP_COUNT: int = max(1, int(os.getenv("DB_BACKUP_KEEP_COUNT", "5")))
+
+# Autonomous SBB Kamu İlan scheduled fetcher (disabled by default unless enabled in .env)
+AUTO_FETCH_SBB: bool = os.getenv("AUTO_FETCH_SBB", "false").lower() in ("true", "1", "yes")
+AUTO_FETCH_SBB_INTERVAL_HOURS: float = max(0.5, float(os.getenv("AUTO_FETCH_SBB_INTERVAL_HOURS", "6")))
+AUTO_FETCH_SBB_MAX_ILAN: int = max(1, int(os.getenv("AUTO_FETCH_SBB_MAX_ILAN", "15")))
+
 # KPSS Year Configuration
 MIN_KPSS_YEAR: int = int(os.getenv("MIN_KPSS_YEAR", "2000"))
 

@@ -150,9 +150,32 @@ def get_existing_job_guids(db_path: str | Path | None) -> set[str]:
                 pass
 
 
-def create_timestamped_backup(db_path: Path) -> Path:
+def prune_old_backups(db_path: Path, keep_last: int | None = None) -> int:
+    """Keep only the newest `keep_last` timestamped backups for `db_path` and delete older ones."""
+    from kamudan import config as _cfg
+
+    limit = keep_last if keep_last is not None else int(getattr(_cfg, "DB_BACKUP_KEEP_COUNT", 5))
+    if limit < 1:
+        return 0
+    backups = sorted(
+        db_path.parent.glob(f"{db_path.name}.yedek-*"),
+        key=lambda p: (p.stat().st_mtime, p.name),
+        reverse=True,
+    )
+    removed = 0
+    for stale in backups[limit:]:
+        try:
+            stale.unlink(missing_ok=True)
+            removed += 1
+        except Exception:
+            pass
+    return removed
+
+
+def create_timestamped_backup(db_path: Path, keep_last: int | None = None) -> Path:
     """
-    Create a timestamped backup copy in the same directory as db_path and verify size.
+    Create a timestamped backup copy in the same directory as db_path, verify size,
+    and rotate old backups so at most `keep_last` newest backups remain.
     Raises RuntimeError on failure.
     """
     if not db_path.exists():
@@ -169,7 +192,10 @@ def create_timestamped_backup(db_path: Path) -> Path:
         counter += 1
 
     try:
+        import os
+
         shutil.copy2(db_path, backup_path)
+        os.utime(backup_path, None)
     except Exception as exc:
         raise RuntimeError(f"Yedek dosyası kopyalanamadı: {exc}") from exc
 
@@ -184,6 +210,7 @@ def create_timestamped_backup(db_path: Path) -> Path:
             pass
         raise RuntimeError(f"Yedek boyutu uyuşmuyor: kaynak {orig_size} bayt, yedek {backup_size} bayt")
 
+    prune_old_backups(db_path, keep_last=keep_last)
     return backup_path
 
 

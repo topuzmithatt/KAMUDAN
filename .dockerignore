@@ -1,0 +1,13 @@
+.git
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.env
+data/kamudan.sqlite3
+data/*.yedek-*
+data/raw_cache
+tests
+reports
+*.log
+

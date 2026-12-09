@@ -404,7 +404,8 @@ async def test_notification_service_sends_active_sbb_never_sends_inactive_sbb(tm
     summary = await svc.dispatch_all_pending(bot)
     assert summary["messages_sent"] == 1
     sent_text = bot.send_message.call_args.kwargs["text"]
-    assert "KARAYOLLARI" in sent_text
+    assert "Karayolları" in sent_text or "KARAYOLLARI" in sent_text
+    assert "belirtilmemiş" not in sent_text
     assert "kamuilan.sbb.gov.tr" not in sent_text
     assert "ilanDetay.aspx" not in sent_text
     sent_markup = bot.send_message.call_args.kwargs.get("reply_markup")
@@ -1039,6 +1040,7 @@ async def test_sbb_browser_safe_link_and_inchat_pdf_delivery(tmp_path: Path, mon
     _init_db_with_quals(db_file)
     monkeypatch.setattr("kamudan.config.KAMUDAN_DB", db_file)
     monkeypatch.setattr("kamudan.database.KAMUDAN_DB", db_file)
+    monkeypatch.setattr("kamudan.config.SBB_PDF_BASE_URL", "")
 
     cache_root = tmp_path / "raw_cache"
     sess_dir = cache_root / "sbb_tam_20261209-120000"
@@ -1252,6 +1254,83 @@ def test_embedded_sbb_pdf_server_serves_webview_and_inline_pdf(tmp_path: Path) -
     finally:
         set_pdf_base_url(None)
         srv.stop()
+
+
+def test_backup_rotation_keeps_only_latest_n_backups(tmp_path: Path) -> None:
+    """create_timestamped_backup automatically prunes older backups beyond keep_last."""
+    import os
+    from kamudan.scrapers.live_fetcher import create_timestamped_backup
+
+    db_file = tmp_path / "rot_test.sqlite3"
+    db_file.write_bytes(b"SQLite-dummy-content-123456")
+
+    # Seed 4 older backups with distinct ascending timestamps
+    seeded: list[Path] = []
+    base_ts = 1_700_000_000
+    for idx in range(1, 5):
+        p = tmp_path / f"rot_test.sqlite3.yedek-2026120{idx}-010000"
+        p.write_bytes(b"old")
+        os.utime(p, (base_ts + idx * 100, base_ts + idx * 100))
+        seeded.append(p)
+
+    newest = create_timestamped_backup(db_file, keep_last=3)
+    remaining = sorted(tmp_path.glob("rot_test.sqlite3.yedek-*"))
+    assert len(remaining) == 3
+    assert newest in remaining
+    assert seeded[-1] in remaining
+    assert seeded[-2] in remaining
+    assert seeded[0] not in remaining
+    assert seeded[1] not in remaining
+
+
+def test_incremental_sbb_fetch_skips_known_rotated_kod_without_pdf_download(tmp_path: Path) -> None:
+    """Autonomous live SBB fetch skips already-stored SBB ads (even with new AES kod) BEFORE downloading PDFs."""
+    html_text = (FIXTURES_DIR / "index_sample.html").read_text(encoding="utf-8")
+    in_scope, _ = parse_sbb_index_html(html_text, include_academic=False)
+    assert len(in_scope) >= 1
+
+    db_file = tmp_path / "inc_sbb.sqlite3"
+    _init_db_with_quals(db_file)
+    repo = JobRepository(str(db_file))
+    # Pre-insert ALL in-scope listings with OLD rotated AES kod tokens
+    for idx, it in enumerate(in_scope):
+        old_id = f"sbb:OLD_ROTATED_KOD_{idx}"
+        repo.upsert_job(
+            Job(
+                source_job_id=old_id,
+                title=it["title"],
+                institution=it["institution"],
+                application_end="2026-12-20T23:59:00",
+                link=f"https://kamuilan.sbb.gov.tr/ilanDetay.aspx?kod=OLD_ROTATED_KOD_{idx}",
+                source_hash=f"h_old_{idx}",
+                raw_data=json.dumps({"source": "sbb_kamuilan", "is_active": True}),
+            ),
+            [JobPosition(source_position_id=f"{old_id}:p0", title=it["title"], general_conditions="{}")],
+        )
+
+    pdf_requests: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "ilanDetay.aspx" in str(request.url):
+            pdf_requests.append(str(request.url))
+            return httpx.Response(500, text="Should not download already-stored SBB PDF")
+        return httpx.Response(200, text=html_text)
+
+    mock_client = httpx.Client(transport=httpx.MockTransport(handler))
+    rc = run_sbb_fetch(
+        confirm_live=True,
+        write=True,
+        db_path=str(db_file),
+        max_ilan=10,
+        force=True,
+        cache_base_dir=tmp_path / "cache",
+        client=mock_client,
+        delay_seconds=0.0,
+        ref_date=datetime.date(2026, 12, 9),
+    )
+    assert rc == 0
+    assert pdf_requests == []
+
 
 
 

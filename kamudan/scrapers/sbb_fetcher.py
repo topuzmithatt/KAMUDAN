@@ -32,6 +32,7 @@ from kamudan.scrapers.sbb_adapter import (
     SbbAdapter,
     find_duplicate_kariyer_kapisi_job,
     parse_sbb_archive_html,
+    parse_sbb_date_range,
     parse_sbb_index_html,
 )
 from kamudan.services.qualification_service import QualificationService
@@ -531,6 +532,9 @@ def run_sbb_fetch(
         return 1
 
     existing_ids = get_existing_job_guids(db_path) if db_path else set()
+    existing_sbb_sem = _load_existing_sbb_sem_map(db_path) if db_path else {}
+    existing_sbb_inst_title = {(inst, ttl) for inst, ttl, _ in existing_sbb_sem.keys()}
+    existing_kk_jobs = _load_existing_kk_jobs(db_path) if db_path else []
     ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     prefix = "sbb_arsiv" if arsiv else "sbb"
     session_dir = cache_root / f"{prefix}_{ts}"
@@ -557,8 +561,47 @@ def run_sbb_fetch(
                 f"akademik_atlanan={idx_stats['academic_skipped']}"
             )
 
-        # Skip already-registered sbb:<kod> jobs in read-only mode
-        fresh = [it for it in listings if f"sbb:{it['kod']}" not in existing_ids][:effective_max]
+        # Skip already-registered SBB jobs BEFORE downloading PDFs (handles SBB's rotating AES kod tokens!)
+        from kamudan.models import Job as _TmpJob
+
+        fresh: list[dict[str, Any]] = []
+        skipped_known = 0
+        for it in listings:
+            if f"sbb:{it['kod']}" in existing_ids:
+                skipped_known += 1
+                continue
+            inst_n = normalize_tr(str(it.get("institution") or ""))
+            title_n = normalize_tr(str(it.get("title") or ""))
+            _, est_end, _ = parse_sbb_date_range(
+                date_range=str(it.get("date_range") or ""),
+                pdf_text="",
+                ref_date=ref_date,
+            )
+            sem_key = (inst_n, title_n, str(est_end or "")[:10])
+            if sem_key in existing_sbb_sem or (not arsiv and (inst_n, title_n) in existing_sbb_inst_title):
+                skipped_known += 1
+                continue
+            if not arsiv and existing_kk_jobs:
+                probe_job = _TmpJob(
+                    source_job_id=f"sbb:{it['kod']}",
+                    title=str(it.get("title") or ""),
+                    institution=str(it.get("institution") or ""),
+                    application_end=est_end,
+                    source_hash="",
+                    raw_data="{}",
+                )
+                if find_duplicate_kariyer_kapisi_job(probe_job, existing_kk_jobs) is not None:
+                    skipped_known += 1
+                    continue
+            fresh.append(it)
+            if len(fresh) >= effective_max:
+                break
+
+        if not fresh:
+            update_sbb_cooldown(cache_root)
+            logger.info("SBB kontrolü tamamlandı: yeni ilan yok (zaten kayıtlı/mükerrer=%s).", skipped_known)
+            print(f"[SBB] Yeni ilan yok (atlanan={skipped_known}).")
+            return 0
         items_with_pdfs: list[tuple[dict[str, Any], PdfExtractionResult | None]] = []
         downloaded_meta: list[dict[str, Any]] = []
 
