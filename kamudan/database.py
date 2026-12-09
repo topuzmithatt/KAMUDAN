@@ -164,7 +164,7 @@ def get_db_connection(
     """Provide a database connection (PostgreSQL if DATABASE_URL is set, else SQLite)."""
     import os
     db_url = os.getenv("DATABASE_URL", "").strip()
-    if db_url and db_path is None:
+    if db_url and (db_path is None or resolve_db_path(str(db_path)) == KAMUDAN_DB):
         import psycopg
         from psycopg.rows import dict_row
         from kamudan.db_compat import PgConnectionWrapper
