@@ -28,6 +28,69 @@ TR_MONTH_NAMES: dict[int, str] = {
     12: "Aralık",
 }
 
+INSTITUTION_ALIASES: dict[str, tuple[str, ...]] = {
+    "tcdd": ("devlet demiryolları", "tcdd"),
+    "sgk": ("sosyal güvenlik kurumu", "sgk"),
+    "gib": ("gelir idaresi başkanlığı", "gib"),
+    "meb": ("milli eğitim bakanlığı", "millî eğitim bakanlığı"),
+    "dsi": ("devlet su işleri", "dsi"),
+    "ogm": ("orman genel müdürlüğü",),
+    "kgm": ("karayolları genel müdürlüğü",),
+    "egm": ("emniyet genel müdürlüğü",),
+    "iski": ("istanbul su ve kanalizasyon", "iski"),
+    "tubitak": ("bilimsel ve teknolojik araştırma kurumu", "tübitak"),
+    "yokak": ("yükseköğretim kalite kurulu", "yökak"),
+    "tpao": ("türkiye petrolleri", "tpao"),
+    "dhmi": ("devlet hava meydanları", "dhmi"),
+    "mke": ("makine ve kimya endüstrisi", "mke"),
+    "hsk": ("hakimler ve savcılar kurulu", "hâkimler ve savcılar kurulu"),
+    "afad": ("afet ve acil durum", "afad"),
+    "tuik": ("türkiye istatistik kurumu", "tüik"),
+    "btk": ("bilgi teknolojileri ve iletişim", "btk"),
+    "rtuk": ("radyo ve televizyon üst kurulu", "rtük"),
+    "epdk": ("enerji piyasası düzenleme", "epdk"),
+    "spk": ("sermaye piyasası kurulu", "spk"),
+    "bddk": ("bankacılık düzenleme ve denetleme", "bddk"),
+    "msb": ("milli savunma bakanlığı", "millî savunma bakanlığı"),
+    "ttk": ("türkiye taşkömürü", "ttk"),
+    "tki": ("türkiye kömür işletmeleri", "tki"),
+    "eti maden": ("eti maden",),
+}
+
+_ASCII_TR_MAP = str.maketrans(
+    "çğıöşüâîû",
+    "cgiosuaiu",
+)
+
+
+def _fold_ascii_tr(text: str) -> str:
+    return normalize_tr(text).translate(_ASCII_TR_MAP)
+
+
+def _matches_institution_query(institution_name: str, query: str) -> bool:
+    """Match institution name against Turkish query or known public agency abbreviation."""
+    norm_q = normalize_tr(query)
+    if not norm_q:
+        return False
+    inst_n = normalize_tr(institution_name or "")
+    inst_ascii = _fold_ascii_tr(institution_name or "")
+    q_ascii = _fold_ascii_tr(query)
+
+    candidates = [norm_q]
+    if q_ascii in INSTITUTION_ALIASES:
+        candidates.extend(normalize_tr(alias) for alias in INSTITUTION_ALIASES[q_ascii])
+
+    for cand in candidates:
+        if cand in inst_n:
+            return True
+        cand_ascii = _fold_ascii_tr(cand)
+        if cand_ascii and cand_ascii in inst_ascii:
+            return True
+        tokens = [tok for tok in cand.split() if len(tok) >= 2]
+        if len(tokens) >= 2 and all(tok in inst_n for tok in tokens):
+            return True
+    return False
+
 
 def _parse_raw_meta(job: Job) -> dict[str, Any]:
     if not job.raw_data:
@@ -131,7 +194,7 @@ def analyze_sbb_database(
 
         if year is not None and yr != year:
             continue
-        if norm_inst_q and norm_inst_q not in normalize_tr(j.institution or ""):
+        if norm_inst_q and not _matches_institution_query(j.institution or "", institution_query or ""):
             continue
 
         filtered_jobs += 1
@@ -249,10 +312,8 @@ def get_institution_history(
     all_jobs = repo.list_all_jobs(include_quarantined=False)
 
     matched: list[Job] = []
-    q_tokens = [tok for tok in norm_q.split() if len(tok) >= 2]
     for j in all_jobs:
-        inst_n = normalize_tr(j.institution or "")
-        if norm_q in inst_n or (q_tokens and all(tok in inst_n for tok in q_tokens)):
+        if _matches_institution_query(j.institution or "", query):
             matched.append(j)
 
     if not matched:

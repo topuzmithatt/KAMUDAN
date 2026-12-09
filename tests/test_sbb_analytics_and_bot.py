@@ -242,3 +242,68 @@ async def test_telegram_analiz_and_kurum_handlers_and_registration(tmp_path: Pat
     assert "analiz" in registered_cmds
     assert "kurum" in registered_cmds
 
+
+@pytest.mark.asyncio
+async def test_kurum_abbreviation_aliases_turkish_case_insensitive(tmp_path: Path, capsys) -> None:
+    db_file = _seed_analytics_db(tmp_path)
+    repo = JobRepository(db_file)
+    repo.upsert_job(
+        Job(
+            source_job_id="sbb:TCDD01",
+            title="3 MÜFETTİŞ YARDIMCISI ALACAK",
+            institution="T.C.DEVLET DEMİRYOLLARI İŞLETMESİ GENEL MÜDÜRLÜĞÜ",
+            application_start="2026-12-08T00:00:00",
+            application_end="2027-01-08T23:59:00",
+            link="https://kamuilan.sbb.gov.tr/ilanDetay.aspx?kod=TCDD01",
+            source_hash="htcdd",
+            raw_data=json.dumps({"source": "sbb_kamuilan", "is_active": True}),
+            ilan_turu="SBB Kamu İlanı",
+        ),
+        [
+            JobPosition(
+                source_position_id="sbb:TCDD01:p0",
+                title="3 MÜFETTİŞ YARDIMCISI ALACAK",
+                education_level="lisans",
+                kpss_type="P48",
+                kpss_min_score=70.0,
+            )
+        ],
+    )
+    repo.upsert_job(
+        Job(
+            source_job_id="sbb:GIB01",
+            title="40 DEVLET GELİR UZMAN YARDIMCISI ALACAK",
+            institution="GELİR İDARESİ BAŞKANLIĞI",
+            application_start="2027-01-11T00:00:00",
+            application_end="2027-01-20T23:59:00",
+            link="https://kamuilan.sbb.gov.tr/ilanDetay.aspx?kod=GIB01",
+            source_hash="hgib",
+            raw_data=json.dumps({"source": "sbb_kamuilan", "is_active": True}),
+            ilan_turu="SBB Kamu İlanı",
+        ),
+        [JobPosition(source_position_id="sbb:GIB01:p0", title="Devlet Gelir Uzman Yrd.")],
+    )
+
+    # TCDD uppercase & lowercase
+    for q in ("TCDD", "tcdd", "GİB", "gib"):
+        h = get_institution_history(q, db_path=db_file)
+        assert h["found"] is True, f"Alias {q} should match"
+        assert h["active_count"] == 1
+
+    # CLI sbb-analiz --kurum TCDD
+    rc = cli_main(["sbb-analiz", "--db", db_file, "--kurum", "TCDD"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "DEVLET DEMİRYOLLARI" in out
+
+    # Telegram /kurum TCDD
+    msg = MagicMock()
+    msg.reply_text = AsyncMock()
+    await kurum_command(
+        SimpleNamespace(effective_message=msg, callback_query=None),
+        SimpleNamespace(args=["TCDD"]),
+        db_path=db_file,
+    )
+    assert "DEVLET DEMİRYOLLARI" in msg.reply_text.call_args.args[0]
+
+
