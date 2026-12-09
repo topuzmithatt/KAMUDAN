@@ -67,6 +67,14 @@ ILAN_URL_TEMPLATE: str = os.getenv(
     "ILAN_URL_TEMPLATE", "https://kariyerkapisi.gov.tr/Ilanlar/UyeIlanDetay?i={guid}"
 ).strip()
 
+# Built-in SBB PDF WebView Server (opens SBB PDFs directly in browser/WebView without chat file spam)
+PDF_SERVER_ENABLED: bool = os.getenv("PDF_SERVER_ENABLED", "true").lower() in ("true", "1", "yes")
+PDF_SERVER_HOST: str = os.getenv("PDF_SERVER_HOST", "127.0.0.1").strip() or "127.0.0.1"
+PDF_SERVER_PORT: int = int(os.getenv("PDF_SERVER_PORT", "8765"))
+# Public HTTPS base URL for production/phone access (e.g. https://pdf.example.com or Cloudflare Tunnel URL).
+# When left empty and PDF_SERVER_ENABLED=true, bot automatically binds http://127.0.0.1:<PDF_SERVER_PORT> locally.
+SBB_PDF_BASE_URL: str = os.getenv("SBB_PDF_BASE_URL", "").strip().rstrip("/")
+
 # KPSS Year Configuration
 MIN_KPSS_YEAR: int = int(os.getenv("MIN_KPSS_YEAR", "2000"))
 

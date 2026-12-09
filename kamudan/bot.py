@@ -186,13 +186,34 @@ def build_application(
     do_fetch_live = AUTO_FETCH_LIVE if fetch_live is None else fetch_live
 
     async def _post_init(application: Application) -> None:
-        from kamudan.handlers.ilanlar_handler import set_bot_username
+        from kamudan.config import (
+            PDF_SERVER_ENABLED,
+            PDF_SERVER_HOST,
+            PDF_SERVER_PORT,
+            SBB_PDF_BASE_URL,
+        )
+        from kamudan.handlers.ilanlar_handler import set_bot_username, set_pdf_base_url
+        from kamudan.services.pdf_server import SbbPdfServer
 
         try:
             me = await application.bot.get_me()
             set_bot_username(getattr(me, "username", None))
         except Exception as exc:
             logger.warning("Bot kullanıcı adı alınamadı: %s", exc)
+
+        if PDF_SERVER_ENABLED:
+            try:
+                pdf_srv = SbbPdfServer(host=PDF_SERVER_HOST, port=PDF_SERVER_PORT)
+                local_url = pdf_srv.start()
+                application.bot_data["_pdf_server"] = pdf_srv
+                set_pdf_base_url(SBB_PDF_BASE_URL or local_url)
+            except Exception as exc:
+                logger.warning("SBB PDF sunucusu başlatılamadı: %s", exc)
+                if SBB_PDF_BASE_URL:
+                    set_pdf_base_url(SBB_PDF_BASE_URL)
+        elif SBB_PDF_BASE_URL:
+            set_pdf_base_url(SBB_PDF_BASE_URL)
+
         await _register_bot_commands(application)
         if auto_notify:
             application.bot_data["_auto_notify_task"] = asyncio.create_task(
@@ -204,6 +225,12 @@ def build_application(
             )
 
     async def _post_shutdown(application: Application) -> None:
+        from kamudan.handlers.ilanlar_handler import set_pdf_base_url
+
+        pdf_srv = application.bot_data.pop("_pdf_server", None)
+        if pdf_srv is not None:
+            pdf_srv.stop()
+        set_pdf_base_url(None)
         task = application.bot_data.pop("_auto_notify_task", None)
         if task and not task.done():
             task.cancel()

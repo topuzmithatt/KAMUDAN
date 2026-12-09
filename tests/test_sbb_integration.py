@@ -1154,6 +1154,106 @@ async def test_sbb_browser_safe_link_and_inchat_pdf_delivery(tmp_path: Path, mon
         set_bot_username(None)
 
 
+def test_embedded_sbb_pdf_server_serves_webview_and_inline_pdf(tmp_path: Path) -> None:
+    """Built-in SbbPdfServer serves /view/<id> (PDF.js viewer) and /pdf/<id>.pdf inline, rejecting non-SBB/unknown IDs."""
+    from kamudan.handlers.ilanlar_handler import browser_safe_ilan_link, format_position_card, set_pdf_base_url
+    from kamudan.models import MatchResult
+    from kamudan.services.pdf_server import SbbPdfServer
+
+    db_file = tmp_path / "pdf_srv.sqlite3"
+    _init_db_with_quals(db_file)
+    cache_root = tmp_path / "raw_cache"
+    sess_dir = cache_root / "sbb_tam_20261209-130000"
+    sess_dir.mkdir(parents=True)
+    fake_pdf = b"%PDF-1.4\n% Live WebView Test PDF\n" + (b"X" * 800)
+    (sess_dir / "ilan_007.pdf").write_bytes(fake_pdf)
+    (sess_dir / "manifest.json").write_text(
+        json.dumps(
+            {
+                "unique_downloaded": [
+                    {
+                        "kod": "VIEWKOD7",
+                        "institution": "EYYÜBİYE BELEDİYE BAŞKANLIĞI",
+                        "title": "9 MEMUR ALACAK",
+                        "pdf_file": "ilan_007.pdf",
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    repo = JobRepository(str(db_file))
+    sbb_job, _ = repo.upsert_job(
+        Job(
+            source_job_id="sbb:VIEWKOD7",
+            title="9 MEMUR ALACAK",
+            institution="EYYÜBİYE BELEDİYE BAŞKANLIĞI",
+            application_end="2026-12-20T23:59:00",
+            link="https://kamuilan.sbb.gov.tr/ilanDetay.aspx?kod=VIEWKOD7",
+            apply_url="https://www.eyyubiye.bel.tr",
+            source_hash="h_v7",
+            raw_data=json.dumps({"source": "sbb_kamuilan", "is_active": True, "sbb_kod": "VIEWKOD7"}),
+        ),
+        [JobPosition(source_position_id="sbb:VIEWKOD7:p0", title="Zabıta Memuru", general_conditions="{}")],
+    )
+    kk_job, _ = repo.upsert_job(
+        Job(
+            source_job_id="kk-non-sbb-1",
+            title="TEKNİKER",
+            institution="ÖRNEK KURUM",
+            application_end="2026-12-20T23:59:00",
+            link="https://kariyerkapisi.gov.tr/Ilanlar/UyeIlanDetay?i=kk-non-sbb-1",
+            source_hash="h_kk7",
+            raw_data=json.dumps({"source": "kariyer_kapisi"}),
+        ),
+        [JobPosition(source_position_id="kk-non-sbb-1:p0", title="Tekniker", general_conditions="{}")],
+    )
+
+    srv = SbbPdfServer(db_path=db_file, cache_root=cache_root, host="127.0.0.1", port=0)
+    base_url = srv.start()
+    set_pdf_base_url(base_url)
+    try:
+        # 1. Card link uses /view/<id> (NOT t.me/?start, NOT kamudan 404 URL)
+        safe_u, safe_l = browser_safe_ilan_link(sbb_job, sbb_job.link or "", short_label=True)
+        assert safe_u == f"{base_url}/view/{sbb_job.id}"
+        assert safe_l == "İlan"
+        card = format_position_card(
+            sbb_job,
+            sbb_job.positions[0],
+            MatchResult(status=MatchingStatus.ESLESIYOR, position_title="Zabıta Memuru"),
+            index_on_page=1,
+            compact=True,
+        )
+        assert f'href="{base_url}/view/{sbb_job.id}">İlan</a>' in card
+        assert 'href="https://www.eyyubiye.bel.tr">Başvuru</a>' in card
+        assert "t.me/" not in card
+
+        # 2. /health, /view/<id>, and /pdf/<id>.pdf work cleanly
+        r_health = httpx.get(f"{base_url}/health", timeout=5)
+        assert r_health.status_code == 200
+
+        r_view = httpx.get(f"{base_url}/view/{sbb_job.id}", timeout=5)
+        assert r_view.status_code == 200
+        assert "Eyyübiye Belediye Başkanlığı" in r_view.text
+        assert f"/pdf/{sbb_job.id}.pdf" in r_view.text
+        assert "https://www.eyyubiye.bel.tr" in r_view.text
+
+        r_pdf = httpx.get(f"{base_url}/pdf/{sbb_job.id}.pdf", timeout=5)
+        assert r_pdf.status_code == 200
+        assert r_pdf.headers.get("content-type") == "application/pdf"
+        assert "inline" in (r_pdf.headers.get("content-disposition") or "")
+        assert r_pdf.content == fake_pdf
+
+        # 3. Security: non-SBB job IDs and unknown IDs strictly return 404
+        assert httpx.get(f"{base_url}/pdf/{kk_job.id}.pdf", timeout=5).status_code == 404
+        assert httpx.get(f"{base_url}/view/999999", timeout=5).status_code == 404
+    finally:
+        set_pdf_base_url(None)
+        srv.stop()
+
+
 
 
 

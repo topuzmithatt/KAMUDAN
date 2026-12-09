@@ -652,10 +652,11 @@ def extract_job_links_and_meta(job: Job) -> tuple[str, str | None, str | None, s
 
 SBB_PORTAL_HOME = "https://kamuilan.sbb.gov.tr/"
 _BOT_USERNAME: str | None = None
+_PDF_BASE_URL: str | None = None
 
 
 def set_bot_username(username: str | None) -> None:
-    """Cache the running Telegram bot username for SBB PDF deep links (t.me/<bot>?start=pdf_<id>)."""
+    """Cache the running Telegram bot username for fallback SBB PDF deep links."""
     global _BOT_USERNAME
     cleaned = (username or "").strip().lstrip("@")
     _BOT_USERNAME = cleaned or None
@@ -664,6 +665,23 @@ def set_bot_username(username: str | None) -> None:
 def get_bot_username() -> str | None:
     """Return the cached Telegram bot username if known."""
     return _BOT_USERNAME
+
+
+def set_pdf_base_url(base_url: str | None) -> None:
+    """Set runtime base URL of the built-in SBB PDF WebView server (e.g. https://pdf.domain.com or http://127.0.0.1:8765)."""
+    global _PDF_BASE_URL
+    cleaned = (base_url or "").strip().rstrip("/")
+    _PDF_BASE_URL = cleaned or None
+
+
+def get_pdf_base_url() -> str | None:
+    """Return active SBB PDF WebView base URL (runtime override or config.SBB_PDF_BASE_URL)."""
+    if _PDF_BASE_URL:
+        return _PDF_BASE_URL
+    from kamudan import config
+
+    env_val = str(getattr(config, "SBB_PDF_BASE_URL", "") or "").strip().rstrip("/")
+    return env_val or None
 
 
 def is_sbb_job(job: Job) -> bool:
@@ -684,12 +702,16 @@ def browser_safe_ilan_link(
 ) -> tuple[str | None, str]:
     """Return a browser-safe (url, label) pair for Telegram HTML links.
 
-    - Kariyer Kapısı: points directly to the official IlanDetay web page ('İlan' / 'İlan Sayfası').
-    - SBB Kamu İlan: returns a Telegram deep link (`https://t.me/<bot>?start=pdf_<job.id>`)
-      labeled 'İlan'; clicking it delivers the official PDF immediately and auto-deletes
-      the incoming /start command so chat stays spotless.
+    - Kariyer Kapısı: points directly to the official UyeIlanDetay page ('İlan' / 'İlan Sayfası').
+    - SBB Kamu İlan:
+      1. Primary: points directly to `{SBB_PDF_BASE_URL}/view/{job.id}` so clicking 'İlan'
+         opens the official PDF inline in the browser / Telegram WebView with ZERO chat messages.
+      2. Fallback (when PDF server is disabled): `https://t.me/<bot>?start=pdf_<job.id>`.
     """
     if is_sbb_job(job):
+        pdf_base = get_pdf_base_url()
+        if pdf_base and job.id is not None:
+            return f"{pdf_base}/view/{job.id}", "İlan"
         uname = (bot_username or _BOT_USERNAME or "").strip().lstrip("@")
         if uname and job.id is not None:
             return f"https://t.me/{uname}?start=pdf_{job.id}", "İlan"
