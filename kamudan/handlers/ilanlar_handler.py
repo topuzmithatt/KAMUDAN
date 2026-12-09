@@ -680,11 +680,14 @@ def browser_safe_ilan_link(
     """Return a browser-safe (url, label) pair for Telegram HTML links.
 
     - Kariyer Kapısı: points directly to the official IlanDetay web page ('İlan' / 'İlan Sayfası').
-    - SBB Kamu İlan: returns (None, 'İlan') — NEVER links to Referer-gated 404 URLs,
-      the SBB portal homepage, or /start deep-links; official SBB PDFs are delivered
-      cleanly via the callback button inside 🔍 Detay / notifications without any /start message.
+    - SBB Kamu İlan: returns a Telegram deep link (`https://t.me/<bot>?start=pdf_<job.id>`)
+      labeled 'İlan'; clicking it delivers the official PDF immediately and auto-deletes
+      the incoming /start command so chat stays spotless.
     """
     if is_sbb_job(job):
+        uname = (bot_username or _BOT_USERNAME or "").strip().lstrip("@")
+        if uname and job.id is not None:
+            return f"https://t.me/{uname}?start=pdf_{job.id}", "İlan"
         return None, "İlan"
     return ilan_sayfasi_url, ("İlan" if short_label else "İlan Sayfası")
 
@@ -2049,6 +2052,15 @@ async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT
         await query.answer()
         return
 
+    if prefix == "ilan_del":
+        await query.answer()
+        if query.message:
+            try:
+                await query.message.delete()
+            except Exception:
+                pass
+        return
+
     if prefix == "ilan_clrq":
         await query.answer("Arama filtresi temizlendi.")
         if hasattr(context, "user_data") and isinstance(context.user_data, dict):
@@ -2103,6 +2115,9 @@ async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT
                 filename=filename,
                 caption="\n".join(cap_lines)[:1024],
                 parse_mode="HTML",
+                reply_markup=InlineKeyboardMarkup(
+                    [[InlineKeyboardButton("✖️ Kapat", callback_data=f"ilan_del:{target_user_id}")]]
+                ),
             )
         elif query.message:
             await query.message.reply_text(

@@ -1085,7 +1085,7 @@ async def test_sbb_browser_safe_link_and_inchat_pdf_delivery(tmp_path: Path, mon
     set_bot_username("Kamudan_Bot")
     try:
         safe_url, safe_lbl = browser_safe_ilan_link(saved_job, saved_job.link or "", short_label=True)
-        assert safe_url is None
+        assert safe_url == f"https://t.me/Kamudan_Bot?start=pdf_{saved_job.id}"
         assert safe_lbl == "İlan"
 
         compact_card = format_position_card(
@@ -1096,16 +1096,47 @@ async def test_sbb_browser_safe_link_and_inchat_pdf_delivery(tmp_path: Path, mon
             compact=True,
         )
         assert "kamuilan.sbb.gov.tr" not in compact_card
-        assert "t.me/" not in compact_card
         assert "SBB Portal" not in compact_card
         assert "e-Devlet" not in compact_card
+        assert f'href="https://t.me/Kamudan_Bot?start=pdf_{saved_job.id}">İlan</a>' in compact_card
         assert 'href="https://kariyerkapisi.gov.tr/isealim">Başvuru</a>' in compact_card
 
         pdf_data, fname = fetch_sbb_pdf_bytes(saved_job, cache_root=cache_root)
         assert pdf_data == fake_pdf
         assert fname.endswith(".pdf")
 
-        # Detail view callback button delivers PDF cleanly without any /start message
+        # Clicking 'İlan' triggers /start pdf_<id> -> auto-deletes /start message & sends PDF with ✖️ Kapat button
+        upd_start = MagicMock()
+        upd_start.effective_user = MagicMock(id=9901, username="tester", first_name="Test", last_name="")
+        upd_start.effective_chat = MagicMock(id=9901)
+        upd_start.message = MagicMock()
+        upd_start.message.delete = AsyncMock()
+        upd_start.message.reply_document = AsyncMock()
+        upd_start.message.reply_text = AsyncMock()
+        ctx_start = MagicMock()
+        ctx_start.args = [f"pdf_{saved_job.id}"]
+        ctx_start.bot = MagicMock()
+        ctx_start.bot.send_document = AsyncMock()
+        ctx_start.bot.send_message = AsyncMock()
+        await start_command(upd_start, ctx_start)
+        upd_start.message.delete.assert_awaited_once()
+        ctx_start.bot.send_document.assert_awaited_once()
+        assert ctx_start.bot.send_document.call_args.kwargs["document"].read() == fake_pdf
+        close_kb = ctx_start.bot.send_document.call_args.kwargs["reply_markup"]
+        assert close_kb.inline_keyboard[0][0].callback_data == "ilan_del:9901"
+
+        # Clicking ✖️ Kapat deletes the PDF message cleanly
+        upd_del = MagicMock()
+        upd_del.effective_user = MagicMock(id=9901)
+        upd_del.callback_query = MagicMock()
+        upd_del.callback_query.data = "ilan_del:9901"
+        upd_del.callback_query.answer = AsyncMock()
+        upd_del.callback_query.message = MagicMock()
+        upd_del.callback_query.message.delete = AsyncMock()
+        await ilanlar_callback_handler(upd_del, MagicMock())
+        upd_del.callback_query.message.delete.assert_awaited_once()
+
+        # Detail view callback button also delivers PDF cleanly
         upd = MagicMock()
         upd.effective_user = MagicMock(id=9901)
         upd.callback_query = MagicMock()

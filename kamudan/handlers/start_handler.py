@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime
 import html
 import io
 import logging
 import re
-from telegram import Update
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
 from kamudan.config import EDUCATION_LEVELS
@@ -124,20 +125,32 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     if not user:
         return
 
-    # Deep link: /start pdf_<job_id> -> send official SBB PDF directly without greeting menu
+    # Deep link: /start pdf_<job_id> -> delete the /start command message immediately and send official SBB PDF cleanly
     args = getattr(context, "args", None) or []
     if args and update.message:
         m_pdf = re.fullmatch(r"pdf_(\d+)", str(args[0]).strip())
         if m_pdf:
+            # Remove the user's /start message from chat so it never clutters the conversation
+            with contextlib.suppress(Exception):
+                await update.message.delete()
+
             job_id_target = int(m_pdf.group(1))
             target_job = None
             for j in JobRepository().list_all_jobs(include_quarantined=False):
                 if j.id == job_id_target:
                     target_job = j
                     break
+
+            chat_id = update.effective_chat.id if update.effective_chat else user.id
+            bot = getattr(context, "bot", None)
+
             if not target_job:
-                await update.message.reply_text("⚠️ İlgili ilan bulunamadı veya kaldırılmış.")
+                if bot and hasattr(bot, "send_message"):
+                    await bot.send_message(chat_id=chat_id, text="⚠️ İlgili ilan bulunamadı veya kaldırılmış.")
+                else:
+                    await update.message.reply_text("⚠️ İlgili ilan bulunamadı veya kaldırılmış.")
                 return
+
             pdf_bytes, filename = await asyncio.to_thread(fetch_sbb_pdf_bytes, target_job)
             if pdf_bytes:
                 _, basv_u, edev_u, _ = extract_job_links_and_meta(target_job)
@@ -148,17 +161,32 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
                 ]
                 if apply_u:
                     cap_lines.append(f'🔗 <a href="{html.escape(apply_u, quote=True)}">Başvuru</a>')
-                await update.message.reply_document(
-                    document=io.BytesIO(pdf_bytes),
-                    filename=filename,
-                    caption="\n".join(cap_lines)[:1024],
-                    parse_mode="HTML",
+                close_markup = InlineKeyboardMarkup(
+                    [[InlineKeyboardButton("✖️ Kapat", callback_data=f"ilan_del:{user.id}")]]
                 )
+                if bot and hasattr(bot, "send_document"):
+                    await bot.send_document(
+                        chat_id=chat_id,
+                        document=io.BytesIO(pdf_bytes),
+                        filename=filename,
+                        caption="\n".join(cap_lines)[:1024],
+                        parse_mode="HTML",
+                        reply_markup=close_markup,
+                    )
+                else:
+                    await update.message.reply_document(
+                        document=io.BytesIO(pdf_bytes),
+                        filename=filename,
+                        caption="\n".join(cap_lines)[:1024],
+                        parse_mode="HTML",
+                        reply_markup=close_markup,
+                    )
             else:
-                await update.message.reply_text(
-                    f"⚠️ <b>{html.escape(_pretty_institution(target_job.institution))}</b> ilanının PDF dosyasına şu an ulaşılamıyor.",
-                    parse_mode="HTML",
-                )
+                err_txt = f"⚠️ <b>{html.escape(_pretty_institution(target_job.institution))}</b> ilanının PDF dosyasına şu an ulaşılamıyor."
+                if bot and hasattr(bot, "send_message"):
+                    await bot.send_message(chat_id=chat_id, text=err_txt, parse_mode="HTML")
+                else:
+                    await update.message.reply_text(err_txt, parse_mode="HTML")
             return
 
     user_repo = UserRepository()
