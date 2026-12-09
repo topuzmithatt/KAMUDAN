@@ -470,7 +470,7 @@ a:hover {
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .job-row {
@@ -483,8 +483,17 @@ a:hover {
   transition: background-color 0.1s ease;
 }
 
+.job-row:first-child {
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
 .job-row:last-child {
   border-bottom: none;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
+.job-row:only-child {
+  border-radius: var(--radius-md);
 }
 
 .job-row:hover {
@@ -524,6 +533,78 @@ a:hover {
   gap: 6px 14px;
   font-size: 12.5px;
   color: var(--text-muted);
+}
+
+/* ---------------- City List Popover (Hover + Tap) ---------------- */
+
+.city-popover-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.city-trigger {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+}
+
+.city-trigger:hover {
+  color: var(--accent-hover);
+}
+
+.city-popover {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 50;
+  min-width: 220px;
+  max-width: min(360px, calc(100vw - 40px));
+  padding: 8px 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-subtle);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  line-height: 1.45;
+  white-space: normal;
+  text-align: left;
+}
+
+.city-popover-title {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 3px;
+}
+
+.city-popover-list {
+  display: block;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+@media (hover: hover) {
+  .city-popover-wrap:hover .city-popover,
+  .city-popover-wrap:focus-within .city-popover {
+    display: block;
+  }
+}
+
+.city-popover-wrap.is-open .city-popover {
+  display: block;
 }
 
 .job-row-note {

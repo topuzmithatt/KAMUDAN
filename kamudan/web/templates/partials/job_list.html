@@ -36,7 +36,7 @@
         class="job-row"
         data-job-id="{{ item.job_id }}"
         data-ak="{{ item.action_key }}"
-        onclick="if(!event.target.closest('a,button')){window.Kamudan.openDrawer(this.dataset.jobId, this.dataset.ak);}"
+        onclick="if(!event.target.closest('a,button,.city-popover-wrap')){window.Kamudan.openDrawer(this.dataset.jobId, this.dataset.ak);}"
       >
         <div class="job-row-main">
           <div class="job-row-top">
@@ -73,7 +73,17 @@
           </div>
 
           <div class="job-row-meta tabular">
-            <span>{{ item.city_compact }}</span>
+            {% if item.city_has_more %}
+              <span class="city-popover-wrap">
+                <button type="button" class="city-trigger" aria-expanded="false">{{ item.city_compact }}</button>
+                <span class="city-popover" role="tooltip">
+                  <span class="city-popover-title">İlan İlleri ({{ item.city_list | length }})</span>
+                  <span class="city-popover-list">{{ item.city_list | join(', ') }}</span>
+                </span>
+              </span>
+            {% else %}
+              <span>{{ item.city_compact }}</span>
+            {% endif %}
             {% if item.quota is not none %}
               <span>Kontenjan: {{ item.quota }}</span>
             {% endif %}

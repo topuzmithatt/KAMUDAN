@@ -34,7 +34,7 @@
       {% if urgent_items %}
         <div class="job-list">
           {% for item in urgent_items %}
-            <article class="job-row" data-job-id="{{ item.job_id }}" data-ak="{{ item.action_key }}" onclick="if(!event.target.closest('a,button')){window.Kamudan.openDrawer(this.dataset.jobId, this.dataset.ak);}">
+            <article class="job-row" data-job-id="{{ item.job_id }}" data-ak="{{ item.action_key }}" onclick="if(!event.target.closest('a,button,.city-popover-wrap')){window.Kamudan.openDrawer(this.dataset.jobId, this.dataset.ak);}">
               <div class="job-row-main">
                 <div class="job-row-top">
                   <span class="badge badge-unmatched">Acil</span>
@@ -44,7 +44,17 @@
                 <h3 class="job-row-title">{{ item.title }}</h3>
                 <div class="job-row-inst">{{ item.institution }}</div>
                 <div class="job-row-meta tabular">
-                  <span>{{ item.city_compact }}</span>
+                  {% if item.city_has_more %}
+                    <span class="city-popover-wrap">
+                      <button type="button" class="city-trigger" aria-expanded="false">{{ item.city_compact }}</button>
+                      <span class="city-popover" role="tooltip">
+                        <span class="city-popover-title">İlan İlleri ({{ item.city_list | length }})</span>
+                        <span class="city-popover-list">{{ item.city_list | join(', ') }}</span>
+                      </span>
+                    </span>
+                  {% else %}
+                    <span>{{ item.city_compact }}</span>
+                  {% endif %}
                   {% if item.quota is not none %}<span>Kontenjan: {{ item.quota }}</span>{% endif %}
                 </div>
               </div>
@@ -69,7 +79,7 @@
       {% if recent_items %}
         <div class="job-list">
           {% for item in recent_items[:15] %}
-            <article class="job-row" data-job-id="{{ item.job_id }}" data-ak="{{ item.action_key }}" onclick="if(!event.target.closest('a,button')){window.Kamudan.openDrawer(this.dataset.jobId, this.dataset.ak);}">
+            <article class="job-row" data-job-id="{{ item.job_id }}" data-ak="{{ item.action_key }}" onclick="if(!event.target.closest('a,button,.city-popover-wrap')){window.Kamudan.openDrawer(this.dataset.jobId, this.dataset.ak);}">
               <div class="job-row-main">
                 <div class="job-row-top">
                   {% if item.status == 'matched' %}<span class="badge badge-matched">Eşleşen</span>{% elif item.status == 'uncertain' %}<span class="badge badge-uncertain">Doğrulanamayan</span>{% endif %}
@@ -78,7 +88,17 @@
                 <h3 class="job-row-title">{{ item.title }}</h3>
                 <div class="job-row-inst">{{ item.institution }}</div>
                 <div class="job-row-meta tabular">
-                  <span>{{ item.city_compact }}</span>
+                  {% if item.city_has_more %}
+                    <span class="city-popover-wrap">
+                      <button type="button" class="city-trigger" aria-expanded="false">{{ item.city_compact }}</button>
+                      <span class="city-popover" role="tooltip">
+                        <span class="city-popover-title">İlan İlleri ({{ item.city_list | length }})</span>
+                        <span class="city-popover-list">{{ item.city_list | join(', ') }}</span>
+                      </span>
+                    </span>
+                  {% else %}
+                    <span>{{ item.city_compact }}</span>
+                  {% endif %}
                   <span>{{ item.education_label }}</span>
                 </div>
               </div>
@@ -103,7 +123,7 @@
       {% if near_miss_items %}
         <div class="job-list">
           {% for item in near_miss_items[:12] %}
-            <article class="job-row" data-job-id="{{ item.job_id }}" data-ak="{{ item.action_key }}" onclick="if(!event.target.closest('a,button')){window.Kamudan.openDrawer(this.dataset.jobId, this.dataset.ak);}">
+            <article class="job-row" data-job-id="{{ item.job_id }}" data-ak="{{ item.action_key }}" onclick="if(!event.target.closest('a,button,.city-popover-wrap')){window.Kamudan.openDrawer(this.dataset.jobId, this.dataset.ak);}">
               <div class="job-row-main">
                 <div class="job-row-top">
                   <span class="badge badge-uncertain">Yakın Fırsat</span>
@@ -172,14 +192,14 @@ document.addEventListener("DOMContentLoaded", function () {
         items
           .slice(0, 15)
           .map((it) =>
-            '<article class="job-row" data-job-id="' + it.job_id + '" data-ak="' + window.Kamudan.esc(it.action_key || "") + '" onclick="if(!event.target.closest(\'a,button\')){window.Kamudan.openDrawer(this.dataset.jobId, this.dataset.ak);}"><div class="job-row-main"><div class="job-row-top">' +
+            '<article class="job-row" data-job-id="' + it.job_id + '" data-ak="' + window.Kamudan.esc(it.action_key || "") + '" onclick="if(!event.target.closest(\'a,button,.city-popover-wrap\')){window.Kamudan.openDrawer(this.dataset.jobId, this.dataset.ak);}"><div class="job-row-main"><div class="job-row-top">' +
             (isNear ? '<span class="badge badge-uncertain">Yakın Fırsat</span>' : '<span class="badge badge-matched">Eşleşen</span>') +
             ' <span class="badge">' + window.Kamudan.esc(it.source_label) + "</span></div>" +
             '<h3 class="job-row-title">' + window.Kamudan.esc(it.title) + "</h3>" +
             '<div class="job-row-inst">' + window.Kamudan.esc(it.institution) + "</div>" +
             (isNear && it.near_miss_reasons && it.near_miss_reasons.length
               ? '<div class="job-row-warn">' + window.Kamudan.esc(it.near_miss_reasons.join(" · ")) + "</div>"
-              : '<div class="job-row-meta tabular"><span>' + window.Kamudan.esc(it.city_compact) + "</span></div>") +
+              : '<div class="job-row-meta tabular">' + window.Kamudan.renderCityHtml(it) + "</div>") +
             '</div><div class="job-row-side"><div class="deadline-pill' + (it.is_urgent ? " urgent" : "") + '">' +
             window.Kamudan.esc(it.deadline_short) +
             '</div><div class="job-row-links">' +

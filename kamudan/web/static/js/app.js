@@ -432,6 +432,53 @@
     });
   }
 
+  function renderCityHtml(item) {
+    if (item && item.city_has_more && Array.isArray(item.city_list) && item.city_list.length) {
+      return (
+        '<span class="city-popover-wrap">' +
+        '<button type="button" class="city-trigger" aria-expanded="false">' +
+        esc(item.city_compact) +
+        "</button>" +
+        '<span class="city-popover" role="tooltip">' +
+        '<span class="city-popover-title">İlan İlleri (' +
+        item.city_list.length +
+        ")</span>" +
+        '<span class="city-popover-list">' +
+        esc(item.city_list.join(", ")) +
+        "</span></span></span>"
+      );
+    }
+    return "<span>" + esc((item && item.city_compact) || "") + "</span>";
+  }
+
+  function closeAllCityPopovers(exceptWrap) {
+    document.querySelectorAll(".city-popover-wrap.is-open").forEach(function (w) {
+      if (w === exceptWrap) return;
+      w.classList.remove("is-open");
+      const btn = w.querySelector(".city-trigger");
+      if (btn) btn.setAttribute("aria-expanded", "false");
+    });
+  }
+
+  function initCityPopovers() {
+    document.addEventListener("click", function (ev) {
+      const trigger = ev.target && ev.target.closest ? ev.target.closest(".city-trigger") : null;
+      if (trigger) {
+        ev.stopPropagation();
+        const wrap = trigger.closest(".city-popover-wrap");
+        if (!wrap) return;
+        const willOpen = !wrap.classList.contains("is-open");
+        closeAllCityPopovers(wrap);
+        wrap.classList.toggle("is-open", willOpen);
+        trigger.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        return;
+      }
+      if (!ev.target || !ev.target.closest || !ev.target.closest(".city-popover-wrap")) {
+        closeAllCityPopovers(null);
+      }
+    });
+  }
+
   function initDrawer() {
     const backdrop = document.getElementById("drawer-backdrop");
     const closeBtn = document.getElementById("drawer-close-btn");
@@ -440,6 +487,7 @@
     document.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape") {
         closeDrawer();
+        closeAllCityPopovers(null);
         const modal = document.getElementById("telegram-modal");
         if (modal) modal.classList.remove("open");
       }
@@ -461,11 +509,13 @@
     renderStatusBadge,
     renderPositionCards,
     bindPositionHandlers,
+    renderCityHtml,
   };
 
   document.addEventListener("DOMContentLoaded", function () {
     initTheme();
     initDrawer();
+    initCityPopovers();
   });
 })();
 

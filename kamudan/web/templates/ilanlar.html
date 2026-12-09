@@ -218,7 +218,7 @@
 
         const detailHref = "/ilan/" + item.job_id + (item.action_key ? "?pos=" + encodeURIComponent(item.action_key) : "");
         html +=
-          '<article class="job-row" data-job-id="' + item.job_id + '" data-ak="' + window.Kamudan.esc(item.action_key || "") + '" onclick="if(!event.target.closest(\'a,button\')){window.Kamudan.openDrawer(this.dataset.jobId, this.dataset.ak);}">' +
+          '<article class="job-row" data-job-id="' + item.job_id + '" data-ak="' + window.Kamudan.esc(item.action_key || "") + '" onclick="if(!event.target.closest(\'a,button,.city-popover-wrap\')){window.Kamudan.openDrawer(this.dataset.jobId, this.dataset.ak);}">' +
           '<div class="job-row-main">' +
           '<div class="job-row-top">' + badges + "</div>" +
           '<h2 class="job-row-title"><a href="' + detailHref + '" style="color:inherit;" onclick="event.preventDefault();var r=this.closest(\'.job-row\');window.Kamudan.openDrawer(r.dataset.jobId, r.dataset.ak);">' +
@@ -226,7 +226,7 @@
           '<div class="job-row-inst">' + window.Kamudan.esc(item.institution) +
           (item.ilan_no ? ' · <span class="mono" style="color:var(--text-muted);">' + window.Kamudan.esc(item.ilan_no) + "</span>" : "") +
           "</div>" +
-          '<div class="job-row-meta tabular"><span>' + window.Kamudan.esc(item.city_compact) + "</span>" +
+          '<div class="job-row-meta tabular">' + window.Kamudan.renderCityHtml(item) +
           (item.quota != null ? "<span>Kontenjan: " + item.quota + "</span>" : "") +
           "<span>" + window.Kamudan.esc(item.education_label) + "</span>" + kpssMeta + "</div>" +
           (item.compact_reason ? '<div class="job-row-note">' + window.Kamudan.esc(item.compact_reason) + "</div>" : "") +

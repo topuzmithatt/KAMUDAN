@@ -190,6 +190,16 @@ def serialize_position_item(
     is_urgent = hours_left is not None and 0.0 <= hours_left <= 48.0
 
     crit_list = _compact_critical_warnings(pos)
+    city_full = (pos.city or "").strip() or "Belirtilmemiş"
+    city_compact = _compact_city(pos.city) or city_full
+    city_folded = _fold_turkish(city_full)
+    is_nationwide = any(k in city_folded for k in ("turkiye geneli", "81 il", "tum iller"))
+    city_list = (
+        []
+        if (is_nationwide or city_full.lower() == "belirtilmemiş")
+        else [p.strip() for p in city_full.split(",") if p.strip()]
+    )
+    city_has_more = (not is_nationwide) and len(city_list) > 2
 
     item: dict[str, Any] = {
         "job_id": job.id,
@@ -199,8 +209,10 @@ def serialize_position_item(
         "job_title": clean_display_title(job.title),
         "institution": _pretty_institution(job.institution),
         "institution_raw": job.institution,
-        "city": pos.city or "Belirtilmemiş",
-        "city_compact": _compact_city(pos.city),
+        "city": city_full,
+        "city_compact": city_compact,
+        "city_list": city_list,
+        "city_has_more": city_has_more,
         "quota": pos.quota,
         "education_level": pos.education_level,
         "education_label": EDUCATION_LEVELS.get(pos.education_level or "", pos.education_level or "Belirtilmemiş"),

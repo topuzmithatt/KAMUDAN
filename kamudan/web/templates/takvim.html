@@ -47,7 +47,20 @@
                   <div style="font-weight:600;">
                     <a href="/ilan/{{ item.job_id }}?pos={{ item.action_key | urlencode }}">{{ item.title }}</a>
                   </div>
-                  <div style="font-size:12.5px;color:var(--text-secondary);">{{ item.institution }} · {{ item.city_compact }}</div>
+                  <div style="font-size:12.5px;color:var(--text-secondary);">
+                    {{ item.institution }} ·
+                    {% if item.city_has_more %}
+                      <span class="city-popover-wrap">
+                        <button type="button" class="city-trigger" aria-expanded="false">{{ item.city_compact }}</button>
+                        <span class="city-popover" role="tooltip">
+                          <span class="city-popover-title">İlan İlleri ({{ item.city_list | length }})</span>
+                          <span class="city-popover-list">{{ item.city_list | join(', ') }}</span>
+                        </span>
+                      </span>
+                    {% else %}
+                      <span>{{ item.city_compact }}</span>
+                    {% endif %}
+                  </div>
                 </td>
                 <td class="trk-cell-status">
                   <div style="display:flex;gap:4px;flex-wrap:wrap;">
@@ -135,7 +148,7 @@ document.addEventListener("DOMContentLoaded", function () {
           return (
             "<tr>" +
             '<td class="trk-cell-main"><div style="font-weight:600;"><a href="/ilan/' + it.job_id + '?pos=' + encodeURIComponent(it.action_key || "") + '">' + window.Kamudan.esc(it.title) + "</a></div>" +
-            '<div style="font-size:12.5px;color:var(--text-secondary);">' + window.Kamudan.esc(it.institution) + " · " + window.Kamudan.esc(it.city_compact) + "</div></td>" +
+            '<div style="font-size:12.5px;color:var(--text-secondary);">' + window.Kamudan.esc(it.institution) + " · " + window.Kamudan.renderCityHtml(it) + "</div></td>" +
             '<td class="trk-cell-status"><div style="display:flex;gap:4px;flex-wrap:wrap;">' +
             (isSaved ? '<span class="badge badge-accent">Kaydedildi</span>' : "") +
             (isApplied ? '<span class="badge badge-matched">Başvuruldu</span>' : "") +

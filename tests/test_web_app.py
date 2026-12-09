@@ -419,3 +419,43 @@ def test_critical_warnings_formatted_without_list_brackets(web_env):
     detail_html = client.get(f"/ilan/{jid}").text
     assert "Yaş · Belge/Sertifika" in detail_html
     assert "['Yaş']" not in detail_html
+
+
+def test_city_popover_for_multicity_non_nationwide_jobs(web_env):
+    client, db = web_env
+    repo = JobRepository(db)
+
+    pos_multi = _pos("TEKNİKER ÇOK İLLİ", "kk-cities:multi", ["3249"])
+    pos_multi.city = "ANKARA, İSTANBUL, İZMİR, BURSA"
+    pos_tr = _pos("MEMUR TÜRKİYE GENELİ", "kk-cities:tr", ["3249"])
+    pos_tr.city = "Türkiye Geneli"
+
+    repo.upsert_job(
+        Job(
+            source_job_id="kk-cities",
+            title="ÇOK İLLİ VE TÜRKİYE GENELİ TESTİ",
+            institution="TEST KURUMU",
+            source_hash="kk-cities",
+            raw_data=json.dumps({"source": "kariyer_kapisi"}),
+            application_start=TODAY.isoformat(),
+            application_end=FUTURE,
+        ),
+        [pos_multi, pos_tr],
+    )
+
+    items = client.get("/api/jobs?tab=all&q=TEST").json()["items"]
+    by_ak = {it["action_key"]: it for it in items}
+
+    m = by_ak["kk-cities:multi"]
+    assert m["city_has_more"] is True
+    assert m["city_list"] == ["ANKARA", "İSTANBUL", "İZMİR", "BURSA"]
+    assert m["city_compact"] == "ANKARA, İSTANBUL (+2 il)"
+
+    tr = by_ak["kk-cities:tr"]
+    assert tr["city_has_more"] is False
+    assert tr["city_list"] == []
+
+    home_html = client.get("/").text
+    assert 'class="city-trigger"' in home_html
+    assert "İlan İlleri (4)" in home_html
+    assert "ANKARA, İSTANBUL, İZMİR, BURSA" in home_html
