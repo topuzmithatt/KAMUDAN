@@ -4,7 +4,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PDF_SERVER_ENABLED=true \
     PDF_SERVER_HOST=0.0.0.0 \
-    PDF_SERVER_PORT=8765
+    PDF_SERVER_PORT=8765 \
+    WEB_PORT=8000
 
 WORKDIR /app
 
@@ -12,12 +13,11 @@ COPY requirements.txt pyproject.toml ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY kamudan ./kamudan
-COPY data/nitelik_*.csv data/tr_locations.json ./data/
+COPY data/nitelik_*.csv data/tr_locations.json data/provinces.json ./data/
 
-EXPOSE 8765
+EXPOSE 8000 8765
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=3)" || exit 1
+    CMD python -c "import os, urllib.request; p = os.getenv('HEALTHCHECK_PORT', '8000'); urllib.request.urlopen(f'http://127.0.0.1:{p}/health', timeout=3)" || exit 1
 
 CMD ["python", "-m", "kamudan.bot"]
-

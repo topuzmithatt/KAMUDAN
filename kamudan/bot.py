@@ -51,6 +51,7 @@ from kamudan.handlers.ilanlar_handler import (
 )
 from kamudan.handlers.profile_handler import get_profile_conversation_handler
 from kamudan.handlers.start_handler import start_command
+from kamudan.handlers.web_link_handler import web_command
 from kamudan.logging_config import setup_logging
 from kamudan.services.notification_service import NotificationService
 
@@ -188,6 +189,7 @@ BOT_COMMANDS: list[BotCommand] = [
     BotCommand("not", "Başvuru takip notlarım"),
     BotCommand("durum", "Profil, ek bilgiler ve kara liste"),
     BotCommand("bildirim", "Otomatik bildirim, hatırlatıcı ve bülten"),
+    BotCommand("web", "Web uygulaması hesap eşleme kodu üret"),
     BotCommand("profil", "Yeni profil oluştur / sıfırla"),
     BotCommand("yardim", "Yardım ve komut rehberi"),
     BotCommand("iptal", "Mevcut işlemi iptal et"),
@@ -301,6 +303,7 @@ def build_application(
     app.add_handler(CommandHandler("not", not_command))
     app.add_handler(CommandHandler("bildirim", bildirim_command))
     app.add_handler(CallbackQueryHandler(bildirim_callback_handler, pattern=r"^(?:bildirim:[a-z_]+|menu:bildirim)$"))
+    app.add_handler(CommandHandler("web", web_command))
     app.add_handler(CallbackQueryHandler(start_profil_callback_handler, pattern=r"^start_profil$"))
     app.add_handler(CommandHandler("yardim", help_command))
     app.add_handler(CallbackQueryHandler(help_command, pattern=r"^menu:help$"))

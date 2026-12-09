@@ -549,6 +549,32 @@ python -m kamudan.bot
 
 ---
 
+## 🌐 Web Uygulaması ve Docker ile Çalıştırma
+
+KAMUDAN Web Uygulaması (`kamudan/web/`), mevcut Python/SQLite (şema `v9`) çekirdeğini, `MatchingEngine` eşleştirme motorunu, `SbbAnalyticsService` geçmiş analiz servisini ve gömülü SBB PDF görüntüleyiciyi (`/view/{job_id}`, `/pdf/{job_id}.pdf`) doğrudan yeniden kullanarak Telegram botuyla tam özellik paritesi sunar.
+
+### Yerelde Çalıştırma (Geliştirme)
+```powershell
+# Sanal ortamı etkinleştirip bağımlılıkları kurun
+pip install -r requirements.txt
+
+# Web uygulamasını başlatın (varsayılan: http://127.0.0.1:8000)
+uvicorn kamudan.web.app:app --reload
+```
+
+### Docker Compose ile Bot + Web Birlikte Çalıştırma
+Ortak `./data:/app/data` dizini ve SQLite WAL (`PRAGMA journal_mode=WAL`, `busy_timeout=5000`) moduyla hem Web (`:8000`) hem Telegram Botu (`:8765`) tek komutla ayağa kalkar:
+```powershell
+docker compose up -d --build
+```
+
+### Web ↔ Telegram Hesap Eşleme (`/web`) ve Misafir Modu
+1. **Misafir Modu (15 saniye):** Kayıt olmadan `/profil` üzerinden eğitim düzeyi, ÖSYM bölümü, KPSS ve şehir tercihlerinizi seçin; profil tarayıcınızda (`localStorage`) saklanır ve `/` İlan Gezgini `POST /api/jobs/evaluate` üzerinden anında değerlendirilir.
+2. **Telegram Eşleme:** Telegram botunda `/web` yazarak 10 dakika geçerli 6 haneli tek seferlik kod alın ve Web'de **Telegram Bağla** ekranına girin (isterseniz mevcut misafir profilinizi de Telegram hesabınıza aktarabilirsiniz).
+3. **Çift Yönlü Senkronizasyon:** Eşleme sonrası profil, favoriler (`Kaydet`/`Başvurdum`/`Gizle`), kişisel notlar ve Telegram bildirim ayarları aynı SQLite veritabanında iki yönlü senkronize edilir.
+
+---
+
 ## 🚧 Tamamlanmamış İşler ve Yol Haritası
 - **Otomatik Tarayıcı / Scraper (Crawler):** Kariyer Kapısı herkese açık API uç noktalarını (`GetIseAlimPage`, `GetAltIlanInfoByIlanIdPublic`, `GetIlanPreviewPublic`) periyodik olarak otomatik tarayıp yeni ilanları sisteme çeken arka plan servisi henüz yazılmamıştır (şu an elle çalıştırılan `fetch-live` ve çevrimdışı `import-real` CLI komutlarıyla çalışmaktadır).
 - **Yeni İlan Bildirim Altyapısı (Push Notifications):** Kullanıcının isteğine bağlı olarak profiline uygun yeni bir ilan yayımlandığında bildirim gönderen asenkron kuyruk yapısı.

@@ -22,6 +22,7 @@ HELP_TEXT = """
 • */takvim* - Kaydedilen/eşleşen ilanların son başvuru tarihlerini *Google, Apple ve Samsung Takvim* uyumlu `.ics` dosyası olarak indirir.
 • */not* - İlanlara eklediğiniz kişisel başvuru takip notlarınızı listeler.
 • */bildirim* - Otomatik yeni ilan, son 48 saat hatırlatıcısı, ilan değişiklik bildirimi ve günlük/haftalık özet bülteni ayarlarını yönetir.
+• */web* - KAMUDAN Web uygulamasıyla profil, favori, not ve bildirim ayarlarını eşlemek için 6 haneli tek seferlik kod üretir.
 • */yardim* - Bu bilgilendirme mesajını gösterir.
 • */iptal* - Devam eden herhangi bir işlemi güvenle iptal eder.
 
