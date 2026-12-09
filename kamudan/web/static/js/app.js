@@ -124,15 +124,16 @@
 
   let lastFocusedEl = null;
 
-  function openDrawer(jobId) {
+  function openDrawer(jobId, focusPos) {
     const backdrop = document.getElementById("drawer-backdrop");
     const drawer = document.getElementById("job-drawer");
     const body = document.getElementById("job-drawer-body");
     const fullLink = document.getElementById("drawer-full-link");
     if (!backdrop || !drawer || !body) return;
 
+    const posQuery = focusPos ? "?pos=" + encodeURIComponent(focusPos) : "";
     lastFocusedEl = document.activeElement;
-    if (fullLink) fullLink.href = "/ilan/" + jobId;
+    if (fullLink) fullLink.href = "/ilan/" + jobId + posQuery;
     body.innerHTML = '<div class="empty-state">İlan detayı yükleniyor...</div>';
     backdrop.classList.add("open");
     drawer.classList.add("open");
@@ -142,12 +143,12 @@
     const guestProfile = !isAuthed ? getGuestProfile() : null;
 
     const req = guestProfile
-      ? fetch("/api/jobs/" + jobId + "/evaluate", {
+      ? fetch("/api/jobs/" + jobId + "/evaluate" + posQuery, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(guestProfile),
         })
-      : fetch("/api/jobs/" + jobId);
+      : fetch("/api/jobs/" + jobId + posQuery);
 
     req
       .then((r) => {
@@ -156,7 +157,7 @@
       })
       .then((data) => {
         body.innerHTML = renderDrawerDetail(data, isAuthed);
-        bindDrawerHandlers(body, isAuthed);
+        bindPositionHandlers(body, isAuthed);
       })
       .catch(() => {
         body.innerHTML = '<div class="empty-state">İlan detayı yüklenirken bir sorun oluştu.</div>';
@@ -182,10 +183,163 @@
     return '<span class="badge">' + esc(label) + "</span>";
   }
 
-  function renderDrawerDetail(job, isAuthed) {
+  function renderPositionCards(positions, isAuthed, options) {
+    const opts = options || {};
+    const detailMode = Boolean(opts.detailMode);
     const guestActs = !isAuthed ? getGuestActions() : null;
     const guestNotes = !isAuthed ? getGuestNotes() : null;
+    const cardTag = detailMode ? "section" : "div";
+    const titleTag = detailMode ? "h2" : "div";
+    const titleStyle = detailMode
+      ? 'style="margin:0;font-size:16px;font-weight:600;"'
+      : 'style="font-weight:600;font-size:14px;"';
+    const noteSaveLabel = detailMode ? "Notu Kaydet" : "Kaydet";
+    const rawLimit = detailMode ? 40 : 30;
+    const rawTitle = detailMode ? "İlanın Ham Koşul Metni" : "İlanın Ham Koşul Satırları";
 
+    let html = "";
+    (positions || []).forEach(function (pos) {
+      const ak = pos.action_key;
+      const isSaved = isAuthed ? pos.is_saved : guestActs.saved.includes(ak);
+      const isApplied = isAuthed ? pos.is_applied : guestActs.applied.includes(ak);
+      const isHidden = isAuthed ? pos.is_hidden : guestActs.hidden.includes(ak);
+      const noteVal = isAuthed ? pos.note || "" : guestNotes[ak] || "";
+      const focusedClass = pos.is_focused ? " position-focused" : "";
+
+      const kpssText = pos.kpss_required
+        ? [pos.kpss_year, (pos.kpss_types || []).join("/"), pos.kpss_min_score ? "Min " + pos.kpss_min_score : ""]
+            .filter(Boolean)
+            .join(" · ") || "KPSS"
+        : "KPSS Aranmıyor";
+
+      let groupedHtml = "";
+      const grouped = pos.grouped_uncontrolled || {};
+      const cats = Object.keys(grouped);
+      if (cats.length) {
+        groupedHtml = detailMode
+          ? '<div style="margin-top:14px;"><div style="font-size:13px;font-weight:600;margin-bottom:6px;">Kontrol Edilmeyen Özel Şartlar</div>'
+          : '<div style="margin-top:10px;">';
+        cats.forEach(function (cat) {
+          groupedHtml +=
+            '<div style="margin-bottom:8px;"><div style="font-weight:600;font-size:12.5px;color:var(--text-primary);">' +
+            esc(cat) +
+            '</div><ul style="margin:4px 0 0 18px;padding:0;font-size:12.5px;color:var(--text-secondary);">';
+          grouped[cat].forEach(function (line) {
+            groupedHtml += "<li>" + esc(line) + "</li>";
+          });
+          groupedHtml += "</ul></div>";
+        });
+        groupedHtml += "</div>";
+      }
+
+      let rawHtml = "";
+      if (pos.raw_condition_lines && pos.raw_condition_lines.length) {
+        rawHtml =
+          '<details class="accordion"><summary>' +
+          rawTitle +
+          " (" +
+          pos.raw_condition_lines.length +
+          ' satır)</summary><div class="accordion-body"><ul style="margin:8px 0 0 16px;padding:0;">' +
+          pos.raw_condition_lines
+            .slice(0, rawLimit)
+            .map(function (ln) {
+              return "<li>" + esc(ln) + "</li>";
+            })
+            .join("") +
+          "</ul></div></details>";
+      }
+
+      html +=
+        "<" + cardTag + ' class="panel' + focusedClass + '" style="margin-bottom:' + (detailMode ? "14px" : "12px") + ';" data-ak="' + esc(ak) + '">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;flex-wrap:wrap;">' +
+        "<" + titleTag + " " + titleStyle + ">" +
+        esc(pos.title) +
+        "</" + titleTag + ">" +
+        renderStatusBadge(pos.status, pos.status_label) +
+        "</div>" +
+        '<div class="job-row-meta tabular" style="margin-bottom:8px;">' +
+        "<span>İl: <strong>" +
+        esc(pos.city) +
+        "</strong></span>" +
+        "<span>Kontenjan: <strong>" +
+        esc(pos.quota != null ? pos.quota : "Belirtilmemiş") +
+        "</strong></span>" +
+        "<span>Düzey: <strong>" +
+        esc(pos.education_label) +
+        "</strong></span>" +
+        "<span>KPSS: <strong>" +
+        esc(kpssText) +
+        "</strong></span>" +
+        "</div>" +
+        (pos.qualification_codes && pos.qualification_codes.length
+          ? '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;" class="mono">Nitelik Kodları: ' +
+            esc(pos.qualification_codes.join(", ")) +
+            "</div>"
+          : "") +
+        (pos.explanation
+          ? '<div style="font-size:13px;color:var(--text-secondary);margin-bottom:6px;">' +
+            esc(pos.explanation) +
+            "</div>"
+          : "") +
+        (pos.matched_fields_text && pos.matched_fields_text !== "Yok"
+          ? '<div style="font-size:12.5px;color:var(--badge-match-text);margin-bottom:4px;"><strong>Eşleşen Alanlar:</strong> ' +
+            esc(pos.matched_fields_text) +
+            "</div>"
+          : "") +
+        (pos.issues_text && pos.issues_text !== "Yok"
+          ? '<div style="font-size:12.5px;color:var(--badge-uncertain-text);margin-bottom:6px;"><strong>Belirsiz / Uyumsuz Alanlar:</strong> ' +
+            esc(pos.issues_text) +
+            "</div>"
+          : "") +
+        (pos.critical_warnings_text
+          ? '<div style="font-size:12.5px;color:var(--badge-uncertain-text);margin-bottom:8px;"><strong>Başvurmadan önce kendiniz kontrol edin:</strong> ' +
+            esc(pos.critical_warnings_text) +
+            "</div>"
+          : "") +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;' + (detailMode ? "padding-top:10px;border-top:1px solid var(--border-default);" : "") + '">' +
+        '<button type="button" class="btn btn-sm js-pos-action ' +
+        (isSaved ? "is-active" : "") +
+        '" data-ak="' +
+        esc(ak) +
+        '" data-action="save">' +
+        (isSaved ? "Kaydedildi" : "Kaydet") +
+        "</button>" +
+        '<button type="button" class="btn btn-sm js-pos-action ' +
+        (isApplied ? "is-active" : "") +
+        '" data-ak="' +
+        esc(ak) +
+        '" data-action="apply">' +
+        (isApplied ? "Başvuruldu" : "Başvurdum") +
+        "</button>" +
+        '<button type="button" class="btn btn-sm js-pos-action ' +
+        (isHidden ? "is-active" : "") +
+        '" data-ak="' +
+        esc(ak) +
+        '" data-action="hide">' +
+        (isHidden ? "Gizli" : "Gizle") +
+        "</button>" +
+        "</div>" +
+        '<div style="margin-top:10px;">' +
+        '<label class="field-label">Kişisel Başvuru Notu</label>' +
+        '<div class="note-input-row">' +
+        '<input type="text" class="input js-pos-note-input" data-ak="' +
+        esc(ak) +
+        '" value="' +
+        esc(noteVal) +
+        '" placeholder="Örn: Belgeler hazır, son gün kontrol et">' +
+        '<button type="button" class="btn btn-sm js-pos-note-save" data-default-label="' + noteSaveLabel + '" data-ak="' +
+        esc(ak) +
+        '">' + noteSaveLabel + "</button>" +
+        "</div>" +
+        "</div>" +
+        groupedHtml +
+        rawHtml +
+        "</" + cardTag + ">";
+    });
+    return html;
+  }
+
+  function renderDrawerDetail(job, isAuthed) {
     let linksHtml = "";
     if (job.ilan_url) {
       linksHtml +=
@@ -225,140 +379,12 @@
       "</div>" +
       "</div>";
 
-    (job.positions || []).forEach(function (pos) {
-      const ak = pos.action_key;
-      const isSaved = isAuthed ? pos.is_saved : guestActs.saved.includes(ak);
-      const isApplied = isAuthed ? pos.is_applied : guestActs.applied.includes(ak);
-      const isHidden = isAuthed ? pos.is_hidden : guestActs.hidden.includes(ak);
-      const noteVal = isAuthed ? pos.note || "" : guestNotes[ak] || "";
-
-      const kpssText = pos.kpss_required
-        ? [pos.kpss_year, (pos.kpss_types || []).join("/"), pos.kpss_min_score ? "Min " + pos.kpss_min_score : ""]
-            .filter(Boolean)
-            .join(" · ") || "KPSS"
-        : "KPSS Aranmıyor";
-
-      let groupedHtml = "";
-      const grouped = pos.grouped_uncontrolled || {};
-      const cats = Object.keys(grouped);
-      if (cats.length) {
-        groupedHtml = '<div style="margin-top:10px;">';
-        cats.forEach(function (cat) {
-          groupedHtml +=
-            '<div style="margin-bottom:8px;"><div style="font-weight:600;font-size:12.5px;color:var(--text-primary);">' +
-            esc(cat) +
-            '</div><ul style="margin:4px 0 0 18px;padding:0;font-size:12.5px;color:var(--text-secondary);">';
-          grouped[cat].forEach(function (line) {
-            groupedHtml += "<li>" + esc(line) + "</li>";
-          });
-          groupedHtml += "</ul></div>";
-        });
-        groupedHtml += "</div>";
-      }
-
-      let rawHtml = "";
-      if (pos.raw_condition_lines && pos.raw_condition_lines.length) {
-        rawHtml =
-          '<details class="accordion"><summary>İlanın Ham Koşul Satırları (' +
-          pos.raw_condition_lines.length +
-          ')</summary><div class="accordion-body"><ul style="margin:8px 0 0 16px;padding:0;">' +
-          pos.raw_condition_lines
-            .slice(0, 30)
-            .map(function (ln) {
-              return "<li>" + esc(ln) + "</li>";
-            })
-            .join("") +
-          "</ul></div></details>";
-      }
-
-      html +=
-        '<div class="panel" style="margin-bottom:12px;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">' +
-        '<div style="font-weight:600;font-size:14px;">' +
-        esc(pos.title) +
-        "</div>" +
-        renderStatusBadge(pos.status, pos.status_label) +
-        "</div>" +
-        '<div class="job-row-meta tabular" style="margin-bottom:8px;">' +
-        "<span>İl: <strong>" +
-        esc(pos.city) +
-        "</strong></span>" +
-        "<span>Kontenjan: <strong>" +
-        esc(pos.quota != null ? pos.quota : "Belirtilmemiş") +
-        "</strong></span>" +
-        "<span>Düzey: <strong>" +
-        esc(pos.education_label) +
-        "</strong></span>" +
-        "<span>KPSS: <strong>" +
-        esc(kpssText) +
-        "</strong></span>" +
-        "</div>" +
-        (pos.qualification_codes && pos.qualification_codes.length
-          ? '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;" class="mono">Nitelik Kodları: ' +
-            esc(pos.qualification_codes.join(", ")) +
-            "</div>"
-          : "") +
-        (pos.explanation
-          ? '<div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:6px;">' +
-            esc(pos.explanation) +
-            "</div>"
-          : "") +
-        (pos.issues_text && pos.issues_text !== "Yok"
-          ? '<div style="font-size:12.5px;color:var(--badge-uncertain-text);margin-bottom:6px;">Dikkat: ' +
-            esc(pos.issues_text) +
-            "</div>"
-          : "") +
-        (pos.critical_warnings_text
-          ? '<div style="font-size:12.5px;color:var(--badge-uncertain-text);margin-bottom:8px;">Başvurmadan önce kontrol edin: ' +
-            esc(pos.critical_warnings_text) +
-            "</div>"
-          : "") +
-        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">' +
-        '<button type="button" class="btn btn-sm js-pos-action ' +
-        (isSaved ? "is-active" : "") +
-        '" data-ak="' +
-        esc(ak) +
-        '" data-action="save">' +
-        (isSaved ? "Kaydedildi" : "Kaydet") +
-        "</button>" +
-        '<button type="button" class="btn btn-sm js-pos-action ' +
-        (isApplied ? "is-active" : "") +
-        '" data-ak="' +
-        esc(ak) +
-        '" data-action="apply">' +
-        (isApplied ? "Başvuruldu" : "Başvurdum") +
-        "</button>" +
-        '<button type="button" class="btn btn-sm js-pos-action ' +
-        (isHidden ? "is-active" : "") +
-        '" data-ak="' +
-        esc(ak) +
-        '" data-action="hide">' +
-        (isHidden ? "Gizli" : "Gizle") +
-        "</button>" +
-        "</div>" +
-        '<div style="margin-top:10px;">' +
-        '<label class="field-label">Kişisel Başvuru Notu</label>' +
-        '<div style="display:flex;gap:6px;">' +
-        '<input type="text" class="input js-pos-note-input" data-ak="' +
-        esc(ak) +
-        '" value="' +
-        esc(noteVal) +
-        '" placeholder="Örn: Belgeler hazır, son gün kontrol et">' +
-        '<button type="button" class="btn btn-sm js-pos-note-save" data-ak="' +
-        esc(ak) +
-        '">Kaydet</button>' +
-        "</div>" +
-        "</div>" +
-        groupedHtml +
-        rawHtml +
-        "</div>";
-    });
-
+    html += renderPositionCards(job.positions, isAuthed, { detailMode: false });
     html += '<div class="disclaimer-box">' + esc(job.disclaimer || "") + "</div>";
     return html;
   }
 
-  function bindDrawerHandlers(container, isAuthed) {
+  function bindPositionHandlers(container, isAuthed) {
     container.querySelectorAll(".js-pos-action").forEach(function (btn) {
       btn.addEventListener("click", function () {
         const ak = btn.dataset.ak;
@@ -385,12 +411,13 @@
     container.querySelectorAll(".js-pos-note-save").forEach(function (btn) {
       btn.addEventListener("click", function () {
         const ak = btn.dataset.ak;
+        const defaultLabel = btn.dataset.defaultLabel || "Kaydet";
         const input = container.querySelector('.js-pos-note-input[data-ak="' + CSS.escape(ak) + '"]');
         const noteVal = input ? input.value : "";
         if (!isAuthed) {
           setGuestNote(ak, noteVal);
           btn.textContent = "Kaydedildi";
-          setTimeout(() => (btn.textContent = "Kaydet"), 1200);
+          setTimeout(() => (btn.textContent = defaultLabel), 1200);
           return;
         }
         fetch("/api/positions/" + encodeURIComponent(ak) + "/note", {
@@ -399,7 +426,7 @@
           body: JSON.stringify({ note: noteVal }),
         }).then(() => {
           btn.textContent = "Kaydedildi";
-          setTimeout(() => (btn.textContent = "Kaydet"), 1200);
+          setTimeout(() => (btn.textContent = defaultLabel), 1200);
         });
       });
     });
@@ -432,6 +459,8 @@
     openDrawer,
     closeDrawer,
     renderStatusBadge,
+    renderPositionCards,
+    bindPositionHandlers,
   };
 
   document.addEventListener("DOMContentLoaded", function () {
@@ -439,3 +468,4 @@
     initDrawer();
   });
 })();
+

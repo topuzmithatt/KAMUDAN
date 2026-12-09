@@ -325,3 +325,97 @@ def test_web_command_generates_code(web_env):
 
     code = re.search(r"<code>(\d{6})</code>", text).group(1)
     assert WebLinkRepository(db).consume_code(code) == 888
+
+
+def test_detail_prioritizes_matched_and_focused_position(web_env):
+    client, db = web_env
+    repo = JobRepository(db)
+    multi_job = Job(
+        source_job_id="kk-multi",
+        title="ÇOK POZİSYONLU TEKNİKER İLANI",
+        institution="GELİR İDARESİ BAŞKANLIĞI",
+        source_hash="kk-multi",
+        raw_data=json.dumps({"source": "kariyer_kapisi"}),
+        application_start=TODAY.isoformat(),
+        application_end=FUTURE,
+    )
+    pos_unmatched = _pos("SÖZLEŞMELİ TEKNİKER (ELEKTRİK)", "kk-multi:elektrik", ["3290"])
+    pos_matched = _pos("SÖZLEŞMELİ TEKNİKER (BİLGİSAYAR)", "kk-multi:bilgisayar", ["3249"])
+    saved_job, _ = repo.upsert_job(multi_job, [pos_unmatched, pos_matched])
+    jid = saved_job.id
+
+    # Guest evaluate puts matched position first even though unmatched was inserted first
+    guest_res = client.post(f"/api/jobs/{jid}/evaluate", json=GUEST).json()
+    assert [p["action_key"] for p in guest_res["positions"]] == [
+        "kk-multi:bilgisayar",
+        "kk-multi:elektrik",
+    ]
+    assert guest_res["positions"][0]["status"] == "matched"
+
+    # ?pos=<clicked> puts clicked position first with is_focused=True
+    focused_res = client.post(f"/api/jobs/{jid}/evaluate?pos=kk-multi:elektrik", json=GUEST).json()
+    assert [p["action_key"] for p in focused_res["positions"]] == [
+        "kk-multi:elektrik",
+        "kk-multi:bilgisayar",
+    ]
+    assert focused_res["positions"][0]["is_focused"] is True
+    assert focused_res["positions"][1]["is_focused"] is False
+
+    # Authenticated GET /api/jobs/{id} & HTML /ilan/{id} also prioritize matched first
+    uid = 777009
+    UserRepository(db).get_or_create_user(uid)
+    code = WebLinkRepository(db).create_code_for_telegram(uid)["code"]
+    client.post(
+        "/api/auth/telegram/verify",
+        json={"code": code, "import_guest_profile": True, "guest_profile": GUEST},
+    )
+
+    api_res = client.get(f"/api/jobs/{jid}").json()
+    assert [p["action_key"] for p in api_res["positions"]] == [
+        "kk-multi:bilgisayar",
+        "kk-multi:elektrik",
+    ]
+    page_html = client.get(f"/ilan/{jid}").text
+    assert page_html.index("SÖZLEŞMELİ TEKNİKER (BİLGİSAYAR)") < page_html.index(
+        "SÖZLEŞMELİ TEKNİKER (ELEKTRİK)"
+    )
+
+
+def test_critical_warnings_formatted_without_list_brackets(web_env):
+    client, db = web_env
+    repo = JobRepository(db)
+    pos = _pos("TEKNİKER TEST UYARI", "kk-warn:p1", ["3249"])
+    pos.general_conditions = json.dumps(
+        {
+            "uncontrolled_conditions": [
+                "35 yaşını doldurmamış olmak",
+                "MEB onaylı bilgisayar sertifikası",
+            ]
+        },
+        ensure_ascii=False,
+    )
+    saved_job, _ = repo.upsert_job(
+        Job(
+            source_job_id="kk-warn",
+            title="TEKNİKER TEST UYARI İLANI",
+            institution="ÖRNEK KURUM",
+            source_hash="kk-warn",
+            raw_data=json.dumps({"source": "kariyer_kapisi"}),
+            application_start=TODAY.isoformat(),
+            application_end=FUTURE,
+        ),
+        [pos],
+    )
+    jid = saved_job.id
+
+    detail_json = client.get(f"/api/jobs/{jid}").json()
+    assert detail_json["positions"][0]["critical_warnings_text"] == "Yaş · Belge/Sertifika"
+
+    home_html = client.get("/").text
+    assert "Yaş · Belge/Sertifika" in home_html
+    assert "['Yaş']" not in home_html
+    assert "['Belge/Sertifika']" not in home_html
+
+    detail_html = client.get(f"/ilan/{jid}").text
+    assert "Yaş · Belge/Sertifika" in detail_html
+    assert "['Yaş']" not in detail_html

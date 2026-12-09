@@ -109,12 +109,13 @@ def api_evaluate_guest_jobs(
 def api_get_job_detail(
     request: Request,
     job_id: int,
+    pos: str | None = Query(default=None),
 ) -> dict[str, Any]:
     """Return full detail for a job posting and all its positions."""
     db_path = get_db_path(request)
     user_id = get_current_user_id(request)
     profile = UserRepository(db_path).get_profile(user_id) if user_id is not None else None
-    detail = get_job_detail(db_path, job_id, profile=profile, user_id=user_id)
+    detail = get_job_detail(db_path, job_id, profile=profile, user_id=user_id, focus_position=pos)
     if detail is None:
         raise HTTPException(status_code=404, detail="İlan bulunamadı.")
     return detail
@@ -125,11 +126,12 @@ def api_evaluate_single_job_guest(
     request: Request,
     job_id: int,
     body: ProfilePayload,
+    pos: str | None = Query(default=None),
 ) -> dict[str, Any]:
     """Evaluate a single job posting against a guest profile (used by slide-over drawer & detail page)."""
     db_path = get_db_path(request)
     profile = build_profile_from_payload(body.model_dump(), user_id=0, db_path=db_path)
-    detail = get_job_detail(db_path, job_id, profile=profile, user_id=None)
+    detail = get_job_detail(db_path, job_id, profile=profile, user_id=None, focus_position=pos)
     if detail is None:
         raise HTTPException(status_code=404, detail="İlan bulunamadı.")
     return detail

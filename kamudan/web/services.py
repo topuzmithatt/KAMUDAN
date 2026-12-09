@@ -189,6 +189,8 @@ def serialize_position_item(
     hours_left = _deadline_hours_left(job.application_end, now=now)
     is_urgent = hours_left is not None and 0.0 <= hours_left <= 48.0
 
+    crit_list = _compact_critical_warnings(pos)
+
     item: dict[str, Any] = {
         "job_id": job.id,
         "position_id": pos.id,
@@ -222,7 +224,8 @@ def serialize_position_item(
         "compact_reason": _compact_reason(res) if res else "",
         "explanation": res.explanation if res else "",
         "near_miss_reasons": list(getattr(res, "near_miss_reasons", None) or []) if res else [],
-        "critical_warnings_text": _compact_critical_warnings(pos),
+        "critical_warnings": crit_list,
+        "critical_warnings_text": " · ".join(crit_list),
         "actions": sorted(acts),
         "is_saved": "saved" in acts,
         "is_applied": "applied" in acts,
@@ -537,6 +540,7 @@ def get_job_detail(
     *,
     profile: Profile | None = None,
     user_id: int | None = None,
+    focus_position: str | None = None,
     now: datetime.datetime | None = None,
 ) -> dict[str, Any] | None:
     """Fetch a single job and all its positions with match results, conditions, actions, and notes."""
@@ -582,6 +586,21 @@ def get_job_detail(
             )
         )
 
+    focus_clean = str(focus_position).strip() if focus_position is not None and str(focus_position).strip() else None
+    for pd in positions_data:
+        pd["is_focused"] = bool(
+            focus_clean
+            and (str(pd.get("position_id")) == focus_clean or pd.get("action_key") == focus_clean)
+        )
+
+    status_rank = {"matched": 0, "uncertain": 1, "neutral": 2, "unmatched": 3}
+    positions_data.sort(
+        key=lambda p: (
+            0 if p["is_focused"] else 1,
+            status_rank.get(p["status"], 2),
+        )
+    )
+
     return {
         "job_id": job.id,
         "source_job_id": job.source_job_id,
@@ -614,3 +633,4 @@ def resolve_position_action_key(db_path: Path | str, position_identifier: str) -
                 return key
     # Allow direct source_position_id fallback if caller already has canonical key
     return ident if ":" in ident or len(ident) >= 4 else None
+

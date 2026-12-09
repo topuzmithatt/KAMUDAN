@@ -40,7 +40,7 @@
 
   <div id="job-detail-positions">
     {% for pos in job.positions %}
-      <section class="panel" style="margin-bottom:14px;" data-ak="{{ pos.action_key }}">
+      <section class="panel{% if pos.is_focused %} position-focused{% endif %}" style="margin-bottom:14px;" data-ak="{{ pos.action_key }}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;flex-wrap:wrap;">
           <h2 style="margin:0;font-size:16px;font-weight:600;">{{ pos.title }}</h2>
           {% if pos.status == 'matched' %}
@@ -114,7 +114,7 @@
 
         <div style="margin-top:12px;">
           <label class="field-label">Kişisel Başvuru Notu</label>
-          <div style="display:flex;gap:8px;">
+          <div class="note-input-row">
             <input type="text" class="input js-detail-note-input" data-ak="{{ pos.action_key }}" value="{{ pos.note }}" placeholder="Belge listesi, başvuru tarihi notu...">
             <button type="button" class="btn btn-sm js-detail-note-save" data-ak="{{ pos.action_key }}">Notu Kaydet</button>
           </div>
@@ -161,8 +161,27 @@
 document.addEventListener("DOMContentLoaded", function () {
   const isAuthed = document.body.dataset.authenticated === "true";
 
-  // Sync guest actions & notes visually on page load
   if (!isAuthed && window.Kamudan) {
+    const guestProf = window.Kamudan.getGuestProfile();
+    const container = document.getElementById("job-detail-positions");
+    if (guestProf && container) {
+      const params = new URLSearchParams(window.location.search);
+      const posParam = params.get("pos");
+      const posQuery = posParam ? "?pos=" + encodeURIComponent(posParam) : "";
+      fetch("/api/jobs/{{ job.job_id }}/evaluate" + posQuery, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(guestProf),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data || !data.positions) return;
+          container.innerHTML = window.Kamudan.renderPositionCards(data.positions, false, { detailMode: true });
+          window.Kamudan.bindPositionHandlers(container, false);
+        });
+      return;
+    }
+
     const acts = window.Kamudan.getGuestActions();
     const notes = window.Kamudan.getGuestNotes();
     document.querySelectorAll(".js-detail-action").forEach(function (btn) {
@@ -220,3 +239,4 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 {% endblock %}
+

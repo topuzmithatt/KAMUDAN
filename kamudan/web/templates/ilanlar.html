@@ -216,13 +216,12 @@
             '" target="_blank" rel="noopener">Başvuru</a>';
         }
 
+        const detailHref = "/ilan/" + item.job_id + (item.action_key ? "?pos=" + encodeURIComponent(item.action_key) : "");
         html +=
-          '<article class="job-row" onclick="if(!event.target.closest(\'a,button\')){window.Kamudan.openDrawer(' +
-          item.job_id +
-          ');}">' +
+          '<article class="job-row" data-job-id="' + item.job_id + '" data-ak="' + window.Kamudan.esc(item.action_key || "") + '" onclick="if(!event.target.closest(\'a,button\')){window.Kamudan.openDrawer(this.dataset.jobId, this.dataset.ak);}">' +
           '<div class="job-row-main">' +
           '<div class="job-row-top">' + badges + "</div>" +
-          '<h2 class="job-row-title"><a href="/ilan/' + item.job_id + '" style="color:inherit;" onclick="event.preventDefault();window.Kamudan.openDrawer(' + item.job_id + ');">' +
+          '<h2 class="job-row-title"><a href="' + detailHref + '" style="color:inherit;" onclick="event.preventDefault();var r=this.closest(\'.job-row\');window.Kamudan.openDrawer(r.dataset.jobId, r.dataset.ak);">' +
           window.Kamudan.esc(item.title) + "</a></h2>" +
           '<div class="job-row-inst">' + window.Kamudan.esc(item.institution) +
           (item.ilan_no ? ' · <span class="mono" style="color:var(--text-muted);">' + window.Kamudan.esc(item.ilan_no) + "</span>" : "") +
@@ -240,7 +239,7 @@
           '<div class="job-row-side">' +
           '<div class="deadline-pill' + (item.is_urgent ? " urgent" : "") + '">' + window.Kamudan.esc(item.deadline_short) + "</div>" +
           '<div class="job-row-links">' + links + "</div>" +
-          '<div class="job-row-actions"><a class="btn btn-subtle btn-sm" href="/ilan/' + item.job_id + '">Detay</a></div>' +
+          '<div class="job-row-actions"><a class="btn btn-subtle btn-sm" href="' + detailHref + '">Detay</a></div>' +
           "</div></article>";
       });
       html += "</div>";
@@ -350,3 +349,4 @@
 })();
 </script>
 {% endblock %}
+

@@ -302,6 +302,15 @@ a:hover {
   color: var(--text-primary);
 }
 
+.position-focused {
+  border-left: 3px solid var(--accent);
+}
+
+.note-input-row {
+  display: flex;
+  gap: 6px;
+}
+
 .notice-bar {
   display: flex;
   align-items: center;
@@ -898,18 +907,67 @@ details.accordion .accordion-body {
 /* ---------------- Responsive (Mobile <= 768px) ---------------- */
 
 @media (max-width: 768px) {
+  .topbar {
+    height: auto;
+    min-height: var(--nav-height);
+  }
+
   .topbar-inner {
-    padding: 0 12px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
     gap: 8px;
   }
 
+  .nav-links {
+    order: 3;
+    width: 100%;
+    border-top: 1px solid var(--border-default);
+    padding-top: 6px;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .nav-links::-webkit-scrollbar {
+    display: none;
+  }
+
   .nav-link {
-    padding: 5px 7px;
+    padding: 5px 8px;
     font-size: 12.5px;
   }
 
   .page-container, .page-narrow {
     padding: 14px 12px 32px;
+  }
+
+  .page-title {
+    font-size: 18px;
+  }
+
+  .input, .select, .textarea {
+    font-size: 16px;
+    min-height: 40px;
+  }
+
+  .btn {
+    min-height: 36px;
+  }
+
+  .tab-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 8px;
+  }
+
+  .tab-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab-btn {
+    flex-shrink: 0;
   }
 
   .explorer-grid {
@@ -946,6 +1004,31 @@ details.accordion .accordion-body {
     border-top: 1px solid var(--border-default);
   }
 
+  .drawer {
+    width: 100vw;
+    border-left: none;
+  }
+
+  .drawer-header {
+    padding: 12px 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .drawer-body {
+    padding: 14px;
+  }
+
+  .modal-box {
+    padding: 16px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  .data-table-wrap {
+    -webkit-overflow-scrolling: touch;
+  }
+
   .form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -956,5 +1039,33 @@ details.accordion .accordion-body {
 
   .bar-row {
     grid-template-columns: 74px minmax(0, 1fr) 40px;
+  }
+}
+
+@media (max-width: 480px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stat-card {
+    padding: 10px 12px;
+  }
+
+  .stat-value {
+    font-size: 19px;
+  }
+
+  .note-input-row {
+    flex-direction: column;
+  }
+
+  .nav-actions {
+    gap: 5px;
+  }
+
+  .nav-actions .btn {
+    padding: 5px 8px;
+    font-size: 12px;
   }
 }

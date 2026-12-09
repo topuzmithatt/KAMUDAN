@@ -120,10 +120,20 @@ def partial_jobs_list(
 
 
 @router.get("/ilan/{job_id}", response_class=HTMLResponse)
-def page_ilan_detay(request: Request, job_id: int) -> HTMLResponse:
+def page_ilan_detay(
+    request: Request,
+    job_id: int,
+    pos: str | None = Query(default=None),
+) -> HTMLResponse:
     ctx = _base_context(request, "ilanlar")
     db_path = get_db_path(request)
-    job = get_job_detail(db_path, job_id, profile=ctx["profile_obj"], user_id=ctx["user_id"])
+    job = get_job_detail(
+        db_path,
+        job_id,
+        profile=ctx["profile_obj"],
+        user_id=ctx["user_id"],
+        focus_position=pos,
+    )
     if job is None:
         raise HTTPException(status_code=404, detail="İlan bulunamadı.")
     ctx["job"] = job

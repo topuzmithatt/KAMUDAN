@@ -36,7 +36,7 @@
         class="job-row"
         data-job-id="{{ item.job_id }}"
         data-ak="{{ item.action_key }}"
-        onclick="if(!event.target.closest('a,button')){window.Kamudan.openDrawer({{ item.job_id }});}"
+        onclick="if(!event.target.closest('a,button')){window.Kamudan.openDrawer(this.dataset.jobId, this.dataset.ak);}"
       >
         <div class="job-row-main">
           <div class="job-row-top">
@@ -60,7 +60,7 @@
           </div>
 
           <h2 class="job-row-title">
-            <a href="/ilan/{{ item.job_id }}" style="color:inherit;" onclick="event.preventDefault();window.Kamudan.openDrawer({{ item.job_id }});">
+            <a href="/ilan/{{ item.job_id }}?pos={{ item.action_key | urlencode }}" style="color:inherit;" onclick="event.preventDefault();var r=this.closest('.job-row');window.Kamudan.openDrawer(r.dataset.jobId, r.dataset.ak);">
               {{ item.title }}
             </a>
           </h2>
@@ -114,7 +114,7 @@
             {% endif %}
           </div>
           <div class="job-row-actions">
-            <a class="btn btn-subtle btn-sm" href="/ilan/{{ item.job_id }}">Detay</a>
+            <a class="btn btn-subtle btn-sm" href="/ilan/{{ item.job_id }}?pos={{ item.action_key | urlencode }}">Detay</a>
           </div>
         </div>
       </article>
