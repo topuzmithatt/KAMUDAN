@@ -265,6 +265,29 @@ git merge --no-ff feat/sbb-kamuilan
   - Sonra: **`81` ilan (`60` aktif = `32` KK + `28` SBB), `255` pozisyon (`201` KK + `54` SBB)**, `3342336` bayt, şema `v9`
 - **Üretim DB `sbb-analiz` Özeti:** `28` aktif SBB ilanı / `54` pozisyon | KPSS taban puanı (`n=37`): min `50.0`, ort `67.16`, maks `80.0` | Puan türleri: `P3:25, P93:9, P48:3, P94:3, P1:2, P2:2...` | Salt-okunur `cli explain` doğrulaması temiz.
 
+---
+
+## 13. Milestone 10 — 2020–2026 Geniş SBB Arşiv Taraması (Metadata + Örneklem PDF)
+
+- **Arşiv Önbellek Klasörü (gitignored):** `data/raw_cache/sbb_arsiv_gecmis_20261209-044412/`
+- **Canlı Sorgu Özeti:** `30` nazik sorgu (`>= 4.1 sn` bekleme, her POST öncesi taze oturum/ViewState) + `11` çeşitli örnek arşiv PDF'i — **`0` HTTP 403/429/5xx, `abort=None`**.
+- **Toplam Benzersiz Arşiv İlanı:** **1.159** (`2020–2026`, akademik ve iptal ilanları hariç).
+
+### Yıl × Kategori Arşiv Kapsama Tablosu
+| Yıl | A Grubu Memur | B Grubu Memur | 4/B Sözleşmeli | Sürekli İşçi | Kurumsal Sözleşmeli |
+|---|---:|---:|---:|---:|---:|
+| **2020** | 40 | 35 | 39 | 39 | - |
+| **2021** | 40 | 38 | 40 | 39 | - |
+| **2022** | 39 | 40 | 40 | 40 | - |
+| **2023** | 40 | 36 | 39 | 40 | - |
+| **2024** | 39 | 40 | 38 | 40 | 25 |
+| **2025** | 40 | 37 | 39 | 40 | 26 |
+| **2026** | 40 | 30 | 37 | 40 | 38 |
+
+- **Örneklem Arşiv PDF Doğrulaması (`11` PDF):** `11` ilan -> **`24` pozisyon** | KPSS çıkarılan: **`23/24` (%95.8)** | Tam doğrulanmış: **`15/24` (%62.5)** | Tümü `is_active=False`.
+- **Pasif & Bildirim Kilidi Kanıtı (Staging DB):** `1.159 / 1.159` kayıt `is_active=False`; `NotificationService.dispatch_all_pending` (`include_uncertain=True` açıkken bile) **`0` bildirim** üretti.
+
+
 
 
 
