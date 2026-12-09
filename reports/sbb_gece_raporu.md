@@ -304,6 +304,34 @@ git merge --no-ff feat/sbb-kamuilan
   - Üretim DB kopyasında `NotificationService` dry-run: `archive_leaked=0` (`0` arşiv bildirimi).
   - **Üretim DB Son Durumu (`cli status`):** Toplam **1.239 ilan** (`53` KK + `28` SBB Aktif + `1.158` SBB Arşiv | `Aktif: 60`), **1.413 pozisyon** (`201` KK + `54` SBB Aktif + `1.158` SBB Arşiv), şema `v9`.
 
+---
+
+## 15. Milestone 12 — Final Kapanış, Temizlik ve Tam Regresyon (`M5–M12`)
+
+- **Geçici Dosya Temizliği:** `$env:TEMP\kamudan_sbb_marathon*.sqlite3`, `$env:TEMP\kamudan_kk_ro_audit.sqlite3`, `$env:TEMP\kamudan_prod_notif_dryrun.sqlite3` ve tüm geçici keşif/test betikleri silindi (`Test-Path` = `False`).
+- **Dokümantasyon:** `README.md` ve `reports/sbb_gece_raporu.md` son durumla eşitlendi (`pypdf`/`pdfplumber`/`beautifulsoup4`, `fetch-sbb`, `sbb-analiz`, `/analiz`, `/kurum`).
+- **Üretim DB Yedekleri (`data/`):**
+  - `kamudan.sqlite3.yedek-20261209-044303` (`2.785.280` bayt — M9 öncesi saf Kariyer Kapısı yedeği)
+  - `kamudan.sqlite3.yedek-20261209-045519` (`3.342.336` bayt — M11 öncesi KK + SBB aktif yedeği)
+  - Güncel `data/kamudan.sqlite3`: `5.967.872` bayt (`1.239` ilan / `60` aktif / `1.413` pozisyon, şema `v9`)
+- **Tam `pytest` Sonucu (M12 Final Kapısı):**
+```text
+........................................................................ [ 26%]
+........................................................................ [ 52%]
+........................................................................ [ 79%]
+........................................................                 [100%]
+272 passed, 11 warnings in 184.09s (0:03:04)
+Command exited with code 0.
+```
+- **Sabah `master` Dalına Alma Komutları:**
+```powershell
+git log master..feat/sbb-kamuilan --oneline
+git diff --stat master..feat/sbb-kamuilan
+git checkout master
+git merge --no-ff feat/sbb-kamuilan
+```
+
+
 
 
 

@@ -153,6 +153,9 @@ pip install -r requirements.txt
 |---|---|---|
 | `python-telegram-bot` | `22.8` | Asenkron Telegram Bot API ve ConversationHandler |
 | `python-dotenv` | `1.2.4` | `.env` dosyasından ortam değişkenlerini yükleme |
+| `pypdf` | `>=4.0.0` | SBB resmî ilan PDF metin çıkarımı |
+| `pdfplumber` | `>=0.11.0` | Çok kadrolu & çok sayfalı PDF tablo çıkarımı |
+| `beautifulsoup4` | `>=4.12.0` | SBB Kamu İlan HTML liste ve arşiv ayrıştırma |
 | `pytest` | `9.1.1` | Birim ve entegrasyon test çatısı |
 | `pytest-asyncio` | `1.4.0` | Asenkron coroutine test desteği |
 
@@ -244,7 +247,13 @@ python -m kamudan.bot
 | `/start` | Botu başlatır, tanıtım mesajı ve ana menü butonlarını gösterir. |
 | `/profil` | Adım adım profil oluşturma sihirbazını başlatır. |
 | `/durum` | Mevcut profil özetini gösterir ve alan bazlı modüler düzenleme butonları sunar. |
-| `/ilanlar` | Kullanıcının profiline göre eşleşen, doğrulanamayan ve uyumsuz ilanları listeler. |
+| `/ilanlar` | Kullanıcının profiline göre eşleşen, doğrulanamayan ve uyumsuz ilanları listeler (Kariyer Kapısı + SBB aktif ilanlar). |
+| `/ozet` | Eşleşen, son 7 günde açılan, yaklaşan ve "… olsaydı başvurabilirdin" özet bültenini gösterir. |
+| `/analiz` | SBB aktif ve 2020–2026 arşiv ilanlarının mevsimsel yoğunluk, kurum ve KPSS taban puan analizini gösterir (`/analiz 2025`). |
+| `/kurum` | Belirli bir kurumun aktif ilanlarını ve geçmiş yıllarda hangi aylarda ilan açtığını listeler (`/kurum sağlık bakanlığı`). |
+| `/takvim` | Son başvuru tarihlerini Google, Apple ve Samsung Takvim uyumlu `.ics` olarak dışa aktarır. |
+| `/not` | İlanlara eklenen kişisel başvuru takip notlarını listeler. |
+| `/bildirim` | Otomatik yeni ilan, 48 saat hatırlatıcısı, ilan değişiklik bildirimi ve bülten ayarlarını yönetir. |
 | `/yardim` | Kullanım kılavuzunu, eşleştirme ilkelerini ve komut listesini açıklar. |
 | `/iptal` | Devam eden profil veya düzenleme akışını sonlandırır. |
 
@@ -375,6 +384,29 @@ python -m kamudan.cli fetch-live --confirm-live --force
 
 # Çevrimdışı önbellekten test veritabanına aktarma (klasördeki tüm ilanlar):
 python -m kamudan.cli fetch-live --from-cache data/raw_cache/20261027-103934 --write --db data/test_live.sqlite3
+```
+
+### 9. `fetch-sbb` ve `sbb-analiz` (SBB Kamu İlan Aktif + 2020–2026 Arşiv & Geçmiş Analiz)
+`https://kamuilan.sbb.gov.tr/` portalındaki aktif ilanları ve 2020–2026 arşiv ilanlarını nazik, güvenli ve Kariyer Kapısı ile çapraz tekilleştirmeli olarak çeker; çok kadrolu PDF tablolarını `pdfplumber` ile pozisyon bazında böler:
+- **Güvenlik:** Varsayılan mod dry-run'dır (`--confirm-live` olmadan ağa çıkmaz), 30 dk cooldown (`sbb_status.json`), HTTP 403/429/5xx'te anında durma ve üretim DB için `--allow-production --yes` + otomatik zaman damgalı yedek zorunludur.
+- **Kariyer Kapısı Çakışma Koruması:** Mevcut `kariyer_kapisi` kayıtlarının üzerine asla yazmaz; mükerrer SBB ilanlarını `skipped_duplicate_kk` olarak atlar.
+- **Pasif Arşiv Kilidi:** `--arsiv` ile aktarılan tüm kayıtlar kesin olarak `is_active=False` kaydedilir ve otomatik bildirim servisini asla tetiklemez.
+
+```powershell
+# Kuru çalışma (ağ yok):
+python -m kamudan.cli fetch-sbb --max-ilan 15
+
+# Aktif SBB ilanlarını önbellekten üretim DB'ye güvenli aktar (otomatik yedekli):
+python -m kamudan.cli fetch-sbb --from-cache data/raw_cache/sbb_tam_<ZAMAN> --write --db data/kamudan.sqlite3 --allow-production --yes
+
+# 2025 arşiv ilanlarını yalnızca metadata olarak pasif aktar:
+python -m kamudan.cli fetch-sbb --arsiv --yil 2025 --metadata-only --confirm-live --write --db data/test_arsiv.sqlite3
+
+# Salt-okunur genel analiz, yıl filtresi, kurum geçmişi veya JSON çıktı:
+python -m kamudan.cli sbb-analiz --db data/kamudan.sqlite3
+python -m kamudan.cli sbb-analiz --db data/kamudan.sqlite3 --yil 2025
+python -m kamudan.cli sbb-analiz --db data/kamudan.sqlite3 --kurum "sağlık bakanlığı"
+python -m kamudan.cli sbb-analiz --db data/kamudan.sqlite3 --json
 ```
 
 ### 8. `explain` (Salt Okunur Pozisyon Eşleştirme Açıklayıcısı)
