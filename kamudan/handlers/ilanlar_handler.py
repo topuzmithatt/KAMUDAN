@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import datetime
 import html
+import io
 import json
 import logging
 import math
 import re
+from pathlib import Path
 from typing import Any
 
 from telegram import (
@@ -642,6 +645,117 @@ def extract_job_links_and_meta(job: Job) -> tuple[str, str | None, str | None, s
     return ilan_sayfasi_url, basvuru_linki, edevlet_url, iln_no
 
 
+SBB_PORTAL_HOME = "https://kamuilan.sbb.gov.tr/"
+
+
+def is_sbb_job(job: Job) -> bool:
+    """Return True if this Job originates from SBB Kamu İlan portal."""
+    guid = (job.source_job_id or "").strip()
+    return bool(
+        guid.startswith("sbb:")
+        or getattr(job, "source", None) == "sbb_kamuilan"
+        or (job.link and str(job.link).strip().lower().startswith("https://kamuilan.sbb.gov.tr"))
+    )
+
+
+def browser_safe_ilan_link(job: Job, ilan_sayfasi_url: str, short_label: bool = False) -> tuple[str, str]:
+    """Return a browser-safe (url, label) pair for Telegram HTML links.
+
+    SBB `ilanDetay.aspx?kod=...` enforces a Referer header check and returns a 404 page
+    when opened directly from Telegram without Referer. For SBB jobs we link safely to
+    the SBB portal homepage while delivering the actual PDF via the in-chat `📄 PDF` button.
+    """
+    if is_sbb_job(job) and "ilandetay.aspx" in (ilan_sayfasi_url or "").lower():
+        return SBB_PORTAL_HOME, "SBB Portal"
+    return ilan_sayfasi_url, ("İlan" if short_label else "İlan Sayfası")
+
+
+def _safe_pdf_filename(job: Job) -> str:
+    """Build a clean ASCII filename for Telegram PDF delivery."""
+    raw = f"{job.institution or 'SBB'}_{job.title or 'Ilan'}"
+    folded = _fold_turkish(raw)
+    slug = re.sub(r"[^a-z0-9]+", "_", folded).strip("_")[:64]
+    return f"{slug or 'sbb_ilan'}.pdf"
+
+
+def fetch_sbb_pdf_bytes(job: Job, cache_root: Path | None = None) -> tuple[bytes | None, str]:
+    """Retrieve official SBB PDF bytes for in-chat Telegram delivery.
+
+    Checks local offline cache first (0 ms, no network), then falls back to fetching
+    `job.link` with the required `Referer: https://kamuilan.sbb.gov.tr/` header.
+    """
+    from kamudan.config import DATA_DIR
+
+    filename = _safe_pdf_filename(job)
+    root = cache_root or (DATA_DIR / "raw_cache")
+
+    sbb_kod = ""
+    if (job.source_job_id or "").startswith("sbb:"):
+        sbb_kod = job.source_job_id[4:]
+    if not sbb_kod and job.raw_data:
+        try:
+            rm = json.loads(job.raw_data)
+            if isinstance(rm, dict) and rm.get("sbb_kod"):
+                sbb_kod = str(rm["sbb_kod"])
+        except Exception:
+            pass
+
+    target_inst = _fold_turkish(job.institution or "")
+    target_title = _fold_turkish(job.title or "")
+
+    # 1. Local cache lookup (newest cache folder first)
+    if root.exists():
+        for folder in sorted(root.glob("sbb_*"), reverse=True):
+            manifest_path = folder / "manifest.json"
+            if not manifest_path.exists():
+                continue
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            entries = manifest.get("unique_downloaded") or manifest.get("downloaded") or []
+            for entry in entries:
+                pdf_name = entry.get("pdf_file")
+                if not pdf_name:
+                    continue
+                kod_match = bool(sbb_kod and str(entry.get("kod") or "") == sbb_kod)
+                sem_match = bool(
+                    target_inst
+                    and _fold_turkish(str(entry.get("institution") or "")) == target_inst
+                    and _fold_turkish(str(entry.get("title") or "")) == target_title
+                )
+                if kod_match or sem_match:
+                    pdf_path = folder / pdf_name
+                    if pdf_path.exists():
+                        data = pdf_path.read_bytes()
+                        if data[:4] == b"%PDF":
+                            return data, filename
+
+    # 2. Live fetch with mandatory Referer header (bypasses SBB's direct-browser 404 anti-hotlink)
+    url = (job.link or "").strip()
+    if url.lower().startswith("https://kamuilan.sbb.gov.tr/"):
+        try:
+            import httpx
+
+            resp = httpx.get(
+                url,
+                headers={
+                    "Referer": SBB_PORTAL_HOME,
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                    "Accept": "application/pdf,*/*;q=0.8",
+                },
+                timeout=20.0,
+                follow_redirects=True,
+            )
+            ctype = (resp.headers.get("content-type") or "").lower()
+            if resp.status_code == 200 and (resp.content[:4] == b"%PDF" or "pdf" in ctype) and len(resp.content) > 500:
+                return resp.content, filename
+        except Exception as exc:
+            logger.warning("SBB PDF indirilemedi (%s): %s", job.source_job_id, type(exc).__name__)
+
+    return None, filename
+
+
 def _format_unverified_conflicted_fields(res: MatchResult) -> str:
     """Format uncertain and conflicted fields without any internal jargon."""
     unv_conf = []
@@ -908,8 +1022,9 @@ def format_position_card(
         short_end = _format_short_deadline(job.application_end, now=now)
         short_city = _compact_city(pos.city)
 
-        # Compact inline links (all on ONE row)
-        link_parts = [f'<a href="{html.escape(ilan_sayfasi_url, quote=True)}">İlan</a>']
+        # Compact inline links (all on ONE row) — SBB links point safely to portal home (direct PDF via 📄 PDF button)
+        safe_url, safe_lbl = browser_safe_ilan_link(job, ilan_sayfasi_url, short_label=True)
+        link_parts = [f'<a href="{html.escape(safe_url, quote=True)}">{html.escape(safe_lbl)}</a>']
         if edevlet_url:
             link_parts.append(f'<a href="{html.escape(edevlet_url, quote=True)}">e-Devlet</a>')
         elif basvuru_linki:
@@ -1059,7 +1174,8 @@ def format_position_detail(job: Job, pos: JobPosition, res: MatchResult | None =
     ilan_sayfasi_url, basvuru_linki, edevlet_url, iln_no = extract_job_links_and_meta(job)
     ilan_no_line = f"🆔 <b>İlan No:</b> <code>{html.escape(iln_no)}</code>\n" if iln_no else ""
 
-    links_parts = [f'<a href="{html.escape(ilan_sayfasi_url, quote=True)}">İlan Sayfası</a>']
+    safe_detail_url, safe_detail_lbl = browser_safe_ilan_link(job, ilan_sayfasi_url, short_label=False)
+    links_parts = [f'<a href="{html.escape(safe_detail_url, quote=True)}">{html.escape(safe_detail_lbl)}</a>']
     if basvuru_linki:
         links_parts.append(f'<a href="{html.escape(basvuru_linki, quote=True)}">Başvuru Bağlantısı</a>')
     if edevlet_url:
@@ -1602,6 +1718,21 @@ async def render_ilanlar_page(
         ]
         keyboard_rows.append(detail_buttons)
 
+        # Direct 1-tap 📄 PDF buttons for SBB jobs on this page (deduplicated per job)
+        sbb_pdf_buttons: list[InlineKeyboardButton] = []
+        seen_sbb_job_ids: set[int] = set()
+        for i, (_, j_item, _, _) in enumerate(page_items, start=(page - 1) * PAGE_SIZE + 1):
+            if is_sbb_job(j_item) and j_item.id is not None and j_item.id not in seen_sbb_job_ids:
+                seen_sbb_job_ids.add(j_item.id)
+                sbb_pdf_buttons.append(
+                    InlineKeyboardButton(
+                        f"📄 {i}. PDF" if len(page_items) > 1 else "📄 Resmî PDF",
+                        callback_data=f"ilan_pdf:{user_id}:{j_item.id}",
+                    )
+                )
+        for idx in range(0, len(sbb_pdf_buttons), 3):
+            keyboard_rows.append(sbb_pdf_buttons[idx : idx + 3])
+
     # Status & Quick Filter Tabs
     def _flbl(code: str, label: str) -> str:
         return f"✓ {label}" if filter_mode == code else label
@@ -1911,6 +2042,52 @@ async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT
         )
         return
 
+    if prefix == "ilan_pdf":
+        # Format: ilan_pdf:user_id:job_id
+        if len(parts) < 3:
+            await query.answer("PDF bilgisi eksik.")
+            return
+        try:
+            job_id_target = int(parts[2])
+        except ValueError:
+            await query.answer("Geçersiz ilan kimliği.")
+            return
+
+        service = IlanlarService()
+        target_job = None
+        for j in service.job_repo.list_all_jobs(include_quarantined=False):
+            if j.id == job_id_target:
+                target_job = j
+                break
+
+        if not target_job:
+            await query.answer("İlan bulunamadı.", show_alert=True)
+            return
+
+        await query.answer("📄 Resmî PDF gönderiliyor...")
+        pdf_bytes, filename = await asyncio.to_thread(fetch_sbb_pdf_bytes, target_job)
+        if pdf_bytes and query.message:
+            caption = (
+                f"📄 <b>{html.escape(_pretty_institution(target_job.institution))}</b>\n"
+                f"{html.escape(target_job.title or '')}\n"
+                f'🔗 <a href="{SBB_PORTAL_HOME}">SBB Kamu İlan Portalı</a>'
+            )
+            await query.message.reply_document(
+                document=io.BytesIO(pdf_bytes),
+                filename=filename,
+                caption=caption[:1024],
+                parse_mode="HTML",
+            )
+        elif query.message:
+            await query.message.reply_text(
+                f"⚠️ <b>{html.escape(_pretty_institution(target_job.institution))}</b> ilanının PDF bağlantısı "
+                "SBB tarafından yenilenmiş veya geçici olarak erişilemiyor.\n"
+                f'Güncel PDF için <a href="{SBB_PORTAL_HOME}">kamuilan.sbb.gov.tr</a> üzerinden kurum adını aratabilirsiniz.',
+                parse_mode="HTML",
+                disable_web_page_preview=True,
+            )
+        return
+
     if prefix == "ilan_act":
         # Format: ilan_act:user_id:pos_id:action_code:origin...
         if len(parts) < 5:
@@ -2060,12 +2237,18 @@ async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT
         note_lbl = "📝 Notu Düzenle" if existing_note else "📝 Not Ekle"
         detail_rows: list[list[InlineKeyboardButton]] = [
             [InlineKeyboardButton("🔙 İlan Listesine Dön", callback_data=back_cb)],
+        ]
+        if is_sbb_job(job) and job.id is not None:
+            detail_rows.append(
+                [InlineKeyboardButton("📄 Resmî PDF'i İndir", callback_data=f"ilan_pdf:{target_user_id}:{job.id}")]
+            )
+        detail_rows.extend([
             build_position_action_buttons(target_user_id, pos_id, active_actions, origin_str),
             [
                 InlineKeyboardButton(note_lbl, callback_data=f"ilan_note:{target_user_id}:{pos_id}"),
                 InlineKeyboardButton("📅 Takvime Ekle (.ics)", callback_data=f"ilan_ics:{target_user_id}:{pos_id}"),
             ],
-        ]
+        ])
         if pos.uncontrolled_conditions or pos.general_conditions:
             detail_rows.append(
                 [InlineKeyboardButton("📋 Şartların tamamı", callback_data=f"sart:{str(pos_id)[:50]}")]

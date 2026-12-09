@@ -405,7 +405,12 @@ async def test_notification_service_sends_active_sbb_never_sends_inactive_sbb(tm
     assert summary["messages_sent"] == 1
     sent_text = bot.send_message.call_args.kwargs["text"]
     assert "KARAYOLLARI" in sent_text
-    assert "kamuilan.sbb.gov.tr/ilanDetay.aspx?kod=ACTIVE01" in sent_text
+    assert "https://kamuilan.sbb.gov.tr/" in sent_text
+    assert "ilanDetay.aspx" not in sent_text
+    sent_markup = bot.send_message.call_args.kwargs.get("reply_markup")
+    assert sent_markup is not None
+    pdf_btns = [b for row in sent_markup.inline_keyboard for b in row if (b.callback_data or "").startswith("ilan_pdf:601:")]
+    assert len(pdf_btns) == 1
     assert "ARCHIVE01" not in sent_text
     assert "ESKİ KURUM" not in sent_text
 
@@ -1003,6 +1008,107 @@ def test_pdf_table_continuation_fragment_row_is_skipped(tmp_path: Path) -> None:
     )
     assert len(positions) == 2
     assert all("denetim" not in p.title.lower() for p in positions)
+
+
+@pytest.mark.asyncio
+async def test_sbb_browser_safe_link_and_inchat_pdf_delivery(tmp_path: Path, monkeypatch) -> None:
+    """SBB Telegram links must never point to Referer-gated 404 URLs, and ilan_pdf delivers the cached PDF directly in chat."""
+    from unittest.mock import AsyncMock, MagicMock
+    from kamudan.handlers.ilanlar_handler import (
+        SBB_PORTAL_HOME,
+        browser_safe_ilan_link,
+        fetch_sbb_pdf_bytes,
+        format_position_card,
+        ilanlar_callback_handler,
+    )
+    from kamudan.models import MatchResult
+
+    db_file = tmp_path / "sbb_pdf_cb.sqlite3"
+    _init_db_with_quals(db_file)
+    monkeypatch.setattr("kamudan.config.KAMUDAN_DB", db_file)
+    monkeypatch.setattr("kamudan.database.KAMUDAN_DB", db_file)
+
+    # Create a miniature offline SBB cache with a valid %PDF header
+    cache_root = tmp_path / "raw_cache"
+    sess_dir = cache_root / "sbb_tam_20261209-120000"
+    sess_dir.mkdir(parents=True)
+    fake_pdf = b"%PDF-1.4\n% SBB Official Test PDF\n" + (b"0" * 600)
+    (sess_dir / "ilan_001.pdf").write_bytes(fake_pdf)
+    (sess_dir / "manifest.json").write_text(
+        json.dumps(
+            {
+                "unique_downloaded": [
+                    {
+                        "kod": "TESTKOD123",
+                        "institution": "İÇİŞLERİ BAKANLIĞI",
+                        "title": "1170 SÖZLEŞMELİ PERSONEL ALACAK",
+                        "pdf_file": "ilan_001.pdf",
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("kamudan.config.DATA_DIR", tmp_path)
+
+    repo = JobRepository(str(db_file))
+    sbb_job = Job(
+        source_job_id="sbb:TESTKOD123",
+        title="1170 SÖZLEŞMELİ PERSONEL ALACAK",
+        institution="İÇİŞLERİ BAKANLIĞI",
+        application_start="2026-12-01",
+        application_end="2026-12-20T23:59:00",
+        link="https://kamuilan.sbb.gov.tr/ilanDetay.aspx?kod=TESTKOD123",
+        source_hash="h_pdf",
+        raw_data=json.dumps({"source": "sbb_kamuilan", "is_active": True, "sbb_kod": "TESTKOD123"}),
+    )
+    sbb_pos = JobPosition(
+        source_position_id="sbb:TESTKOD123:p0",
+        title="Büro Personeli",
+        general_conditions="{}",
+    )
+    saved_job, _ = repo.upsert_job(sbb_job, [sbb_pos])
+
+    # 1. Browser-safe link uses SBB Portal home instead of Referer-gated ilanDetay.aspx
+    safe_url, safe_lbl = browser_safe_ilan_link(saved_job, saved_job.link or "", short_label=True)
+    assert safe_url == SBB_PORTAL_HOME
+    assert safe_lbl == "SBB Portal"
+
+    compact_card = format_position_card(
+        saved_job,
+        sbb_pos,
+        MatchResult(status=MatchingStatus.ESLESIYOR, position_title="Büro Personeli"),
+        index_on_page=1,
+        compact=True,
+    )
+    assert "ilanDetay.aspx" not in compact_card
+    assert SBB_PORTAL_HOME in compact_card
+
+    # 2. Local cache fetch returns exact PDF bytes without hitting live network
+    pdf_data, fname = fetch_sbb_pdf_bytes(saved_job, cache_root=cache_root)
+    assert pdf_data == fake_pdf
+    assert fname.endswith(".pdf")
+
+    # 3. ilan_pdf callback sends the PDF document directly into Telegram chat
+    upd = MagicMock()
+    upd.effective_user = MagicMock(id=9901)
+    upd.callback_query = MagicMock()
+    upd.callback_query.data = f"ilan_pdf:9901:{saved_job.id}"
+    upd.callback_query.answer = AsyncMock()
+    upd.callback_query.message = MagicMock()
+    upd.callback_query.message.reply_document = AsyncMock()
+    upd.callback_query.message.reply_text = AsyncMock()
+
+    ctx = MagicMock()
+    ctx.user_data = {}
+    await ilanlar_callback_handler(upd, ctx)
+
+    upd.callback_query.message.reply_document.assert_awaited_once()
+    doc_kwargs = upd.callback_query.message.reply_document.call_args.kwargs
+    assert doc_kwargs["filename"].endswith(".pdf")
+    assert doc_kwargs["document"].read() == fake_pdf
+
 
 
 

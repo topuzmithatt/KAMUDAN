@@ -15,10 +15,12 @@ from kamudan.database import get_db_connection
 from kamudan.handlers.ilanlar_handler import (
     IlanlarService,
     _is_job_recent,
+    browser_safe_ilan_link,
     build_position_action_buttons,
     clean_display_title,
     extract_job_links_and_meta,
     format_turkish_date,
+    is_sbb_job,
     matches_any_keyword,
 )
 from kamudan.models import Job, JobPosition, MatchingStatus, MatchResult
@@ -272,13 +274,14 @@ def format_notification_message(
     ]
     if iln_no:
         lines.append(f"🆔 <b>İlan No:</b> {html.escape(iln_no)}")
+    safe_ilan_url, safe_ilan_lbl = browser_safe_ilan_link(job, ilan_url, short_label=False)
     lines.extend(
         [
             f"🏢 <b>Kurum:</b> {html.escape(inst)}",
             f"📅 <b>Son Başvuru:</b> {html.escape(deadline)}",
             f"📍 <b>İl:</b> {html.escape(city)}",
             f"👥 <b>Kontenjan:</b> {html.escape(quota)}",
-            f'🔗 <a href="{html.escape(ilan_url, quote=True)}">İlan Sayfası</a>',
+            f'🔗 <a href="{html.escape(safe_ilan_url, quote=True)}">{html.escape(safe_ilan_lbl)}</a>',
         ]
     )
     if edevlet_url:
@@ -293,6 +296,8 @@ def format_notification_message(
         lines.append("\n<i>Bu bir test bildirimidir; yeni ilanlar sisteme düştüğünde benzer kartlarla otomatik haber alırsınız.</i>")
 
     rows: list[list[InlineKeyboardButton]] = []
+    if is_sbb_job(job) and job.id is not None and user_id is not None:
+        rows.append([InlineKeyboardButton("📄 Resmî PDF'i İndir", callback_data=f"ilan_pdf:{user_id}:{job.id}")])
     if pos.id is not None:
         p_id_str = str(pos.id)[:50]
         rows.append([InlineKeyboardButton("📋 Şartların tamamı", callback_data=f"sart:{p_id_str}")])
@@ -339,12 +344,13 @@ def format_deadline_reminder_message(
     ]
     if iln_no:
         lines.append(f"🆔 <b>İlan No:</b> {html.escape(iln_no)}")
+    safe_ilan_url, safe_ilan_lbl = browser_safe_ilan_link(job, ilan_url, short_label=False)
     lines.extend(
         [
             f"🏢 <b>Kurum:</b> {html.escape(inst)}",
             f"📅 <b>Son Başvuru:</b> {html.escape(deadline)}",
             f"📍 <b>İl:</b> {html.escape(city)}",
-            f'🔗 <a href="{html.escape(ilan_url, quote=True)}">İlan Sayfası</a>',
+            f'🔗 <a href="{html.escape(safe_ilan_url, quote=True)}">{html.escape(safe_ilan_lbl)}</a>',
         ]
     )
     if edevlet_url:
@@ -355,6 +361,8 @@ def format_deadline_reminder_message(
     lines.append("\n<i>Başvuru yaptıysanız aşağıdaki ✅ Başvurdum düğmesine basarak hatırlatıcıyı kapatabilirsiniz.</i>")
 
     rows: list[list[InlineKeyboardButton]] = []
+    if is_sbb_job(job) and job.id is not None and user_id is not None:
+        rows.append([InlineKeyboardButton("📄 Resmî PDF'i İndir", callback_data=f"ilan_pdf:{user_id}:{job.id}")])
     if pos.id is not None:
         rows.append([InlineKeyboardButton("📋 Şartların tamamı", callback_data=f"sart:{str(pos.id)[:50]}")])
         if user_id is not None:
@@ -411,11 +419,12 @@ def format_job_change_message(job: Job, event: JobChangeEvent) -> str:
     ]
     if iln_no:
         lines.append(f"🆔 <b>İlan No:</b> {html.escape(iln_no)}")
+    safe_ilan_url, safe_ilan_lbl = browser_safe_ilan_link(job, ilan_url, short_label=False)
     lines.extend(
         [
             f"🏢 <b>Kurum:</b> {html.escape(inst)}",
             diff_line,
-            f'🔗 <a href="{html.escape(ilan_url, quote=True)}">İlan Sayfası</a>',
+            f'🔗 <a href="{html.escape(safe_ilan_url, quote=True)}">{html.escape(safe_ilan_lbl)}</a>',
         ]
     )
     if edevlet_url:
