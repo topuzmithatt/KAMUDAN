@@ -259,8 +259,8 @@ def test_telegram_linking_and_bidirectional_sync(web_env):
     assert r.status_code == 200 and r.json()["imported_guest_profile"] is True
     set_cookie = r.headers["set-cookie"].lower()
     assert SESSION_COOKIE_NAME in set_cookie and "httponly" in set_cookie
-    # one-time use
-    assert client.post("/api/auth/telegram/verify", json={"code": code}).status_code == 400
+    # reusable permanent code across devices/browsers
+    assert client.post("/api/auth/telegram/verify", json={"code": code}).status_code == 200
 
     # Web -> DB (Telegram side) visible
     prof = UserRepository(db).get_profile(uid)

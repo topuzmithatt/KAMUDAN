@@ -123,6 +123,9 @@ def open_web_db(
 
 def ensure_wal_pragmas(db_path: Path | str) -> dict[str, Any]:
     """Ensure WAL mode and busy_timeout on a writable DB path and return active PRAGMA values."""
+    resolved = resolve_db_path(str(db_path))
+    if os.getenv("DATABASE_URL", "").strip() and resolved == KAMUDAN_DB:
+        return {"journal_mode": "postgresql", "busy_timeout": 5000, "foreign_keys": 1}
     with open_web_db(db_path, read_only=False) as conn:
         jm = conn.execute("PRAGMA journal_mode;").fetchone()[0]
         bt = conn.execute("PRAGMA busy_timeout;").fetchone()[0]

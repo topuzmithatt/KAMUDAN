@@ -174,7 +174,7 @@
           box.innerHTML =
             'Telegram botuna şu komutu gönderin: <code class="mono"><strong>/web ' +
             window.Kamudan.esc(data.code) +
-            '</strong></code> — ardından yukarıdaki alana aynı kodu girip <strong>Hesabı Bağla</strong> deyin (10 dk geçerli).';
+            '</strong></code> — ardından yukarıdaki alana aynı kodu girip <strong>Hesabı Bağla</strong> deyin (süresiz geçerli).';
           const input = document.getElementById("tg-link-code-input");
           if (input) input.value = data.code;
         });

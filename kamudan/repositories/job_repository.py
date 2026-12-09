@@ -20,6 +20,7 @@ from kamudan.models import (
 )
 
 logger = logging.getLogger(__name__)
+_PG_ACTIVE_JOBS_CACHE: dict[tuple[str, str], tuple[float, list[Job]]] = {}
 
 
 def compute_semantic_hash(
@@ -512,12 +513,25 @@ class JobRepository:
             return False
         return False
 
-    def list_active_jobs(self, limit: int = 50, offset: int = 0) -> list[Job]:
+    def list_active_jobs(self, limit: int | None = 50, offset: int = 0) -> list[Job]:
         """
         List active jobs sorted by closest application_end ascending.
         Excludes quarantined, expired (exact TRT UTC+3 deadline), archived, and explicitly deactivated jobs.
         """
-        from kamudan.time_utils import is_deadline_expired
+        import os
+        import time
+        from kamudan.config import KAMUDAN_DB
+        from kamudan.time_utils import is_deadline_expired, now_tr
+
+        today_iso = now_tr().date().isoformat()
+        db_url = os.getenv("DATABASE_URL", "").strip()
+        use_pg_cache = bool(
+            db_url and (self.db_path is None or self.db_path == KAMUDAN_DB) and limit is None and offset == 0
+        )
+        if use_pg_cache:
+            cached = _PG_ACTIVE_JOBS_CACHE.get((db_url, today_iso))
+            if cached and (time.monotonic() - cached[0]) < 60.0:
+                return cached[1]
 
         with get_db_connection(self.db_path) as conn:
             cursor = conn.cursor()
@@ -528,8 +542,10 @@ class JobRepository:
                        ilan_no, ilan_turu, birim_adi, edevlet_url, apply_url
                 FROM jobs
                 WHERE is_quarantined = 0
+                  AND (application_end IS NULL OR application_end >= ?)
                 ORDER BY (application_end IS NULL) ASC, application_end ASC
-                """
+                """,
+                (today_iso,),
             )
             active_rows = [
                 r
@@ -538,8 +554,14 @@ class JobRepository:
                 and not is_deadline_expired(r["application_end"])
             ]
             sliced = active_rows[offset : offset + limit] if limit is not None else active_rows[offset:]
-            prefetch = self._prefetch_positions(cursor)
-            return [self._fetch_job_with_positions(cursor, r, prefetch) for r in sliced]
+            if not sliced:
+                result: list[Job] = []
+            else:
+                prefetch = self._prefetch_positions(cursor, [r["id"] for r in sliced])
+                result = [self._fetch_job_with_positions(cursor, r, prefetch) for r in sliced]
+            if use_pg_cache:
+                _PG_ACTIVE_JOBS_CACHE[(db_url, today_iso)] = (time.monotonic(), result)
+            return result
 
     def list_all_jobs(self, include_quarantined: bool = False) -> list[Job]:
         """List all jobs in database."""
@@ -602,23 +624,55 @@ class JobRepository:
 
 
     @staticmethod
-    def _prefetch_positions(cursor: sqlite3.Cursor) -> tuple[dict, dict]:
-        """Bulk-load all positions and qualification codes (avoids N+1 round trips on remote DBs)."""
-        cursor.execute(
-            """
-            SELECT id, job_id, source_position_id, title, education_level,
-                   education_condition_tree, kpss_type, kpss_min_score,
-                   kpss_year, quota, city, general_conditions, field_statuses, source_evidences,
-                   advertisement_title
-            FROM job_positions
-            ORDER BY id ASC
-            """
-        )
+    def _prefetch_positions(
+        cursor: sqlite3.Cursor, job_ids: list[int] | None = None
+    ) -> tuple[dict, dict]:
+        """Bulk-load positions and qualification codes (avoids N+1 round trips on remote DBs)."""
+        if job_ids is not None and not job_ids:
+            return {}, {}
+
+        if job_ids is not None:
+            placeholders = ", ".join(["?"] * len(job_ids))
+            cursor.execute(
+                f"""
+                SELECT id, job_id, source_position_id, title, education_level,
+                       education_condition_tree, kpss_type, kpss_min_score,
+                       kpss_year, quota, city, general_conditions, field_statuses, source_evidences,
+                       advertisement_title
+                FROM job_positions
+                WHERE job_id IN ({placeholders})
+                ORDER BY id ASC
+                """,
+                tuple(job_ids),
+            )
+        else:
+            cursor.execute(
+                """
+                SELECT id, job_id, source_position_id, title, education_level,
+                       education_condition_tree, kpss_type, kpss_min_score,
+                       kpss_year, quota, city, general_conditions, field_statuses, source_evidences,
+                       advertisement_title
+                FROM job_positions
+                ORDER BY id ASC
+                """
+            )
         pos_map: dict = {}
+        pos_ids: list[int] = []
         for r in cursor.fetchall():
             pos_map.setdefault(r["job_id"], []).append(r)
-        cursor.execute("SELECT position_id, code FROM job_position_qualifications")
+            pos_ids.append(r["id"])
+
         code_map: dict = {}
+        if job_ids is not None:
+            if not pos_ids:
+                return pos_map, code_map
+            p_placeholders = ", ".join(["?"] * len(pos_ids))
+            cursor.execute(
+                f"SELECT position_id, code FROM job_position_qualifications WHERE position_id IN ({p_placeholders})",
+                tuple(pos_ids),
+            )
+        else:
+            cursor.execute("SELECT position_id, code FROM job_position_qualifications")
         for r in cursor.fetchall():
             code_map.setdefault(r["position_id"], []).append(r["code"])
         return pos_map, code_map

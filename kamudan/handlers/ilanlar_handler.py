@@ -1429,7 +1429,12 @@ class IlanlarService:
         Returns:
             (matched_items, unverified_items, incompatible_items, hidden_general_count, expired_count)
         """
-        jobs = self.job_repo.list_all_jobs(include_quarantined=False)
+        import os
+
+        if now is None and os.getenv("DATABASE_URL", "").strip():
+            jobs = self.job_repo.list_active_jobs(limit=None)
+        else:
+            jobs = self.job_repo.list_all_jobs(include_quarantined=False)
 
         # Sort jobs by nearest deadline first, dateless at end
         jobs.sort(key=get_job_sort_key)

@@ -15,7 +15,7 @@ from typing import Any, Generator
 from kamudan.config import KAMUDAN_DB, resolve_db_path
 from kamudan.database import get_db_connection
 
-DEFAULT_TTL_SECONDS = 600  # 10 minutes
+DEFAULT_TTL_SECONDS = 10 * 365 * 24 * 3600  # 10 years (permanent unless invalidated)
 
 _CREATE_TABLE_STMTS = (
     """
@@ -153,11 +153,5 @@ class WebLinkRepository:
             if row["telegram_id"] is None:
                 return None
 
-            cur = conn.execute(
-                "UPDATE web_link_codes SET used_at = ? WHERE code = ? AND used_at IS NULL",
-                (now_iso, clean),
-            )
-            if cur.rowcount != 1:
-                return None
             return int(row["telegram_id"])
 

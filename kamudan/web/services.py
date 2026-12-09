@@ -490,7 +490,7 @@ def list_active_jobs_evaluated(
 
     # No profile: browse all active positions cleanly
     if profile is None:
-        all_jobs = svc.job_repo.list_all_jobs(include_quarantined=False)
+        all_jobs = svc.job_repo.list_active_jobs(limit=None)
         all_jobs.sort(key=get_job_sort_key)
         active_triples: list[tuple[Job, JobPosition, MatchResult | None]] = []
         for j in all_jobs:

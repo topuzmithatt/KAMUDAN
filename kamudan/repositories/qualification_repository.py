@@ -5,12 +5,17 @@ from __future__ import annotations
 import datetime
 import difflib
 import json
+import os
 from pathlib import Path
 import sqlite3
+import time
 from typing import Sequence
 
+from kamudan.config import KAMUDAN_DB
 from kamudan.database import get_db_connection
 from kamudan.models import Qualification, UserProgram, UserQualificationCode
+
+_PG_QUAL_CACHE: dict[str, tuple[float, list[Qualification]]] = {}
 
 
 def normalize_tr(text: str) -> str:
@@ -103,8 +108,34 @@ class QualificationRepository:
             )
             return len(batch)
 
+    def _load_all_cached_if_pg(self) -> list[Qualification] | None:
+        """Serve static 998 OSYM qualifications from in-memory TTL cache when using remote PostgreSQL."""
+        db_url = os.getenv("DATABASE_URL", "").strip()
+        if not db_url or (self.db_path is not None and self.db_path != KAMUDAN_DB):
+            return None
+        cached = _PG_QUAL_CACHE.get(db_url)
+        if cached and (time.monotonic() - cached[0]) < 600.0:
+            return cached[1]
+        with self._connect() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT id, level, code, education_condition_raw, field_code, branch_no,
+                       field_branch_name, program_names_derived, graduate_field_codes, source_version
+                FROM qualifications
+                """
+            )
+            items = [self._row_to_model(row) for row in cursor.fetchall()]
+        if items:
+            _PG_QUAL_CACHE[db_url] = (time.monotonic(), items)
+        return items
+
     def find_by_code(self, code: str) -> list[Qualification]:
         """Fetch all qualification entries associated with a code."""
+        cached = self._load_all_cached_if_pg()
+        if cached is not None:
+            target = code.strip()
+            return [q for q in cached if q.code == target]
         try:
             with self._connect() as conn:
                 cursor = conn.cursor()
@@ -222,6 +253,9 @@ class QualificationRepository:
 
     def count(self, level: str | None = None) -> int:
         """Count qualifications in database, optionally filtered by level."""
+        cached = self._load_all_cached_if_pg()
+        if cached is not None:
+            return sum(1 for q in cached if level is None or q.level == level)
         try:
             with self._connect() as conn:
                 cursor = conn.cursor()

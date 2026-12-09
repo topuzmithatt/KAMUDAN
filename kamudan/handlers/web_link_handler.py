@@ -54,9 +54,10 @@ async def web_command(
     code = created["code"]
     await message.reply_text(
         "🔗 <b>KAMUDAN Web Eşleme Kodu</b>\n\n"
-        f"Tek seferlik kodunuz: <code>{code}</code>\n"
-        "⏱️ Geçerlilik süresi: 10 dakika\n\n"
+        f"Eşleme kodunuz: <code>{code}</code>\n"
+        "♾️ Geçerlilik: Süresiz (oturumunuz da çıkış yapana kadar açık kalır)\n\n"
         "KAMUDAN Web uygulamasında sağ üstteki <b>Telegram Bağla</b> düğmesine tıklayıp bu kodu girerek "
         "profil, favoriler, başvuru notları ve bildirim ayarlarınızı çift yönlü senkronize edebilirsiniz.",
         parse_mode="HTML",
     )
+
