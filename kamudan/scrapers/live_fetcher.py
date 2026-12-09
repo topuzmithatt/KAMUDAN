@@ -255,23 +255,15 @@ def clean_job_type(raw_type: str | None) -> str:
 
 
 def is_deadline_active(bit_tarih_str: str | None, now: datetime.datetime | None = None) -> bool:
-    """Check if job application deadline has not passed."""
+    """Check if job application deadline has not passed in TRT (UTC+3)."""
     if not bit_tarih_str:
         return True
     iso_str = to_iso_date(bit_tarih_str)
     if not iso_str:
         return True
-    ref = now or datetime.datetime.now()
-    try:
-        dt = datetime.datetime.fromisoformat(iso_str)
-        if dt.tzinfo is not None and ref.tzinfo is None:
-            ref = ref.astimezone(dt.tzinfo)
-        elif dt.tzinfo is None and ref.tzinfo is not None:
-            dt = dt.astimezone(ref.tzinfo)
-        return dt >= ref
-    except (ValueError, TypeError):
-        # Bilinçli: Ayrıştırılamayan tarih formatında aktif kabul et
-        return True
+    from kamudan.time_utils import is_deadline_expired
+
+    return not is_deadline_expired(iso_str, now=now)
 
 
 def check_cooldown(

@@ -515,9 +515,10 @@ class JobRepository:
     def list_active_jobs(self, limit: int = 50, offset: int = 0) -> list[Job]:
         """
         List active jobs sorted by closest application_end ascending.
-        Excludes quarantined, expired, archived, and explicitly deactivated jobs.
+        Excludes quarantined, expired (exact TRT UTC+3 deadline), archived, and explicitly deactivated jobs.
         """
-        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        from kamudan.time_utils import is_deadline_expired
+
         with get_db_connection(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -527,13 +528,14 @@ class JobRepository:
                        ilan_no, ilan_turu, birim_adi, edevlet_url, apply_url
                 FROM jobs
                 WHERE is_quarantined = 0
-                  AND (application_end IS NULL OR application_end >= ?)
                 ORDER BY (application_end IS NULL) ASC, application_end ASC
-                """,
-                (now,),
+                """
             )
             active_rows = [
-                r for r in cursor.fetchall() if not self._is_raw_data_inactive(r["raw_data"])
+                r
+                for r in cursor.fetchall()
+                if not self._is_raw_data_inactive(r["raw_data"])
+                and not is_deadline_expired(r["application_end"])
             ]
             sliced = active_rows[offset : offset + limit] if limit is not None else active_rows[offset:]
             return [self._fetch_job_with_positions(cursor, r) for r in sliced]
@@ -567,18 +569,23 @@ class JobRepository:
 
     def count_jobs(self, active_only: bool = True) -> int:
         """Count jobs in database."""
-        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        from kamudan.time_utils import is_deadline_expired
+
         with get_db_connection(self.db_path) as conn:
             cursor = conn.cursor()
             if active_only:
                 cursor.execute(
                     """
-                    SELECT raw_data FROM jobs
-                    WHERE is_quarantined = 0 AND (application_end IS NULL OR application_end >= ?)
-                    """,
-                    (now,),
+                    SELECT application_end, raw_data FROM jobs
+                    WHERE is_quarantined = 0
+                    """
                 )
-                return sum(1 for r in cursor.fetchall() if not self._is_raw_data_inactive(r["raw_data"]))
+                return sum(
+                    1
+                    for r in cursor.fetchall()
+                    if not self._is_raw_data_inactive(r["raw_data"])
+                    and not is_deadline_expired(r["application_end"])
+                )
             else:
                 cursor.execute("SELECT COUNT(*) FROM jobs")
                 return cursor.fetchone()[0]

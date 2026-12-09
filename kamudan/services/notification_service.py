@@ -417,19 +417,10 @@ def _hours_until_deadline(
     application_end: str | None,
     now: datetime.datetime | None = None,
 ) -> float | None:
-    """Return hours remaining until application_end (or None if unparseable)."""
-    if not application_end or not str(application_end).strip():
-        return None
-    s = str(application_end).strip()
-    try:
-        if len(s) == 10 and s[4] == "-" and s[7] == "-":
-            end_dt = datetime.datetime.fromisoformat(f"{s}T23:59:59")
-        else:
-            end_dt = datetime.datetime.fromisoformat(s.replace("Z", "+00:00")).replace(tzinfo=None)
-    except ValueError:
-        return None
-    ref = (now or datetime.datetime.now()).replace(tzinfo=None)
-    return (end_dt - ref).total_seconds() / 3600.0
+    """Return hours remaining until application_end in TRT (UTC+3), or None if unparseable."""
+    from kamudan.time_utils import hours_until_deadline
+
+    return hours_until_deadline(application_end, now=now)
 
 
 def format_job_change_message(job: Job, event: JobChangeEvent) -> str:

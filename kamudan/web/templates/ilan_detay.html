@@ -24,10 +24,12 @@
       {% if job.ilan_url %}
         <a href="{{ job.ilan_url }}" target="_blank" rel="noopener" class="btn btn-primary">İlan</a>
       {% endif %}
-      {% if job.apply_url %}
-        <a href="{{ job.apply_url }}" target="_blank" rel="noopener" class="btn">Başvuru</a>
+      {% if job.is_active %}
+        {% if job.apply_url %}
+          <a href="{{ job.apply_url }}" target="_blank" rel="noopener" class="btn">Başvuru</a>
+        {% endif %}
+        <a href="/api/calendar.ics?scope=job&job_id={{ job.job_id }}" class="btn btn-subtle">Takvime Ekle (.ics)</a>
       {% endif %}
-      <a href="/api/calendar.ics?scope=job&job_id={{ job.job_id }}" class="btn btn-subtle">Takvime Ekle (.ics)</a>
     </div>
   </div>
 

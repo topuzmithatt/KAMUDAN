@@ -146,18 +146,9 @@ def _status_label(code: str) -> str:
 
 
 def _deadline_hours_left(application_end: str | None, now: datetime.datetime | None = None) -> float | None:
-    if not application_end or not str(application_end).strip():
-        return None
-    s = str(application_end).strip()
-    ref = (now or datetime.datetime.now()).replace(tzinfo=None)
-    try:
-        if len(s) == 10 and s[4] == "-" and s[7] == "-":
-            dt = datetime.datetime.fromisoformat(f"{s}T23:59:00")
-        else:
-            dt = datetime.datetime.fromisoformat(s.replace("Z", "+00:00")).replace(tzinfo=None)
-        return (dt - ref).total_seconds() / 3600.0
-    except ValueError:
-        return None
+    from kamudan.time_utils import hours_until_deadline
+
+    return hours_until_deadline(application_end, now=now)
 
 
 def serialize_position_item(
@@ -232,7 +223,7 @@ def serialize_position_item(
         "start_badge_text": upcoming["badge_text"] if upcoming else "",
         "start_detail_text": upcoming["detail_text"] if upcoming else "",
         "deadline_formatted": format_turkish_date(job.application_end),
-        "deadline_short": _format_short_deadline(job.application_end),
+        "deadline_short": _format_short_deadline(job.application_end, now=now),
         "is_urgent": is_urgent,
         "is_recent": _is_job_recent(job, now=now),
         "status": status,
@@ -634,7 +625,7 @@ def get_job_detail(
         "start_badge_text": upcoming["badge_text"] if upcoming else "",
         "start_detail_text": upcoming["detail_text"] if upcoming else "",
         "deadline_formatted": format_turkish_date(job.application_end),
-        "deadline_short": _format_short_deadline(job.application_end),
+        "deadline_short": _format_short_deadline(job.application_end, now=now),
         "is_active": _is_job_strictly_active(job, now=now),
         "positions_count": len(positions_data),
         "positions": positions_data,

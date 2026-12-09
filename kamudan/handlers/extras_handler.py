@@ -156,6 +156,9 @@ async def single_position_ics_callback(update: Update, context: ContextTypes.DEF
     if not job or not pos:
         await query.answer("Pozisyon bulunamadı.", show_alert=True)
         return
+    if not job.is_active:
+        await query.answer("Bu ilanın başvuru süresi dolmuştur.", show_alert=True)
+        return
 
     pos_key = position_action_key(job, pos)
     note = UserExtrasRepository(service.db_path).get_note(user.id, pos_key)

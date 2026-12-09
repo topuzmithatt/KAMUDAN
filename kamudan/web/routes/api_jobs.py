@@ -339,6 +339,8 @@ def api_calendar_ics(
     if scope == "job" and job_id is not None:
         for j in all_jobs:
             if j.id == job_id:
+                if not j.is_active:
+                    break
                 for p in j.positions:
                     items.append((j, p, None))
                 cal_name = f"KAMUDAN - {j.institution}"

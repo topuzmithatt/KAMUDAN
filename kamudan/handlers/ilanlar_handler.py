@@ -447,17 +447,9 @@ def get_upcoming_start_info(
     if dt is None:
         return None
 
-    if now is None:
-        ref_date = datetime.date.today()
-    elif isinstance(now, datetime.datetime):
-        ref_date = now.date()
-    elif isinstance(now, datetime.date):
-        ref_date = now
-    else:
-        try:
-            ref_date = datetime.date.fromisoformat(str(now).strip()[:10])
-        except ValueError:
-            ref_date = datetime.date.today()
+    from kamudan.time_utils import normalize_tr_ref_time
+
+    ref_date = normalize_tr_ref_time(now)[0].date()
 
     days_until = (dt.date() - ref_date).days
     if days_until <= 0:
@@ -502,17 +494,9 @@ def _format_short_deadline(
         return s
 
     base = f"{dt.day} {SHORT_TR_MONTHS.get(dt.month, str(dt.month))}"
-    if now is None:
-        ref_date = datetime.date.today()
-    elif isinstance(now, datetime.datetime):
-        ref_date = now.date()
-    elif isinstance(now, datetime.date):
-        ref_date = now
-    else:
-        try:
-            ref_date = datetime.date.fromisoformat(str(now).strip()[:10])
-        except ValueError:
-            ref_date = datetime.date.today()
+    from kamudan.time_utils import normalize_tr_ref_time
+
+    ref_date = normalize_tr_ref_time(now)[0].date()
 
     delta = (dt.date() - ref_date).days
     if delta == 0:
@@ -1395,29 +1379,10 @@ def is_job_expired(
     application_end: str | None,
     now: datetime.datetime | datetime.date | str | None = None,
 ) -> bool:
-    """Check if application deadline has passed."""
-    if not application_end or not application_end.strip() or application_end == "belirtilmemiş":
-        return False
+    """Check if application deadline has passed in Turkey local time (UTC+3)."""
+    from kamudan.time_utils import is_deadline_expired
 
-    try:
-        if now is None:
-            now_date = datetime.datetime.now(datetime.timezone.utc).date()
-        elif isinstance(now, datetime.datetime):
-            now_date = now.date()
-        elif isinstance(now, datetime.date):
-            now_date = now
-        elif isinstance(now, str):
-            now_date = datetime.date.fromisoformat(now.strip()[:10])
-        else:
-            now_date = now
-
-        # Handle ISO format or YYYY-MM-DD
-        end_clean = application_end.strip()[:10]
-        end_date = datetime.date.fromisoformat(end_clean)
-        return end_date < now_date
-    except (ValueError, TypeError):
-        # Bilinçli: Tanınmayan veya hatalı tarih formatında süresi dolmamış kabul edilir
-        return False
+    return is_deadline_expired(application_end, now=now)
 
 
 def get_job_sort_key(job: Job) -> tuple[int, str]:

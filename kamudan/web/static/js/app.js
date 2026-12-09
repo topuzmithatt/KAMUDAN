@@ -347,16 +347,18 @@
         esc(job.ilan_url) +
         '" target="_blank" rel="noopener">İlan</a>';
     }
-    if (job.apply_url) {
+    if (job.is_active !== false) {
+      if (job.apply_url) {
+        linksHtml +=
+          '<a class="btn btn-sm" href="' +
+          esc(job.apply_url) +
+          '" target="_blank" rel="noopener">Başvuru</a>';
+      }
       linksHtml +=
-        '<a class="btn btn-sm" href="' +
-        esc(job.apply_url) +
-        '" target="_blank" rel="noopener">Başvuru</a>';
+        '<a class="btn btn-subtle btn-sm" href="/api/calendar.ics?scope=job&job_id=' +
+        esc(job.job_id) +
+        '">Takvime Ekle (.ics)</a>';
     }
-    linksHtml +=
-      '<a class="btn btn-subtle btn-sm" href="/api/calendar.ics?scope=job&job_id=' +
-      esc(job.job_id) +
-      '">Takvime Ekle (.ics)</a>';
 
     let html =
       '<div style="margin-bottom:14px;">' +
@@ -365,6 +367,9 @@
       (job.ilan_no ? ' · <span class="mono">' + esc(job.ilan_no) + "</span>" : "") + "</span>" +
       (job.is_upcoming
         ? '<span class="badge badge-uncertain">' + esc(job.start_badge_text) + " · Henüz Başlamadı</span>"
+        : "") +
+      (job.is_active === false
+        ? '<span class="badge badge-unmatched">Süresi Dolmuş / Arşiv</span>'
         : "") +
       "</div>" +
       '<h2 style="margin:0 0 6px;font-size:17px;">' +

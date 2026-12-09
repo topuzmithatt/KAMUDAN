@@ -267,7 +267,7 @@ class Job:
 
     @property
     def is_active(self) -> bool:
-        """Return False if explicitly flagged inactive (e.g. archive) or application_end is in the past."""
+        """Return False if explicitly flagged inactive (e.g. archive) or application_end is in the past (TRT UTC+3)."""
         if self.raw_data:
             try:
                 payload = json.loads(self.raw_data)
@@ -275,19 +275,9 @@ class Job:
                     return False
             except (json.JSONDecodeError, TypeError):
                 pass
-        if not self.application_end or not str(self.application_end).strip():
-            return True
-        import datetime as _dt
+        from kamudan.time_utils import is_deadline_expired
 
-        raw = str(self.application_end).strip()
-        try:
-            if len(raw) == 10 and raw[4] == "-" and raw[7] == "-":
-                end_date = _dt.date.fromisoformat(raw)
-                return end_date >= _dt.date.today()
-            dt = _dt.datetime.fromisoformat(raw.replace("Z", "+00:00")).replace(tzinfo=None)
-            return dt.date() >= _dt.date.today()
-        except ValueError:
-            return True
+        return not is_deadline_expired(self.application_end)
 
 
 @dataclass(slots=True)
