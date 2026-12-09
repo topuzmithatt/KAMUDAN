@@ -548,16 +548,15 @@ a:hover {
   border: none;
   padding: 0;
   font: inherit;
-  color: var(--accent);
+  color: inherit;
   cursor: pointer;
   text-align: left;
-  text-decoration: underline;
-  text-decoration-style: dotted;
-  text-underline-offset: 2px;
+  text-decoration: none;
 }
 
-.city-trigger:hover {
-  color: var(--accent-hover);
+.city-trigger:hover,
+.city-popover-wrap.is-open .city-trigger {
+  color: var(--text-primary);
 }
 
 .city-popover {
