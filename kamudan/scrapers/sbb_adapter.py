@@ -789,6 +789,97 @@ def _strip_leading_quota_from_title(title: str) -> str:
     return t or (title or "Kamu Personeli")
 
 
+_NON_APPLY_URL_HINTS = (
+    "kamuilan.sbb.gov.tr",
+    "dokuman.osym.gov.tr",
+    "esdegerlik",
+    "uluslararasi-yabanci-dil",
+    "yok.gov.tr",
+    "mevzuat.gov.tr",
+    "resmigazete.gov.tr",
+    "sgk.gov.tr/mevzuat",
+)
+
+
+def _clean_extracted_url(raw: str) -> str:
+    u = raw.strip().rstrip(".,;:)\"'")
+    # Strip glued Turkish suffixes like "https://personel.iuc.edu.tr_adresinde"
+    u = re.sub(r"_(?:adres\w*|üzerinden|sayfas\w*)$", "", u, flags=re.IGNORECASE)
+    # Repair glued Turkish words before bare 'www.' (e.g. "Belediyemizinwww.gerede.bel.tr")
+    m_glued_www = re.search(r"(?<![/:.])(www\.[a-z0-9\-]+(?:\.[a-z0-9\-]+)+(?:/[^\s]*)?)$", u, re.IGNORECASE)
+    if m_glued_www and not re.match(r"^https?://", u, re.IGNORECASE):
+        u = m_glued_www.group(1)
+    if not re.match(r"^https?://", u, re.IGNORECASE):
+        u = "https://" + u
+    # Fold Turkish diacritics inside host portion (e.g. elazıgozelidaresi.gov.tr -> elazigozelidaresi.gov.tr)
+    m_parts = re.match(r"^(https?://)([^/]+)(.*)$", u, re.IGNORECASE)
+    if m_parts:
+        host = m_parts.group(2).translate(str.maketrans("İIıĞğÜüŞşÖöÇç", "iiigguussoocc"))
+        u = f"{m_parts.group(1)}{host}{m_parts.group(3)}"
+    return u
+
+
+def _extract_application_urls_from_pdf(norm_pdf_text: str) -> tuple[str | None, str | None]:
+    """Extract (edevlet_url, apply_url) mentioned inside an SBB announcement PDF."""
+    if not norm_pdf_text:
+        return None, None
+
+    edevlet_url: str | None = None
+    m_edevlet = re.search(
+        r"(?:https?://)?(?:www\.)?turkiye\.gov\.tr/[^\s\)\],;\"<>]+",
+        norm_pdf_text,
+        re.IGNORECASE,
+    )
+    if m_edevlet:
+        edevlet_url = _clean_extracted_url(m_edevlet.group(0))
+
+    apply_url: str | None = None
+    # Priority 1: Kariyer Kapısı (new & legacy CBİKO domains)
+    m_kk = re.search(
+        r"(?:https?://)?(?:www\.)?(?:kariyerkapisi\.gov\.tr(?:/isealim[^\s\)\],;\"<>]*)?|isealimkariyerkapisi\.cbiko\.gov\.tr[^\s\)\],;\"<>]*)",
+        norm_pdf_text,
+        re.IGNORECASE,
+    )
+    if m_kk:
+        apply_url = _clean_extracted_url(m_kk.group(0))
+
+    # Priority 2: ÖSYM Aday İşlemleri (AİS)
+    if not apply_url:
+        m_ais = re.search(r"(?:https?://)?ais\.osym\.gov\.tr[^\s\)\],;\"<>]*", norm_pdf_text, re.IGNORECASE)
+        if m_ais:
+            apply_url = _clean_extracted_url(m_ais.group(0))
+
+    # Priority 3: İŞKUR e-Şube / İŞKUR
+    if not apply_url:
+        m_iskur = re.search(
+            r"(?:https?://)?(?:esube\.|www\.)?iskur\.gov\.tr[^\s\)\],;\"<>]*",
+            norm_pdf_text,
+            re.IGNORECASE,
+        )
+        if m_iskur:
+            apply_url = _clean_extracted_url(m_iskur.group(0))
+
+    # Priority 4: Institution online application URL near BAŞVURU context
+    if not apply_url:
+        url_pat = re.compile(
+            r"(?:https?://)?(?:www\.)?[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.(?:gov|bel|edu|org)\.tr(?:/[^\s\)\],;\"<>]*)?",
+            re.IGNORECASE,
+        )
+        for m in url_pat.finditer(norm_pdf_text):
+            cand = _clean_extracted_url(m.group(0))
+            low_cand = cand.lower()
+            if any(bad in low_cand for bad in _NON_APPLY_URL_HINTS) or "turkiye.gov.tr" in low_cand:
+                continue
+            window_start = max(0, m.start() - 220)
+            window_end = min(len(norm_pdf_text), m.end() + 220)
+            ctx_win = normalize_tr(norm_pdf_text[window_start:window_end])
+            if re.search(r"\b(?:başvur\w*|elektronik\s+ortam|online|internet\s+adres\w*)\b", ctx_win):
+                apply_url = cand
+                break
+
+    return edevlet_url, apply_url
+
+
 def _infer_edu_level_from_kpss_types(kpss_types: Sequence[str]) -> str | None:
     groups = _distinct_kpss_level_groups(kpss_types)
     if len(groups) == 1:
@@ -991,15 +1082,8 @@ class SbbAdapter:
         else:
             is_active_flag = True
 
-        # Detect optional Kariyer Kapısı / e-Devlet link mentioned inside PDF
-        edevlet_url = None
-        m_edevlet = re.search(r"https?://(?:www\.)?turkiye\.gov\.tr/[^\s\)\],;]+", norm_pdf_text, re.IGNORECASE)
-        if m_edevlet:
-            edevlet_url = m_edevlet.group(0).rstrip(".")
-        apply_url = None
-        m_kk = re.search(r"https?://isealimkariyerkapisi\.cbiko\.gov\.tr[^\s\)\],;]*", norm_pdf_text, re.IGNORECASE)
-        if m_kk:
-            apply_url = m_kk.group(0).rstrip(".")
+        # Detect optional Kariyer Kapısı / e-Devlet / ÖSYM / İŞKUR / institution application link inside PDF
+        edevlet_url, apply_url = _extract_application_urls_from_pdf(norm_pdf_text)
 
         positions: list[JobPosition] = []
         is_scanned = pdf_result is None or pdf_result.is_scanned_or_empty

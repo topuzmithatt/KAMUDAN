@@ -646,6 +646,19 @@ def extract_job_links_and_meta(job: Job) -> tuple[str, str | None, str | None, s
 
 
 SBB_PORTAL_HOME = "https://kamuilan.sbb.gov.tr/"
+_BOT_USERNAME: str | None = None
+
+
+def set_bot_username(username: str | None) -> None:
+    """Cache the running Telegram bot username for SBB PDF deep links (t.me/<bot>?start=pdf_<id>)."""
+    global _BOT_USERNAME
+    cleaned = (username or "").strip().lstrip("@")
+    _BOT_USERNAME = cleaned or None
+
+
+def get_bot_username() -> str | None:
+    """Return the cached Telegram bot username if known."""
+    return _BOT_USERNAME
 
 
 def is_sbb_job(job: Job) -> bool:
@@ -658,15 +671,24 @@ def is_sbb_job(job: Job) -> bool:
     )
 
 
-def browser_safe_ilan_link(job: Job, ilan_sayfasi_url: str, short_label: bool = False) -> tuple[str, str]:
+def browser_safe_ilan_link(
+    job: Job,
+    ilan_sayfasi_url: str,
+    short_label: bool = False,
+    bot_username: str | None = None,
+) -> tuple[str | None, str]:
     """Return a browser-safe (url, label) pair for Telegram HTML links.
 
-    SBB `ilanDetay.aspx?kod=...` enforces a Referer header check and returns a 404 page
-    when opened directly from Telegram without Referer. For SBB jobs we link safely to
-    the SBB portal homepage while delivering the actual PDF via the in-chat `📄 PDF` button.
+    - Kariyer Kapısı: points directly to the official IlanDetay web page ('İlan').
+    - SBB Kamu İlan: NEVER links to the SBB portal homepage or Referer-gated 404 URL;
+      instead returns a Telegram deep link (`https://t.me/<bot>?start=pdf_<job.id>`)
+      so clicking 'İlan' opens the official PDF directly inside Telegram.
     """
-    if is_sbb_job(job) and "ilandetay.aspx" in (ilan_sayfasi_url or "").lower():
-        return SBB_PORTAL_HOME, "SBB Portal"
+    if is_sbb_job(job):
+        uname = (bot_username or _BOT_USERNAME or "").strip().lstrip("@")
+        if uname and job.id is not None:
+            return f"https://t.me/{uname}?start=pdf_{job.id}", "İlan"
+        return None, "İlan"
     return ilan_sayfasi_url, ("İlan" if short_label else "İlan Sayfası")
 
 
@@ -995,6 +1017,7 @@ def format_position_card(
     is_preferred: bool = False,
     compact: bool = False,
     now: datetime.datetime | datetime.date | str | None = None,
+    bot_username: str | None = None,
 ) -> str:
     """Format an individual position into a clean, informative Telegram card using HTML.
 
@@ -1022,13 +1045,16 @@ def format_position_card(
         short_end = _format_short_deadline(job.application_end, now=now)
         short_city = _compact_city(pos.city)
 
-        # Compact inline links (all on ONE row) — SBB links point safely to portal home (direct PDF via 📄 PDF button)
-        safe_url, safe_lbl = browser_safe_ilan_link(job, ilan_sayfasi_url, short_label=True)
-        link_parts = [f'<a href="{html.escape(safe_url, quote=True)}">{html.escape(safe_lbl)}</a>']
-        if edevlet_url:
-            link_parts.append(f'<a href="{html.escape(edevlet_url, quote=True)}">e-Devlet</a>')
-        elif basvuru_linki:
-            link_parts.append(f'<a href="{html.escape(basvuru_linki, quote=True)}">Başvuru</a>')
+        # Compact inline links: unified 'İlan · Başvuru' (Kariyer Kapısı -> web page, SBB -> PDF deep-link; never SBB homepage)
+        safe_url, safe_lbl = browser_safe_ilan_link(
+            job, ilan_sayfasi_url, short_label=True, bot_username=bot_username
+        )
+        apply_target = edevlet_url or basvuru_linki
+        link_parts: list[str] = []
+        if safe_url:
+            link_parts.append(f'<a href="{html.escape(safe_url, quote=True)}">{html.escape(safe_lbl)}</a>')
+        if apply_target:
+            link_parts.append(f'<a href="{html.escape(apply_target, quote=True)}">Başvuru</a>')
         links_inline = " · ".join(link_parts)
 
         meta_bits: list[str] = []
@@ -1047,11 +1073,12 @@ def format_position_card(
             icon = "🟡" if res.status in (MatchingStatus.BELIRSIZ, MatchingStatus.INCELEME_GEREKLI) else ("💡" if getattr(res, "near_miss_reasons", None) else "🔴")
             reason_txt = _compact_reason(res)
             meta_row = f"🏢 {html.escape(inst_pretty)}" + (f" · {' · '.join(meta_bits)}" if meta_bits else "")
+            link_seg = f" · 🔗 {links_inline}" if links_inline else ""
             return (
                 f"{_CARD_SEP}\n"
                 f"<b>{index_on_page}. {icon} {html.escape(card_title)}</b>{tag_suffix}\n"
                 f"{meta_row}\n"
-                f"💬 {html.escape(reason_txt)} · 🔗 {links_inline}\n"
+                f"💬 {html.escape(reason_txt)}{link_seg}\n"
                 f"{note_line}"
             )
 
@@ -1073,6 +1100,7 @@ def format_position_card(
                 parts_w.append(f"⚠️ Kontrol: {html.escape(' · '.join(crit_warns))}")
             warn_line = " | ".join(parts_w) + "\n"
 
+        links_row = f"🔗 {links_inline}\n" if links_inline else ""
         return (
             f"{_CARD_SEP}\n"
             f"<b>{index_on_page}. 🟢 {html.escape(card_title)}</b>{tag_suffix}\n"
@@ -1080,7 +1108,7 @@ def format_position_card(
             f"{' · '.join(meta_bits)}\n"
             f"{warn_line}"
             f"{note_line}"
-            f"🔗 {links_inline}\n"
+            f"{links_row}"
         )
 
     matched_str = _format_matched_fields(res, pos)
@@ -1164,7 +1192,12 @@ def format_position_card(
     return card
 
 
-def format_position_detail(job: Job, pos: JobPosition, res: MatchResult | None = None) -> str:
+def format_position_detail(
+    job: Job,
+    pos: JobPosition,
+    res: MatchResult | None = None,
+    bot_username: str | None = None,
+) -> str:
     """Format detailed view showing match breakdown, raw condition lines, and full uncontrolled conditions in HTML."""
     inst_str = _pretty_institution(job.institution)
     end_str = format_turkish_date(job.application_end)
@@ -1174,13 +1207,16 @@ def format_position_detail(job: Job, pos: JobPosition, res: MatchResult | None =
     ilan_sayfasi_url, basvuru_linki, edevlet_url, iln_no = extract_job_links_and_meta(job)
     ilan_no_line = f"🆔 <b>İlan No:</b> <code>{html.escape(iln_no)}</code>\n" if iln_no else ""
 
-    safe_detail_url, safe_detail_lbl = browser_safe_ilan_link(job, ilan_sayfasi_url, short_label=False)
-    links_parts = [f'<a href="{html.escape(safe_detail_url, quote=True)}">{html.escape(safe_detail_lbl)}</a>']
-    if basvuru_linki:
-        links_parts.append(f'<a href="{html.escape(basvuru_linki, quote=True)}">Başvuru Bağlantısı</a>')
-    if edevlet_url:
-        links_parts.append(f'<a href="{html.escape(edevlet_url, quote=True)}">e-Devlet Başvurusu</a>')
-    links_section = "🔗 " + " · ".join(links_parts)
+    safe_detail_url, safe_detail_lbl = browser_safe_ilan_link(
+        job, ilan_sayfasi_url, short_label=False, bot_username=bot_username
+    )
+    apply_target = edevlet_url or basvuru_linki
+    links_parts: list[str] = []
+    if safe_detail_url:
+        links_parts.append(f'<a href="{html.escape(safe_detail_url, quote=True)}">{html.escape(safe_detail_lbl)}</a>')
+    if apply_target:
+        links_parts.append(f'<a href="{html.escape(apply_target, quote=True)}">Başvuru</a>')
+    links_section = ("🔗 " + " · ".join(links_parts)) if links_parts else ""
 
     match_section = ""
     if res is not None:
@@ -1669,6 +1705,10 @@ async def render_ilanlar_page(
         # Only show section sub-headers when multiple sections appear on the same view (e.g. Tümü / Kayıtlılar)
         multi_sec_mode = len(sec_counts) > 1 or filter_mode == FILTER_ALL
 
+        bot_uname = getattr(getattr(context, "bot", None), "username", None) or get_bot_username()
+        if bot_uname and not get_bot_username():
+            set_bot_username(bot_uname)
+
         body_cards = []
         current_section = None
         for i, (sec_name, job, pos, res) in enumerate(page_items, start=start_idx + 1):
@@ -1695,6 +1735,7 @@ async def render_ilanlar_page(
                 is_preferred=matches_any_keyword(job, pos, prefer_kws),
                 compact=True,
                 now=now,
+                bot_username=bot_uname,
             )
             body_cards.append(card.rstrip("\n"))
 
@@ -1707,7 +1748,8 @@ async def render_ilanlar_page(
     show_inc_int = 1 if show_incompatible else 0
 
     # Row 1: Single sleek row of Detail quick-tap buttons (🔍 1  🔍 2  🔍 3  🔍 4  🔍 5)
-    # Tapping opens full detail view with match breakdown, '📋 Şartların tamamı', Save/Applied/Hide, Notes, and .ics
+    # Tapping opens full detail view with match breakdown, '📋 Şartların tamamı', Save/Applied/Hide, Notes, and .ics.
+    # For SBB jobs, clicking 'İlan' directly in the card opens the PDF via deep link (fallback 📄 button only if bot_username unknown).
     if page_items:
         detail_buttons = [
             InlineKeyboardButton(
@@ -1718,20 +1760,21 @@ async def render_ilanlar_page(
         ]
         keyboard_rows.append(detail_buttons)
 
-        # Direct 1-tap 📄 PDF buttons for SBB jobs on this page (deduplicated per job)
-        sbb_pdf_buttons: list[InlineKeyboardButton] = []
-        seen_sbb_job_ids: set[int] = set()
-        for i, (_, j_item, _, _) in enumerate(page_items, start=(page - 1) * PAGE_SIZE + 1):
-            if is_sbb_job(j_item) and j_item.id is not None and j_item.id not in seen_sbb_job_ids:
-                seen_sbb_job_ids.add(j_item.id)
-                sbb_pdf_buttons.append(
-                    InlineKeyboardButton(
-                        f"📄 {i}. PDF" if len(page_items) > 1 else "📄 Resmî PDF",
-                        callback_data=f"ilan_pdf:{user_id}:{j_item.id}",
+        active_bot_uname = getattr(getattr(context, "bot", None), "username", None) or get_bot_username()
+        if not active_bot_uname:
+            sbb_pdf_buttons: list[InlineKeyboardButton] = []
+            seen_sbb_job_ids: set[int] = set()
+            for i, (_, j_item, _, _) in enumerate(page_items, start=(page - 1) * PAGE_SIZE + 1):
+                if is_sbb_job(j_item) and j_item.id is not None and j_item.id not in seen_sbb_job_ids:
+                    seen_sbb_job_ids.add(j_item.id)
+                    sbb_pdf_buttons.append(
+                        InlineKeyboardButton(
+                            f"📄 {i}. PDF" if len(page_items) > 1 else "📄 Resmî PDF",
+                            callback_data=f"ilan_pdf:{user_id}:{j_item.id}",
+                        )
                     )
-                )
-        for idx in range(0, len(sbb_pdf_buttons), 3):
-            keyboard_rows.append(sbb_pdf_buttons[idx : idx + 3])
+            for idx in range(0, len(sbb_pdf_buttons), 3):
+                keyboard_rows.append(sbb_pdf_buttons[idx : idx + 3])
 
     # Status & Quick Filter Tabs
     def _flbl(code: str, label: str) -> str:
@@ -2067,24 +2110,24 @@ async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT
         await query.answer("📄 Resmî PDF gönderiliyor...")
         pdf_bytes, filename = await asyncio.to_thread(fetch_sbb_pdf_bytes, target_job)
         if pdf_bytes and query.message:
-            caption = (
-                f"📄 <b>{html.escape(_pretty_institution(target_job.institution))}</b>\n"
-                f"{html.escape(target_job.title or '')}\n"
-                f'🔗 <a href="{SBB_PORTAL_HOME}">SBB Kamu İlan Portalı</a>'
-            )
+            _, basv_u, edev_u, _ = extract_job_links_and_meta(target_job)
+            apply_u = edev_u or basv_u
+            cap_lines = [
+                f"📄 <b>{html.escape(_pretty_institution(target_job.institution))}</b>",
+                html.escape(target_job.title or ""),
+            ]
+            if apply_u:
+                cap_lines.append(f'🔗 <a href="{html.escape(apply_u, quote=True)}">Başvuru</a>')
             await query.message.reply_document(
                 document=io.BytesIO(pdf_bytes),
                 filename=filename,
-                caption=caption[:1024],
+                caption="\n".join(cap_lines)[:1024],
                 parse_mode="HTML",
             )
         elif query.message:
             await query.message.reply_text(
-                f"⚠️ <b>{html.escape(_pretty_institution(target_job.institution))}</b> ilanının PDF bağlantısı "
-                "SBB tarafından yenilenmiş veya geçici olarak erişilemiyor.\n"
-                f'Güncel PDF için <a href="{SBB_PORTAL_HOME}">kamuilan.sbb.gov.tr</a> üzerinden kurum adını aratabilirsiniz.',
+                f"⚠️ <b>{html.escape(_pretty_institution(target_job.institution))}</b> ilanının PDF dosyasına şu an ulaşılamıyor.",
                 parse_mode="HTML",
-                disable_web_page_preview=True,
             )
         return
 
@@ -2216,7 +2259,8 @@ async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT
 
         user_profile = service.get_user_profile(target_user_id)
         match_res = service.matching_engine.match(user_profile, pos) if user_profile else None
-        detail_text = format_position_detail(job, pos, res=match_res)
+        bot_uname = getattr(getattr(context, "bot", None), "username", None) or get_bot_username()
+        detail_text = format_position_detail(job, pos, res=match_res, bot_username=bot_uname)
         pos_key = position_action_key(job, pos)
         try:
             active_actions = PositionActionRepository(service.db_path).get_position_actions(target_user_id, pos_key)

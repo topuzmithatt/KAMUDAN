@@ -274,20 +274,23 @@ def format_notification_message(
     ]
     if iln_no:
         lines.append(f"🆔 <b>İlan No:</b> {html.escape(iln_no)}")
-    safe_ilan_url, safe_ilan_lbl = browser_safe_ilan_link(job, ilan_url, short_label=False)
+    safe_ilan_url, safe_ilan_lbl = browser_safe_ilan_link(job, ilan_url, short_label=True)
+    apply_target = edevlet_url or basvuru_url
+    link_parts: list[str] = []
+    if safe_ilan_url:
+        link_parts.append(f'<a href="{html.escape(safe_ilan_url, quote=True)}">{html.escape(safe_ilan_lbl)}</a>')
+    if apply_target:
+        link_parts.append(f'<a href="{html.escape(apply_target, quote=True)}">Başvuru</a>')
     lines.extend(
         [
             f"🏢 <b>Kurum:</b> {html.escape(inst)}",
             f"📅 <b>Son Başvuru:</b> {html.escape(deadline)}",
             f"📍 <b>İl:</b> {html.escape(city)}",
             f"👥 <b>Kontenjan:</b> {html.escape(quota)}",
-            f'🔗 <a href="{html.escape(safe_ilan_url, quote=True)}">{html.escape(safe_ilan_lbl)}</a>',
         ]
     )
-    if edevlet_url:
-        lines.append(f'🔗 <a href="{html.escape(edevlet_url, quote=True)}">e-Devlet Başvurusu</a>')
-    elif basvuru_url:
-        lines.append(f'🔗 <a href="{html.escape(basvuru_url, quote=True)}">Başvuru Bağlantısı</a>')
+    if link_parts:
+        lines.append("🔗 " + " · ".join(link_parts))
 
     if res.explanation:
         lines.append(f"💬 {html.escape(res.explanation)}")
@@ -344,19 +347,22 @@ def format_deadline_reminder_message(
     ]
     if iln_no:
         lines.append(f"🆔 <b>İlan No:</b> {html.escape(iln_no)}")
-    safe_ilan_url, safe_ilan_lbl = browser_safe_ilan_link(job, ilan_url, short_label=False)
+    safe_ilan_url, safe_ilan_lbl = browser_safe_ilan_link(job, ilan_url, short_label=True)
+    apply_target = edevlet_url or basvuru_url
+    link_parts: list[str] = []
+    if safe_ilan_url:
+        link_parts.append(f'<a href="{html.escape(safe_ilan_url, quote=True)}">{html.escape(safe_ilan_lbl)}</a>')
+    if apply_target:
+        link_parts.append(f'<a href="{html.escape(apply_target, quote=True)}">Başvuru</a>')
     lines.extend(
         [
             f"🏢 <b>Kurum:</b> {html.escape(inst)}",
             f"📅 <b>Son Başvuru:</b> {html.escape(deadline)}",
             f"📍 <b>İl:</b> {html.escape(city)}",
-            f'🔗 <a href="{html.escape(safe_ilan_url, quote=True)}">{html.escape(safe_ilan_lbl)}</a>',
         ]
     )
-    if edevlet_url:
-        lines.append(f'🔗 <a href="{html.escape(edevlet_url, quote=True)}">e-Devlet Başvurusu</a>')
-    elif basvuru_url:
-        lines.append(f'🔗 <a href="{html.escape(basvuru_url, quote=True)}">Başvuru Bağlantısı</a>')
+    if link_parts:
+        lines.append("🔗 " + " · ".join(link_parts))
 
     lines.append("\n<i>Başvuru yaptıysanız aşağıdaki ✅ Başvurdum düğmesine basarak hatırlatıcıyı kapatabilirsiniz.</i>")
 
@@ -419,18 +425,21 @@ def format_job_change_message(job: Job, event: JobChangeEvent) -> str:
     ]
     if iln_no:
         lines.append(f"🆔 <b>İlan No:</b> {html.escape(iln_no)}")
-    safe_ilan_url, safe_ilan_lbl = browser_safe_ilan_link(job, ilan_url, short_label=False)
+    safe_ilan_url, safe_ilan_lbl = browser_safe_ilan_link(job, ilan_url, short_label=True)
+    apply_target = edevlet_url or basvuru_url
+    link_parts: list[str] = []
+    if safe_ilan_url:
+        link_parts.append(f'<a href="{html.escape(safe_ilan_url, quote=True)}">{html.escape(safe_ilan_lbl)}</a>')
+    if apply_target:
+        link_parts.append(f'<a href="{html.escape(apply_target, quote=True)}">Başvuru</a>')
     lines.extend(
         [
             f"🏢 <b>Kurum:</b> {html.escape(inst)}",
             diff_line,
-            f'🔗 <a href="{html.escape(safe_ilan_url, quote=True)}">{html.escape(safe_ilan_lbl)}</a>',
         ]
     )
-    if edevlet_url:
-        lines.append(f'🔗 <a href="{html.escape(edevlet_url, quote=True)}">e-Devlet Başvurusu</a>')
-    elif basvuru_url:
-        lines.append(f'🔗 <a href="{html.escape(basvuru_url, quote=True)}">Başvuru Bağlantısı</a>')
+    if link_parts:
+        lines.append("🔗 " + " · ".join(link_parts))
     return "\n".join(lines)
 
 

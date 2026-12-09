@@ -186,6 +186,13 @@ def build_application(
     do_fetch_live = AUTO_FETCH_LIVE if fetch_live is None else fetch_live
 
     async def _post_init(application: Application) -> None:
+        from kamudan.handlers.ilanlar_handler import set_bot_username
+
+        try:
+            me = await application.bot.get_me()
+            set_bot_username(getattr(me, "username", None))
+        except Exception as exc:
+            logger.warning("Bot kullanıcı adı alınamadı: %s", exc)
         await _register_bot_commands(application)
         if auto_notify:
             application.bot_data["_auto_notify_task"] = asyncio.create_task(
