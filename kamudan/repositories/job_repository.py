@@ -538,7 +538,8 @@ class JobRepository:
                 and not is_deadline_expired(r["application_end"])
             ]
             sliced = active_rows[offset : offset + limit] if limit is not None else active_rows[offset:]
-            return [self._fetch_job_with_positions(cursor, r) for r in sliced]
+            prefetch = self._prefetch_positions(cursor)
+            return [self._fetch_job_with_positions(cursor, r, prefetch) for r in sliced]
 
     def list_all_jobs(self, include_quarantined: bool = False) -> list[Job]:
         """List all jobs in database."""
@@ -565,7 +566,9 @@ class JobRepository:
                     ORDER BY id DESC
                     """
                 )
-            return [self._fetch_job_with_positions(cursor, r) for r in cursor.fetchall()]
+            job_rows = cursor.fetchall()
+            prefetch = self._prefetch_positions(cursor)
+            return [self._fetch_job_with_positions(cursor, r, prefetch) for r in job_rows]
 
     def count_jobs(self, active_only: bool = True) -> int:
         """Count jobs in database."""
@@ -598,8 +601,9 @@ class JobRepository:
             return cursor.fetchone()[0]
 
 
-    def _fetch_job_with_positions(self, cursor: sqlite3.Cursor, job_row: sqlite3.Row) -> Job:
-        job_id = job_row["id"]
+    @staticmethod
+    def _prefetch_positions(cursor: sqlite3.Cursor) -> tuple[dict, dict]:
+        """Bulk-load all positions and qualification codes (avoids N+1 round trips on remote DBs)."""
         cursor.execute(
             """
             SELECT id, job_id, source_position_id, title, education_level,
@@ -607,12 +611,38 @@ class JobRepository:
                    kpss_year, quota, city, general_conditions, field_statuses, source_evidences,
                    advertisement_title
             FROM job_positions
-            WHERE job_id = ?
             ORDER BY id ASC
-            """,
-            (job_id,),
+            """
         )
-        pos_rows = cursor.fetchall()
+        pos_map: dict = {}
+        for r in cursor.fetchall():
+            pos_map.setdefault(r["job_id"], []).append(r)
+        cursor.execute("SELECT position_id, code FROM job_position_qualifications")
+        code_map: dict = {}
+        for r in cursor.fetchall():
+            code_map.setdefault(r["position_id"], []).append(r["code"])
+        return pos_map, code_map
+
+    def _fetch_job_with_positions(
+        self, cursor: sqlite3.Cursor, job_row: sqlite3.Row, prefetch: tuple[dict, dict] | None = None
+    ) -> Job:
+        job_id = job_row["id"]
+        if prefetch is not None:
+            pos_rows = prefetch[0].get(job_id, [])
+        else:
+            cursor.execute(
+                """
+                SELECT id, job_id, source_position_id, title, education_level,
+                       education_condition_tree, kpss_type, kpss_min_score,
+                       kpss_year, quota, city, general_conditions, field_statuses, source_evidences,
+                       advertisement_title
+                FROM job_positions
+                WHERE job_id = ?
+                ORDER BY id ASC
+                """,
+                (job_id,),
+            )
+            pos_rows = cursor.fetchall()
         positions: list[JobPosition] = []
 
         # Extract optional preview text from jobs.raw_data for backward-compatible
@@ -638,11 +668,14 @@ class JobRepository:
 
         for p_row in pos_rows:
             p_id = p_row["id"]
-            cursor.execute(
-                "SELECT code FROM job_position_qualifications WHERE position_id = ?",
-                (p_id,),
-            )
-            codes = [c["code"] for c in cursor.fetchall()]
+            if prefetch is not None:
+                codes = list(prefetch[1].get(p_id, []))
+            else:
+                cursor.execute(
+                    "SELECT code FROM job_position_qualifications WHERE position_id = ?",
+                    (p_id,),
+                )
+                codes = [c["code"] for c in cursor.fetchall()]
 
             raw_evidences = json.loads(p_row["source_evidences"] or "[]")
             evidences = [SourceEvidence.from_dict(e) for e in raw_evidences]

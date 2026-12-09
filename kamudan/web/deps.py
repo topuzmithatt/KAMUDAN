@@ -71,7 +71,7 @@ def open_web_db(
         from psycopg.rows import dict_row
         from kamudan.db_compat import PgConnectionWrapper
 
-        pg_conn = psycopg.connect(db_url, row_factory=dict_row)
+        pg_conn = psycopg.connect(db_url, row_factory=dict_row, prepare_threshold=None)
         wrapper = PgConnectionWrapper(pg_conn)
         try:
             yield wrapper

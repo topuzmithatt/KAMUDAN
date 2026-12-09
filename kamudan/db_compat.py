@@ -77,6 +77,14 @@ class PgCursorWrapper:
         self._cur.execute(pg_sql, tuple(params) if params else ())
         return self
 
+    def executemany(self, sql: str, seq_of_params: Iterable[Sequence[Any]]) -> "PgCursorWrapper":
+        pg_sql, is_noop = translate_sql_for_pg(sql)
+        if is_noop:
+            self._cur = None
+            return self
+        self._cur.executemany(pg_sql, [tuple(p) for p in seq_of_params])
+        return self
+
     def fetchone(self) -> Any:
         if self._cur is None:
             return None

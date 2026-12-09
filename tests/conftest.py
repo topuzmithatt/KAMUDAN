@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import pytest
 
@@ -9,6 +10,15 @@ from kamudan.database import init_db
 from kamudan.repositories.job_repository import JobRepository
 from kamudan.repositories.qualification_repository import QualificationRepository
 from kamudan.repositories.user_repository import UserRepository
+
+# Safety: tests must NEVER touch the production Supabase database.
+os.environ.pop("DATABASE_URL", None)
+
+
+@pytest.fixture(autouse=True)
+def _isolate_from_production_postgres(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    yield
 
 
 @pytest.fixture
