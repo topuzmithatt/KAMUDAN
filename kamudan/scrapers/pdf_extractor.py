@@ -228,6 +228,32 @@ def _apply_safe_carry_forward(headers: list[str], rows: list[list[str]]) -> list
     return out
 
 
+def _fill_horizontal_merged_headers(headers: list[str]) -> list[str]:
+    """When a header cell spans multiple columns, pdfplumber leaves right cells empty; inherit from left."""
+    out = list(headers)
+    for i in range(1, len(out)):
+        if not out[i] and out[i - 1]:
+            out[i] = out[i - 1]
+    return out
+
+
+def _is_subheader_continuation(row0: list[str], row1: list[str]) -> bool:
+    """Detect a 2-row split header (e.g. ['İŞE ALINACAĞI','İŞÇİ','UNVANI','BÖLÜMÜ'] + ['İŞLETME','SAYISI','',''])."""
+    if len(row0) != len(row1) or len(row0) < 2:
+        return False
+    non_empty = [c for c in row1 if c]
+    if not non_empty:
+        return False
+    # Subheader row has at least one empty cell, short tokens only, and NO standalone digits/row numbers
+    if len(non_empty) == len(row1):
+        return False
+    if any(len(c) > 30 or re.search(r"\d", c) for c in non_empty):
+        return False
+    sub_hints = ("kodu", "sayısı", "türü", "puanı", "işletme", "adedi", "dil", "nitelik", "derece", "alan", "sınıf")
+    joined = normalize_tr(" ".join(non_empty))
+    return any(h in joined for h in sub_hints)
+
+
 def extract_pdf_tables(raw_bytes: bytes) -> list[ExtractedPdfTable]:
     """
     Extract structured tables from PDF bytes via pdfplumber, automatically:
@@ -277,7 +303,12 @@ def extract_pdf_tables(raw_bytes: bytes) -> list[ExtractedPdfTable]:
         if merged:
             prev = merged[-1]
             same_or_next_page = page_idx in (prev.page_end, prev.page_end + 1)
-            if same_or_next_page and col_cnt == prev.raw_column_count:
+            first_row_norm = normalize_tr(" ".join(work[0]))
+            is_different_section = any(
+                k in first_row_norm
+                for k in ("değerlendirme bileşen", "hesaplama yöntem", "ağırlık", "sınav konu", "yazılı sınav", "sözlü sınav")
+            )
+            if same_or_next_page and col_cnt == prev.raw_column_count and not is_different_section:
                 prev_sig = _normalize_header_sig(prev.headers)
                 first_sig = _normalize_header_sig(work[0])
                 is_repeated_header = first_sig == prev_sig and first_score >= 2
@@ -301,8 +332,20 @@ def extract_pdf_tables(raw_bytes: bytes) -> list[ExtractedPdfTable]:
         if len(work) >= 2 and first_score < 2 and _header_score(work[1]) >= 2:
             header_idx = 1
 
-        headers = work[header_idx]
-        data_rows_raw = work[header_idx + 1 :]
+        headers = list(work[header_idx])
+        data_start = header_idx + 1
+        # Merge 2-row split header if row immediately below is a sub-header continuation
+        if data_start < len(work) and _is_subheader_continuation(headers, work[data_start]):
+            sub = work[data_start]
+            headers = [
+                f"{headers[i]} {sub[i]}".strip() if sub[i] else headers[i]
+                for i in range(len(headers))
+            ]
+            data_start += 1
+        if _header_score(headers) >= 2:
+            headers = _fill_horizontal_merged_headers(headers)
+
+        data_rows_raw = work[data_start:]
         if not data_rows_raw:
             continue
 

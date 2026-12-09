@@ -10,6 +10,7 @@ import re
 import sys
 import time
 from typing import Any
+from urllib.parse import quote
 
 from bs4 import BeautifulSoup
 import httpx
@@ -17,7 +18,7 @@ import httpx
 from kamudan.config import DATA_DIR, KAMUDAN_DB
 from kamudan.database import init_db
 from kamudan.repositories.job_repository import JobRepository
-from kamudan.repositories.qualification_repository import QualificationRepository
+from kamudan.repositories.qualification_repository import QualificationRepository, normalize_tr
 from kamudan.scrapers.live_fetcher import (
     COOLDOWN_MINUTES,
     create_timestamped_backup,
@@ -39,8 +40,8 @@ logger = logging.getLogger(__name__)
 
 SBB_STATUS_FILE_NAME = "sbb_status.json"
 SBB_REQUEST_TIMEOUT = 25.0
-SBB_REQUEST_DELAY = 3.0
-SBB_MAX_PDF_BYTES = 10 * 1024 * 1024  # 10 MB
+SBB_REQUEST_DELAY = 3.5
+SBB_MAX_PDF_BYTES = 15 * 1024 * 1024  # 15 MB
 SBB_DEFAULT_MAX_ILAN = 15
 SBB_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
 
@@ -180,7 +181,7 @@ class SbbFetcher:
         elif "ilanDetay.aspx" in href_or_kod:
             url = SBB_BASE_URL + href_or_kod.lstrip("/")
         else:
-            url = f"{SBB_BASE_URL}ilanDetay.aspx?kod={href_or_kod}"
+            url = f"{SBB_BASE_URL}ilanDetay.aspx?kod={quote(href_or_kod, safe='')}"
 
         try:
             resp = self._get_client().get(url, headers={"Referer": SBB_BASE_URL})
@@ -206,6 +207,27 @@ def _load_existing_kk_jobs(db_path: str | Path) -> list[Any]:
         return [j for j in repo.list_all_jobs(include_quarantined=False) if j.source != "sbb_kamuilan"]
     except Exception:
         return []
+
+
+def _load_existing_sbb_sem_map(db_path: str | Path) -> dict[tuple[str, str, str], str]:
+    """Map normalized (institution, title, application_end[:10]) -> existing sbb:<kod> for IV-rotation dedup."""
+    p = Path(db_path)
+    if not p.exists() or p.stat().st_size == 0:
+        return {}
+    try:
+        repo = JobRepository(str(p))
+        out: dict[tuple[str, str, str], str] = {}
+        for j in repo.list_all_jobs(include_quarantined=False):
+            if j.source == "sbb_kamuilan" or (j.source_job_id or "").startswith("sbb:"):
+                key = (
+                    normalize_tr(j.institution or ""),
+                    normalize_tr(j.title or ""),
+                    str(j.application_end or "")[:10],
+                )
+                out[key] = j.source_job_id
+        return out
+    except Exception:
+        return {}
 
 
 def ingest_sbb_items(
@@ -258,6 +280,7 @@ def ingest_sbb_items(
 
     adapter = SbbAdapter(qualification_repo=q_repo)
     existing_kk_jobs = _load_existing_kk_jobs(target_path) if (write and target_path) else []
+    existing_sbb_sem = _load_existing_sbb_sem_map(target_path) if (write and target_path) else {}
     job_repo = JobRepository(str(target_path)) if (write and target_path) else None
 
     for listing, pdf_res in items_with_pdfs:
@@ -267,6 +290,19 @@ def ingest_sbb_items(
             ref_date=ref_date,
             is_archive=is_archive,
         )
+        # Re-anchor rotating AES `kod` to existing SBB job ID when same (institution, title, deadline) exists
+        sem_key = (
+            normalize_tr(job.institution or ""),
+            normalize_tr(job.title or ""),
+            str(job.application_end or "")[:10],
+        )
+        if sem_key in existing_sbb_sem and existing_sbb_sem[sem_key] != job.source_job_id:
+            old_id = existing_sbb_sem[sem_key]
+            job.source_job_id = old_id
+            for pi, p in enumerate(positions):
+                p.source_position_id = f"{old_id}:p{pi}"
+        else:
+            existing_sbb_sem[sem_key] = job.source_job_id
         stats["processed"] += 1
         if pdf_res is None or pdf_res.is_scanned_or_empty:
             stats["scanned_or_empty"] += 1
@@ -327,14 +363,23 @@ def run_sbb_from_cache(
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if metadata_only:
-        raw_items = manifest.get("all_listings") or manifest.get("downloaded") or []
+        raw_items = manifest.get("all_listings") or manifest.get("unique_downloaded") or manifest.get("downloaded") or []
     else:
-        raw_items = manifest.get("downloaded") or manifest.get("all_listings") or []
+        raw_items = manifest.get("unique_downloaded") or manifest.get("downloaded") or manifest.get("all_listings") or []
 
     selected: list[dict[str, Any]] = []
+    seen_sem: set[tuple[str, str, str]] = set()
     for it in raw_items:
         if it.get("is_academic") and not include_academic:
             continue
+        sk = (
+            normalize_tr(str(it.get("institution") or "")),
+            normalize_tr(str(it.get("title") or "")),
+            normalize_tr(str(it.get("date_range") or "")),
+        )
+        if sk in seen_sem:
+            continue
+        seen_sem.add(sk)
         selected.append(it)
         if max_ilan is not None and len(selected) >= max_ilan:
             break

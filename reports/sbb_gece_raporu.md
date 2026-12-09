@@ -208,4 +208,37 @@ git merge --no-ff feat/sbb-kamuilan
 - `kamudan/scrapers/pdf_extractor.py` güncellendi: `ExtractedPdfTable` veri modeli, tam genişlikli başlık/afiş satırı atlama, çok sayfaya taşan ardışık tabloları sütun şemasıyla birleştirme, sayfa kırılmasında bölünen açıklama satırlarını bir önceki satıra dikme ve dikey birleşik hücrelerde güvenli devralma (`carry-forward`) eklendi.
 - `pyproject.toml` ve `requirements.txt` dosyalarına `pdfplumber>=0.11.0` eklendi.
 
+---
+
+## 10. Milestone 7 — Küme Bazlı Çok Kadrolu PDF Pozisyon Bölücü ve 10 Profil Denetimi
+
+5 kontrollü iterasyon sonucunda `sbb_adapter.py`, `pdf_extractor.py` ve `sbb_fetcher.py` üzerinde:
+- URL `%2b`/`%2f` koruma (`_build_sbb_url`), `#manset` ↔ `#nav2` semantik tekilleştirme ve dönen AES `kod` yeniden bağlama eklendi.
+- Küme A (4/B Üniversite), Küme B (A Grubu Branş/Grup) ve Küme C (Belediye 9 sütunlu standart şablon) tabloları satır bazlı `JobPosition` kayıtlarına bölündü; ilanın genel KPSS yılı / yaş sınırı miras bırakıldı.
+- İl/ilçe dağıtım matrisleri (`İçişleri Bakanlığı` 23–38 sütunlu matrisler, `GİB GÖREV YERİ | SAYI` şehir tabloları) pozisyon bölme dışına alındı (şehir dağılımları il bilgisi olarak korundu).
+- Kod uydurmama kuralı korundu: yalnızca ÖSYM CSV'de birebir geçen program adları eşleştirildi; geniş fakülte şemsiyeleri ve `Engelli / Eski Hükümlü / TMY` özel kota ilanları dürüstçe `BELİRSİZ` bırakıldı.
+
+### Öncesi / Sonrası Ayrıştırma Başarımı
+| Metrik | M1–M4 Baz Çizgisi (8 PDF) | M7 Final (58 Benzersiz Aktif PDF) |
+|---|---:|---:|
+| İlan Sayısı | 8 | **58** |
+| Toplam Pozisyon | 8 (`1.0` poz/ilan) | **127** (`20` çok kadrolu ilan bölündü) |
+| Tam Doğrulanmış (`VERIFIED`) | 1 / 8 (`%12.5`) | **85 / 127 (`%66.9`)** |
+| `UNRESOLVED` / `is_external_reference` | 7 / 8 (`%87.5`) | **42 / 127 (`%33.1`)** *(54.4 puan iyileşme)* |
+
+### 10 Temsili Profil Eşleştirme Özeti (58 İlan / 127 Pozisyon — 0 Yalancı Pozitif)
+| Profil | EŞLEŞİYOR | BELİRSİZ | UYUMSUZ | Öne Çıkan Doğru Eşleşmeler |
+|---|---:|---:|---:|---|
+| 1. Lise (`2026:P94:78`) | 5 | 27 | 95 | GİB Hizmetli, AB Şoför, Selçuk Ünv., Alanya Ünv. |
+| 2. Önlisans Bilgisayar Prog. (`2026:P93:78`) | 6 | 21 | 100 | Tanoba, Ula, Bursa Büyükşehir, Zeytinburnu, AB Şoför |
+| 3. Önlisans Tıbbi Sekreterlik (`2026:P93:75`) | 6 | 21 | 100 | Genel `3001` belediye & AB pozisyonları |
+| 4. Lisans Bilgisayar Müh. (`2026:P3/P1:82`) | 7 | 24 | 96 | Tarım ve Orman Uzman Yrd. (Bilgisayar Müh.), Türk-Alman Bilişim, Su Enstitüsü, Dicle & Kuzey Anadolu KA |
+| 5. Lisans Hemşirelik (`2026:P3:72`) | 3 | 24 | 100 | İÜC Hemşire (`4605`), Eyyübiye Zabıta |
+| 6. Lisans Hukuk (`2026:P3/P4/P48:82`) | 8 | 28 | 91 | İSKİ, SGK 50 Müfettiş Yrd., GİB 22 Avukat, Sağlık Bak. II. Grup, TCDD, Dicle KA |
+| 7. Lisans İktisat (`2026:P3/P14/P48:82`) | 19 | 27 | 81 | Bursa Büyükşehir, Gaziosmanpaşa, Gündoğmuş, Mucur, Zafer/Dicle/Kuzey Anadolu KA, YÖKAK, İSKİ, SGK, TCDD, Karayolları |
+| 8. Lisans İşletme (`2026:P3:80, P24/P48:82`) | 22 | 27 | 78 | Bursa Büyükşehir, Gaziosmanpaşa, Gündoğmuş Muhasebeci, Kalkınma Ajansları, İSKİ, SGK, TCDD, Karayolları |
+| 9. Lisans İnşaat Müh. (`2026:P3:82`) | 7 | 24 | 96 | Gündoğmuş Mühendis (`4669`), Başyayla Mühendis (`4669`), Gaziosmanpaşa, Dicle & Kuzey Anadolu KA |
+| 10. Lisans Tarih (KPSS'siz) | 0 | 58 | 69 | Sıfır yalancı pozitif |
+
+
 
