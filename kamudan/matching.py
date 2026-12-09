@@ -822,8 +822,16 @@ class MatchingEngine:
             evidence_notes.append("İlanda il bilgisi belirtilmemiştir (Belirsiz).")
             return
 
-        # Parse position cities (e.g., "ANKARA, İZMİR" or "DÜZCE")
+        # Parse position cities (e.g., "ANKARA, İZMİR", "EYYÜBİYE", "BAKANLIK MERKEZ TEŞKİLATI")
         pos_cities = [normalize_tr(c.strip()) for c in position.city.split(",") if c.strip()]
+        try:
+            from kamudan.services.location_resolver import get_location_resolver
+            for resolved_prov in get_location_resolver().extract_provinces_from_city_text(position.city):
+                rp_norm = normalize_tr(resolved_prov)
+                if rp_norm not in pos_cities:
+                    pos_cities.append(rp_norm)
+        except Exception:
+            pass
         user_cities = [normalize_tr(c) for c in profile.city_names]
 
         # Check intersection

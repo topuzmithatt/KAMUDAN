@@ -17,6 +17,7 @@ from kamudan.models import FieldStatus, Job, JobPosition
 from kamudan.repositories.qualification_repository import QualificationRepository, normalize_tr
 from kamudan.scrapers.pdf_extractor import ExtractedPdfTable, PdfExtractionResult
 from kamudan.scrapers.text_parser import PositionTextParser, compute_text_hash
+from kamudan.services.location_resolver import get_location_resolver
 
 logger = logging.getLogger(__name__)
 
@@ -98,36 +99,6 @@ _CITY_ALIASES: dict[str, str] = {
     "trakya": "EDİRNE",
     "cumhuriyet": "SİVAS",
     "harran": "ŞANLIURFA",
-    "eyyübiye": "ŞANLIURFA",
-    "eyyubiye": "ŞANLIURFA",
-    "zeytinburnu": "İSTANBUL",
-    "gaziosmanpaşa": "İSTANBUL",
-    "gaziosmanpasa": "İSTANBUL",
-    "akhisar": "MANİSA",
-    "karatay": "KONYA",
-    "safranbolu": "KARABÜK",
-    "gerede": "BOLU",
-    "mudurnu": "BOLU",
-    "mucur": "KIRŞEHİR",
-    "ula": "MUĞLA",
-    "akseki": "ANTALYA",
-    "gündoğmuş": "ANTALYA",
-    "gundogmus": "ANTALYA",
-    "alanya": "ANTALYA",
-    "eleşkirt": "AĞRI",
-    "eleskirt": "AĞRI",
-    "başyayla": "KARAMAN",
-    "basyayla": "KARAMAN",
-    "tanoba": "TOKAT",
-    "bozköy": "NİĞDE",
-    "bozkoy": "NİĞDE",
-    "bergama": "İZMİR",
-    "bandırma": "BALIKESİR",
-    "bandirma": "BALIKESİR",
-    "cide": "KASTAMONU",
-    "kuzey anadolu kalkınma": "KASTAMONU",
-    "zafer kalkınma": "KÜTAHYA",
-    "dicle kalkınma": "MARDİN",
 }
 
 _TURKISH_PROVINCES = [
@@ -548,24 +519,11 @@ def find_duplicate_kariyer_kapisi_job(
 
 
 def _infer_city_from_institution(institution: str, pdf_text: str) -> str | None:
-    """Infer province name from institution name, district aliases, or PDF header/address."""
-    inst_norm = normalize_tr(institution)
-    for alias, prov in _CITY_ALIASES.items():
-        if re.search(rf"(?<![a-zçğıöşü]){re.escape(normalize_tr(alias))}(?![a-zçğıöşü])", inst_norm):
-            return prov
-    for prov in _TURKISH_PROVINCES:
-        if normalize_tr(prov) in inst_norm:
-            return prov
-    if pdf_text:
-        head = normalize_tr(pdf_text[:3000])
-        # Match explicit Turkish address/header forms like "Şanlıurfa İli", "Eyyübiye/Şanlıurfa", "Merkez / Bolu"
-        for prov in _TURKISH_PROVINCES:
-            p_norm = normalize_tr(prov)
-            if re.search(rf"(?:/\s*{re.escape(p_norm)}|\b{re.escape(p_norm)}\s+(?:ili|ilinde|valiliği|büyükşehir)\b)", head):
-                return prov
-    if re.search(r"\bmerkez\s+teşkilat\w*\b", pdf_text, re.IGNORECASE):
-        return "ANKARA"
-    return None
+    """Infer province name(s) using the unified Turkey LocationResolver (81 provinces, 973 districts, 26 dev agencies, universities, public bodies)."""
+    return get_location_resolver().resolve_city_string(
+        institution=institution,
+        text=pdf_text,
+    )
 
 
 def _extract_quota_from_title(title: str) -> int | None:
@@ -764,11 +722,9 @@ def _extract_cities_from_breakdown_tables(tables: list[ExtractedPdfTable]) -> li
                 if "ANKARA" not in cities:
                     cities.append("ANKARA")
                 continue
-            for known in _TURKISH_PROVINCES:
-                if normalize_tr(known) == c_norm or normalize_tr(known) in c_norm:
-                    if known not in cities:
-                        cities.append(known)
-                    break
+            for prov in get_location_resolver().extract_provinces_from_city_text(c_raw):
+                if prov not in cities:
+                    cities.append(prov)
     return cities
 
 

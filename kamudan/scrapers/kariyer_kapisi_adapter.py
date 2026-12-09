@@ -252,6 +252,19 @@ class KariyerKapisiAdapter:
         }
         raw_json_str = json.dumps(meta_payload, ensure_ascii=False)
 
+        # Fill missing position city from unified Turkey LocationResolver (973 districts, 26 dev agencies, universities, central bodies)
+        if institution:
+            from kamudan.services.location_resolver import get_location_resolver
+            preview_txt = str((preview_data or {}).get("ilanMetni") or "")
+            fallback_city = get_location_resolver().resolve_city_string(
+                institution=institution,
+                text=preview_txt,
+            )
+            if fallback_city:
+                for p in positions:
+                    if not p.city or not p.city.strip():
+                        p.city = fallback_city
+
         job = Job(
             source_job_id=guid,
             title=title,
