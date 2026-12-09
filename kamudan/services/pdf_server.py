@@ -151,7 +151,7 @@ def render_kariyer_kapisi_viewer_html(job: Job, apply_url: str | None = None) ->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{inst} — {title} | KAMUDAN</title>
+<title>KAMUDAN | {inst} — {title}</title>
 <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
 <style>
   * {{ box-sizing: border-box; }}
@@ -320,7 +320,7 @@ def render_pdf_viewer_html(job: Job, pdf_url: str, apply_url: str | None = None)
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=3">
-<title>{inst} — {title}</title>
+<title>KAMUDAN | {inst} — {title}</title>
 <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
 <style>
   :root {{
