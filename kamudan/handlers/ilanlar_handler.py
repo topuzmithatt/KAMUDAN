@@ -601,7 +601,7 @@ def extract_job_links_and_meta(job: Job) -> tuple[str, str | None, str | None, s
     ):
         ilan_sayfasi_url = str(job.link).strip()
     else:
-        template = getattr(config, "ILAN_URL_TEMPLATE", "https://kariyerkapisi.gov.tr/IlanDetay?i={guid}")
+        template = getattr(config, "ILAN_URL_TEMPLATE", "https://kariyerkapisi.gov.tr/Ilanlar/UyeIlanDetay?i={guid}")
         if "{guid}" in template:
             ilan_sayfasi_url = template.format(guid=guid)
         else:
@@ -636,8 +636,13 @@ def extract_job_links_and_meta(job: Job) -> tuple[str, str | None, str | None, s
 
     if job.link and job.link.strip():
         l_str = job.link.strip()
-        if l_str != ilan_sayfasi_url and l_str != edevlet_url and not basvuru_linki:
-            if "edevlet" in l_str.lower() or "turkiye.gov.tr" in l_str.lower():
+        low_l = l_str.lower()
+        is_kk_detail = (
+            "kariyerkapisi.gov.tr/ilandetay" in low_l
+            or "kariyerkapisi.gov.tr/ilanlar/uyeilandetay" in low_l
+        )
+        if l_str != ilan_sayfasi_url and l_str != edevlet_url and not basvuru_linki and not is_kk_detail:
+            if "edevlet" in low_l or "turkiye.gov.tr" in low_l:
                 edevlet_url = l_str
             else:
                 basvuru_linki = l_str

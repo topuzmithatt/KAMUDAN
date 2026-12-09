@@ -61,9 +61,10 @@ KAMUDAN_DB: Path = resolve_db_path()
 # Telegram Configuration
 TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 
-# Job Detail URL Template (default points to Kariyer Kapısı public detail page)
+# Job Detail URL Template (uses Kariyer Kapısı direct authenticated detail page UyeIlanDetay
+# because public /IlanDetay redirects logged-in users to generic /Ilanlar/UyeIlanlar losing ?i={guid})
 ILAN_URL_TEMPLATE: str = os.getenv(
-    "ILAN_URL_TEMPLATE", "https://kariyerkapisi.gov.tr/IlanDetay?i={guid}"
+    "ILAN_URL_TEMPLATE", "https://kariyerkapisi.gov.tr/Ilanlar/UyeIlanDetay?i={guid}"
 ).strip()
 
 # KPSS Year Configuration

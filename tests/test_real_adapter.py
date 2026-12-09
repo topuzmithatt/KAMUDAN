@@ -358,7 +358,7 @@ def test_asama_8_1_card_links_and_duzce_guid_url(adapter: KariyerKapisiAdapter, 
     detail = format_position_detail(job, pos)
 
     # 1. Exact URL for Düzce guid
-    expected_url = f"https://kariyerkapisi.gov.tr/IlanDetay?i={duzce_guid}"
+    expected_url = f"https://kariyerkapisi.gov.tr/Ilanlar/UyeIlanDetay?i={duzce_guid}"
     assert f'<a href="{expected_url}">İlan Sayfası</a>' in card
     assert f'<a href="{expected_url}">İlan Sayfası</a>' in detail
     assert "Kaynak Linki: belirtilmemiş" not in card
