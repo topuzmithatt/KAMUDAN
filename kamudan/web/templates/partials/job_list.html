@@ -1,0 +1,142 @@
+{# Server-rendered job listing fragment (reused by / and HTMX /partials/jobs) #}
+<div class="tab-strip" role="tablist" aria-label="İlan sekmeleri">
+  {% set tabs = [
+    ('matched', 'Eşleşenler', data.counts.matched, true),
+    ('uncertain', 'Doğrulanamayanlar', data.counts.uncertain, true),
+    ('near_miss', 'Yakın İlanlar', data.counts.near_miss, true),
+    ('all', 'Tümü', data.counts.all, false),
+    ('last_3_days', 'Son 3 Gün', data.counts.last_3_days, false),
+    ('no_kpss', "KPSS'siz", data.counts.no_kpss, false),
+    ('saved', 'Kaydedilenler', data.counts.saved, false),
+    ('applied', 'Başvurduklarım', data.counts.applied, false),
+    ('hidden', 'Gizlenenler', data.counts.hidden, false),
+    ('unmatched', 'Uyumsuzlar', data.counts.unmatched, true),
+  ] %}
+  {% for key, label, cnt, needs_prof in tabs %}
+    {% if not needs_prof or data.has_profile %}
+      <button
+        type="button"
+        role="tab"
+        aria-selected="{{ 'true' if data.tab == key else 'false' }}"
+        class="tab-btn {% if data.tab == key %}active{% endif %}"
+        data-tab="{{ key }}"
+        onclick="kamudanSelectTab('{{ key }}')"
+      >
+        <span>{{ label }}</span>
+        <span class="tab-count">{{ cnt }}</span>
+      </button>
+    {% endif %}
+  {% endfor %}
+</div>
+
+{% if data['items'] %}
+  <div class="job-list" id="job-list-container">
+    {% for item in data['items'] %}
+      <article
+        class="job-row"
+        data-job-id="{{ item.job_id }}"
+        data-ak="{{ item.action_key }}"
+        onclick="if(!event.target.closest('a,button')){window.Kamudan.openDrawer({{ item.job_id }});}"
+      >
+        <div class="job-row-main">
+          <div class="job-row-top">
+            {% if item.status == 'matched' %}
+              <span class="badge badge-matched">Eşleşen</span>
+            {% elif item.status == 'uncertain' %}
+              <span class="badge badge-uncertain">Doğrulanamayan</span>
+            {% elif item.status == 'unmatched' %}
+              <span class="badge badge-unmatched">Uyumsuz</span>
+            {% endif %}
+            <span class="badge">{{ item.source_label }}</span>
+            {% if item.is_urgent %}
+              <span class="badge badge-unmatched">Son 48 Saat</span>
+            {% endif %}
+            {% if item.is_saved %}
+              <span class="badge badge-accent">Kaydedildi</span>
+            {% endif %}
+            {% if item.is_applied %}
+              <span class="badge badge-matched">Başvuruldu</span>
+            {% endif %}
+          </div>
+
+          <h2 class="job-row-title">
+            <a href="/ilan/{{ item.job_id }}" style="color:inherit;" onclick="event.preventDefault();window.Kamudan.openDrawer({{ item.job_id }});">
+              {{ item.title }}
+            </a>
+          </h2>
+
+          <div class="job-row-inst">
+            {{ item.institution }}
+            {% if item.ilan_no %}
+              · <span class="mono" style="color:var(--text-muted);">{{ item.ilan_no }}</span>
+            {% endif %}
+          </div>
+
+          <div class="job-row-meta tabular">
+            <span>{{ item.city_compact }}</span>
+            {% if item.quota is not none %}
+              <span>Kontenjan: {{ item.quota }}</span>
+            {% endif %}
+            <span>{{ item.education_label }}</span>
+            {% if not item.kpss_required %}
+              <span>KPSS Aranmıyor</span>
+            {% elif item.kpss_types or item.kpss_min_score %}
+              <span>
+                KPSS
+                {% if item.kpss_year %}{{ item.kpss_year }}{% endif %}
+                {% if item.kpss_types %}{{ item.kpss_types|join('/') }}{% endif %}
+                {% if item.kpss_min_score %}({{ item.kpss_min_score }}+){% endif %}
+              </span>
+            {% endif %}
+          </div>
+
+          {% if item.compact_reason %}
+            <div class="job-row-note">{{ item.compact_reason }}</div>
+          {% endif %}
+          {% if item.near_miss_reasons %}
+            <div class="job-row-warn">Yakın kaçırma: {{ item.near_miss_reasons|join(' · ') }}</div>
+          {% elif item.critical_warnings_text %}
+            <div class="job-row-warn">Kontrol: {{ item.critical_warnings_text }}</div>
+          {% endif %}
+        </div>
+
+        <div class="job-row-side">
+          <div class="deadline-pill {% if item.is_urgent %}urgent{% endif %}">
+            {{ item.deadline_short }}
+          </div>
+          <div class="job-row-links">
+            {% if item.ilan_url %}
+              <a href="{{ item.ilan_url }}" target="_blank" rel="noopener">İlan</a>
+            {% endif %}
+            {% if item.apply_url %}
+              <span style="color:var(--border-strong);">·</span>
+              <a href="{{ item.apply_url }}" target="_blank" rel="noopener">Başvuru</a>
+            {% endif %}
+          </div>
+          <div class="job-row-actions">
+            <a class="btn btn-subtle btn-sm" href="/ilan/{{ item.job_id }}">Detay</a>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+
+  <div class="pagination tabular">
+    <div>Toplam <strong>{{ data.total }}</strong> pozisyon · Sayfa {{ data.page }} / {{ data.total_pages }}</div>
+    <div class="pagination-controls">
+      {% if data.page > 1 %}
+        <button type="button" class="btn btn-sm" onclick="kamudanGoPage({{ data.page - 1 }})">Önceki</button>
+      {% endif %}
+      {% if data.page < data.total_pages %}
+        <button type="button" class="btn btn-sm" onclick="kamudanGoPage({{ data.page + 1 }})">Sonraki</button>
+      {% endif %}
+    </div>
+  </div>
+{% else %}
+  <div class="empty-state">
+    <p style="margin:0 0 8px;font-weight:600;color:var(--text-primary);">Bu görünümde eşleşen aktif ilan bulunamadı.</p>
+    <p style="margin:0;font-size:13px;">Arama filtresini temizleyebilir veya diğer sekmelere göz atabilirsiniz.</p>
+  </div>
+{% endif %}
+
+<div class="disclaimer-box">{{ data.disclaimer }}</div>

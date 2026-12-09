@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+
+{% block title %}{{ job.institution }} — {{ job.title }} | KAMUDAN{% endblock %}
+
+{% block content %}
+<div class="page-narrow">
+  <div style="margin-bottom:14px;">
+    <a href="/" class="btn btn-subtle btn-sm">&larr; İlanlara Dön</a>
+  </div>
+
+  <div class="page-header">
+    <div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <span class="badge">{{ job.source_label }}</span>
+        {% if job.ilan_no %}<span class="badge mono">{{ job.ilan_no }}</span>{% endif %}
+        {% if not job.is_active %}<span class="badge badge-unmatched">Süresi Dolmuş / Arşiv</span>{% endif %}
+      </div>
+      <h1 class="page-title">{{ job.institution }}</h1>
+      <p class="page-subtitle">{{ job.title }}</p>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      {% if job.ilan_url %}
+        <a href="{{ job.ilan_url }}" target="_blank" rel="noopener" class="btn btn-primary">İlan</a>
+      {% endif %}
+      {% if job.apply_url %}
+        <a href="{{ job.apply_url }}" target="_blank" rel="noopener" class="btn">Başvuru</a>
+      {% endif %}
+      <a href="/api/calendar.ics?scope=job&job_id={{ job.job_id }}" class="btn btn-subtle">Takvime Ekle (.ics)</a>
+    </div>
+  </div>
+
+  <div class="panel panel-tight tabular" style="margin-bottom:18px;display:flex;flex-wrap:wrap;gap:12px 24px;font-size:13.5px;">
+    <div><strong>Son Başvuru:</strong> {{ job.deadline_formatted }}</div>
+    {% if job.application_start %}
+      <div><strong>Başlangıç:</strong> {{ job.application_start[:10] }}</div>
+    {% endif %}
+    <div><strong>Pozisyon Sayısı:</strong> {{ job.positions_count }}</div>
+  </div>
+
+  <div id="job-detail-positions">
+    {% for pos in job.positions %}
+      <section class="panel" style="margin-bottom:14px;" data-ak="{{ pos.action_key }}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;flex-wrap:wrap;">
+          <h2 style="margin:0;font-size:16px;font-weight:600;">{{ pos.title }}</h2>
+          {% if pos.status == 'matched' %}
+            <span class="badge badge-matched">Eşleşen</span>
+          {% elif pos.status == 'uncertain' %}
+            <span class="badge badge-uncertain">Doğrulanamayan</span>
+          {% elif pos.status == 'unmatched' %}
+            <span class="badge badge-unmatched">Uyumsuz</span>
+          {% else %}
+            <span class="badge">Profil Değerlendirmesi Yok</span>
+          {% endif %}
+        </div>
+
+        <div class="job-row-meta tabular" style="margin-bottom:10px;">
+          <span>İl: <strong>{{ pos.city }}</strong></span>
+          <span>Kontenjan: <strong>{{ pos.quota if pos.quota is not none else 'Belirtilmemiş' }}</strong></span>
+          <span>Öğrenim: <strong>{{ pos.education_label }}</strong></span>
+          <span>
+            KPSS:
+            <strong>
+              {% if not pos.kpss_required %}
+                Aranmıyor
+              {% else %}
+                {{ pos.kpss_year or '' }} {{ pos.kpss_types | join('/') }}
+                {% if pos.kpss_min_score %} (Min {{ pos.kpss_min_score }}){% endif %}
+              {% endif %}
+            </strong>
+          </span>
+        </div>
+
+        {% if pos.qualification_codes %}
+          <div class="mono" style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">
+            Nitelik Kodları: {{ pos.qualification_codes | join(', ') }}
+          </div>
+        {% endif %}
+
+        {% if pos.explanation %}
+          <p style="margin:0 0 8px;font-size:13.5px;color:var(--text-secondary);">{{ pos.explanation }}</p>
+        {% endif %}
+
+        {% if pos.matched_fields_text and pos.matched_fields_text != 'Yok' %}
+          <div style="font-size:13px;color:var(--badge-match-text);margin-bottom:4px;">
+            <strong>Eşleşen Alanlar:</strong> {{ pos.matched_fields_text }}
+          </div>
+        {% endif %}
+
+        {% if pos.issues_text and pos.issues_text != 'Yok' %}
+          <div style="font-size:13px;color:var(--badge-uncertain-text);margin-bottom:6px;">
+            <strong>Belirsiz / Uyumsuz Alanlar:</strong> {{ pos.issues_text }}
+          </div>
+        {% endif %}
+
+        {% if pos.critical_warnings_text %}
+          <div style="font-size:13px;color:var(--badge-uncertain-text);margin-bottom:10px;">
+            <strong>Başvurmadan önce kendiniz kontrol edin:</strong> {{ pos.critical_warnings_text }}
+          </div>
+        {% endif %}
+
+        <!-- Actions & Personal Note -->
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-default);">
+          <button type="button" class="btn btn-sm js-detail-action {% if pos.is_saved %}is-active{% endif %}" data-ak="{{ pos.action_key }}" data-action="save">
+            {{ 'Kaydedildi' if pos.is_saved else 'Kaydet' }}
+          </button>
+          <button type="button" class="btn btn-sm js-detail-action {% if pos.is_applied %}is-active{% endif %}" data-ak="{{ pos.action_key }}" data-action="apply">
+            {{ 'Başvuruldu' if pos.is_applied else 'Başvurdum' }}
+          </button>
+          <button type="button" class="btn btn-sm js-detail-action {% if pos.is_hidden %}is-active{% endif %}" data-ak="{{ pos.action_key }}" data-action="hide">
+            {{ 'Gizli' if pos.is_hidden else 'Gizle' }}
+          </button>
+        </div>
+
+        <div style="margin-top:12px;">
+          <label class="field-label">Kişisel Başvuru Notu</label>
+          <div style="display:flex;gap:8px;">
+            <input type="text" class="input js-detail-note-input" data-ak="{{ pos.action_key }}" value="{{ pos.note }}" placeholder="Belge listesi, başvuru tarihi notu...">
+            <button type="button" class="btn btn-sm js-detail-note-save" data-ak="{{ pos.action_key }}">Notu Kaydet</button>
+          </div>
+        </div>
+
+        {% if pos.grouped_uncontrolled %}
+          <div style="margin-top:14px;">
+            <div style="font-size:13px;font-weight:600;margin-bottom:6px;">Kontrol Edilmeyen Özel Şartlar</div>
+            {% for cat, items in pos.grouped_uncontrolled.items() %}
+              <div style="margin-bottom:8px;">
+                <div style="font-size:12.5px;font-weight:600;color:var(--text-secondary);">{{ cat }}</div>
+                <ul style="margin:3px 0 0 18px;padding:0;font-size:13px;color:var(--text-secondary);">
+                  {% for line in items %}
+                    <li>{{ line }}</li>
+                  {% endfor %}
+                </ul>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if pos.raw_condition_lines %}
+          <details class="accordion">
+            <summary>İlanın Ham Koşul Metni ({{ pos.raw_condition_lines | length }} satır)</summary>
+            <div class="accordion-body">
+              <ul style="margin:8px 0 0 18px;padding:0;">
+                {% for line in pos.raw_condition_lines[:40] %}
+                  <li>{{ line }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </details>
+        {% endif %}
+      </section>
+    {% endfor %}
+  </div>
+
+  <div class="disclaimer-box">{{ job.disclaimer }}</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const isAuthed = document.body.dataset.authenticated === "true";
+
+  // Sync guest actions & notes visually on page load
+  if (!isAuthed && window.Kamudan) {
+    const acts = window.Kamudan.getGuestActions();
+    const notes = window.Kamudan.getGuestNotes();
+    document.querySelectorAll(".js-detail-action").forEach(function (btn) {
+      const ak = btn.dataset.ak;
+      const act = btn.dataset.action;
+      if (act === "save" && acts.saved.includes(ak)) { btn.classList.add("is-active"); btn.textContent = "Kaydedildi"; }
+      if (act === "apply" && acts.applied.includes(ak)) { btn.classList.add("is-active"); btn.textContent = "Başvuruldu"; }
+      if (act === "hide" && acts.hidden.includes(ak)) { btn.classList.add("is-active"); btn.textContent = "Gizli"; }
+    });
+    document.querySelectorAll(".js-detail-note-input").forEach(function (inp) {
+      if (notes[inp.dataset.ak]) inp.value = notes[inp.dataset.ak];
+    });
+  }
+
+  document.querySelectorAll(".js-detail-action").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const ak = btn.dataset.ak;
+      const act = btn.dataset.action;
+      if (!isAuthed) {
+        window.Kamudan.toggleGuestAction(ak, act);
+        btn.classList.toggle("is-active");
+        return;
+      }
+      fetch("/api/positions/" + encodeURIComponent(ak) + "/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: act }),
+      })
+        .then((r) => r.json())
+        .then((res) => btn.classList.toggle("is-active", Boolean(res.active)));
+    });
+  });
+
+  document.querySelectorAll(".js-detail-note-save").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const ak = btn.dataset.ak;
+      const inp = document.querySelector('.js-detail-note-input[data-ak="' + CSS.escape(ak) + '"]');
+      const val = inp ? inp.value : "";
+      if (!isAuthed) {
+        window.Kamudan.setGuestNote(ak, val);
+        btn.textContent = "Kaydedildi";
+        setTimeout(() => (btn.textContent = "Notu Kaydet"), 1200);
+        return;
+      }
+      fetch("/api/positions/" + encodeURIComponent(ak) + "/note", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: val }),
+      }).then(() => {
+        btn.textContent = "Kaydedildi";
+        setTimeout(() => (btn.textContent = "Notu Kaydet"), 1200);
+      });
+    });
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+
+{% block title %}İlanlar — KAMUDAN{% endblock %}
+
+{% block content %}
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Kamu Personeli Alım İlanları</h1>
+      <p class="page-subtitle">Kariyer Kapısı ve SBB Kamu İlan aktif pozisyonları — profilinize göre filtrelenmiş dizin.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="/profil" class="btn btn-primary btn-sm" id="header-profile-cta">
+        {% if profile %}Profili Düzenle{% else %}Profilini Oluştur (15 sn){% endif %}
+      </a>
+    </div>
+  </div>
+
+  {% if not profile %}
+    <div class="notice-bar" id="guest-cta-banner">
+      <div class="notice-bar-text">
+        <strong>Profilini seç, sana uyan ilanları gör.</strong>
+        Kayıt olmadan 15 saniyede eğitim düzeyini, bölümünü ve KPSS puanını gir; uygun ve doğrulanamayan ilanlar anında ayrılsın.
+      </div>
+      <a href="/profil" class="btn btn-primary btn-sm">Profilini Seç</a>
+    </div>
+  {% endif %}
+
+  <div class="mobile-filter-bar">
+    <button type="button" class="btn btn-sm" onclick="document.getElementById('explorer-sidebar').classList.toggle('mobile-open')">
+      Filtreler ve Profil
+    </button>
+    <span id="mobile-result-count" class="tabular" style="font-size:12.5px;color:var(--text-muted);">{{ data.total }} sonuç</span>
+  </div>
+
+  <div class="explorer-grid">
+    <!-- Left 280px Sidebar -->
+    <aside class="sidebar" id="explorer-sidebar">
+      <div class="panel">
+        <h2 class="panel-title">Filtreler</h2>
+        <form id="explorer-filter-form" onsubmit="event.preventDefault();kamudanRefreshExplorer(1);">
+          <input type="hidden" id="filter-tab" name="tab" value="{{ data.tab }}">
+          <input type="hidden" id="filter-page" name="page" value="{{ data.page }}">
+
+          <div class="filter-group">
+            <label class="field-label" for="filter-q">Arama</label>
+            <input
+              id="filter-q"
+              name="q"
+              type="search"
+              class="input"
+              value="{{ q }}"
+              placeholder="Kurum, unvan, şehir, ilan no..."
+              autocomplete="off"
+            >
+          </div>
+
+          <div class="filter-group">
+            <label class="field-label" for="filter-city">Şehir</label>
+            <select id="filter-city" name="city" class="select">
+              <option value="">Tüm Şehirler (81 İl)</option>
+              {% for prov in provinces %}
+                <option value="{{ prov }}" {% if city == prov %}selected{% endif %}>{{ prov }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label class="field-label" for="filter-source">Kaynak</label>
+            <select id="filter-source" name="source" class="select">
+              <option value="" {% if not source %}selected{% endif %}>Tüm Kaynaklar</option>
+              <option value="kariyer_kapisi" {% if source == 'kariyer_kapisi' %}selected{% endif %}>Kariyer Kapısı</option>
+              <option value="sbb_kamuilan" {% if source == 'sbb_kamuilan' %}selected{% endif %}>SBB Kamu İlan</option>
+            </select>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-top:12px;">
+            <button type="submit" class="btn btn-primary btn-sm" style="flex:1;">Uygula</button>
+            <button type="button" class="btn btn-subtle btn-sm" onclick="kamudanResetFilters()">Temizle</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel" id="sidebar-profile-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h2 class="panel-title" style="margin:0;">Aktif Profil</h2>
+          <a href="/profil" style="font-size:12.5px;">Düzenle</a>
+        </div>
+        <div id="sidebar-profile-body" style="font-size:13px;color:var(--text-secondary);">
+          {% if profile %}
+            <div><strong>{{ profile.education_label }}</strong></div>
+            {% if profile.programs %}
+              <div style="margin-top:3px;">{{ profile.programs | map(attribute='program_name') | join(', ') }}</div>
+            {% endif %}
+            {% if profile.kpss_records %}
+              <div class="tabular" style="margin-top:4px;color:var(--text-muted);font-size:12.5px;">
+                {% for k in profile.kpss_records %}
+                  {{ k.kpss_year }} {{ k.kpss_type or 'KPSS' }}{% if k.kpss_score is not none %}: {{ k.kpss_score }}{% endif %}{% if not loop.last %} · {% endif %}
+                {% endfor %}
+              </div>
+            {% endif %}
+            <div style="margin-top:4px;color:var(--text-muted);font-size:12.5px;">
+              Şehir: {{ 'Tümü (81 İl)' if profile.all_cities else (profile.cities | join(', ')) }}
+            </div>
+          {% else %}
+            <p style="margin:0 0 8px;">Henüz profil tanımlanmadı. Tüm aktif ilanlar listeleniyor.</p>
+            <a href="/profil" class="btn btn-sm">Profil Oluştur</a>
+          {% endif %}
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Job Directory -->
+    <section id="job-results-region" aria-live="polite">
+      {% include "partials/job_list.html" %}
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const isAuthed = document.body.dataset.authenticated === "true";
+  let debounceTimer = null;
+
+  function renderSidebarGuestProfile(prof) {
+    const body = document.getElementById("sidebar-profile-body");
+    const banner = document.getElementById("guest-cta-banner");
+    const cta = document.getElementById("header-profile-cta");
+    if (!prof || !body) return;
+    if (banner) banner.style.display = "none";
+    if (cta) cta.textContent = "Misafir Profilini Düzenle";
+    const lvlMap = {
+      ortaogretim: "Ortaöğretim",
+      onlisans: "Ön lisans",
+      lisans: "Lisans",
+      yuksek_lisans: "Yüksek lisans",
+      doktora: "Doktora",
+    };
+    const progs = (prof.programs || []).map((p) => (typeof p === "string" ? p : p.program_name)).filter(Boolean);
+    const kpss = (prof.kpss_records || [])
+      .map((k) => [k.kpss_year, k.kpss_type || "KPSS", k.kpss_score != null ? k.kpss_score : ""].filter(Boolean).join(" "))
+      .join(" · ");
+    const cities = prof.all_cities ? "Tümü (81 İl)" : (prof.cities || []).join(", ") || "Tümü (81 İl)";
+
+    body.innerHTML =
+      '<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">' +
+      '<strong>' + window.Kamudan.esc(lvlMap[prof.education_level] || prof.education_level) + "</strong>" +
+      '<span class="badge">Misafir</span></div>' +
+      (progs.length ? "<div>" + window.Kamudan.esc(progs.join(", ")) + "</div>" : "") +
+      (kpss ? '<div class="tabular" style="margin-top:4px;font-size:12.5px;color:var(--text-muted);">' + window.Kamudan.esc(kpss) + "</div>" : "") +
+      '<div style="margin-top:4px;font-size:12.5px;color:var(--text-muted);">Şehir: ' + window.Kamudan.esc(cities) + "</div>";
+  }
+
+  function renderClientJobList(data) {
+    const region = document.getElementById("job-results-region");
+    const mobileCount = document.getElementById("mobile-result-count");
+    if (mobileCount) mobileCount.textContent = data.total + " sonuç";
+    if (!region) return;
+
+    const tabs = [
+      ["matched", "Eşleşenler", data.counts.matched, true],
+      ["uncertain", "Doğrulanamayanlar", data.counts.uncertain, true],
+      ["near_miss", "Yakın İlanlar", data.counts.near_miss, true],
+      ["all", "Tümü", data.counts.all, false],
+      ["last_3_days", "Son 3 Gün", data.counts.last_3_days, false],
+      ["no_kpss", "KPSS'siz", data.counts.no_kpss, false],
+      ["saved", "Kaydedilenler", data.counts.saved, false],
+      ["applied", "Başvurduklarım", data.counts.applied, false],
+      ["hidden", "Gizlenenler", data.counts.hidden, false],
+      ["unmatched", "Uyumsuzlar", data.counts.unmatched, true],
+    ];
+
+    let html = '<div class="tab-strip" role="tablist">';
+    tabs.forEach(function (t) {
+      if (t[3] && !data.has_profile) return;
+      const active = data.tab === t[0] ? " active" : "";
+      html +=
+        '<button type="button" role="tab" class="tab-btn' + active + '" onclick="kamudanSelectTab(\'' + t[0] + '\')">' +
+        "<span>" + window.Kamudan.esc(t[1]) + "</span>" +
+        '<span class="tab-count">' + t[2] + "</span></button>";
+    });
+    html += "</div>";
+
+    if (data.items && data.items.length) {
+      html += '<div class="job-list">';
+      data.items.forEach(function (item) {
+        let badges = "";
+        if (item.status === "matched") badges += '<span class="badge badge-matched">Eşleşen</span>';
+        else if (item.status === "uncertain") badges += '<span class="badge badge-uncertain">Doğrulanamayan</span>';
+        else if (item.status === "unmatched") badges += '<span class="badge badge-unmatched">Uyumsuz</span>';
+        badges += ' <span class="badge">' + window.Kamudan.esc(item.source_label) + "</span>";
+        if (item.is_urgent) badges += ' <span class="badge badge-unmatched">Son 48 Saat</span>';
+        if (item.is_saved) badges += ' <span class="badge badge-accent">Kaydedildi</span>';
+        if (item.is_applied) badges += ' <span class="badge badge-matched">Başvuruldu</span>';
+
+        const kpssMeta = !item.kpss_required
+          ? "<span>KPSS Aranmıyor</span>"
+          : (item.kpss_types && item.kpss_types.length) || item.kpss_min_score
+          ? "<span>KPSS " +
+            window.Kamudan.esc(
+              [item.kpss_year, (item.kpss_types || []).join("/"), item.kpss_min_score ? "(" + item.kpss_min_score + "+)" : ""]
+                .filter(Boolean)
+                .join(" ")
+            ) +
+            "</span>"
+          : "";
+
+        let links = "";
+        if (item.ilan_url) links += '<a href="' + window.Kamudan.esc(item.ilan_url) + '" target="_blank" rel="noopener">İlan</a>';
+        if (item.apply_url) {
+          links +=
+            ' <span style="color:var(--border-strong);">·</span> <a href="' +
+            window.Kamudan.esc(item.apply_url) +
+            '" target="_blank" rel="noopener">Başvuru</a>';
+        }
+
+        html +=
+          '<article class="job-row" onclick="if(!event.target.closest(\'a,button\')){window.Kamudan.openDrawer(' +
+          item.job_id +
+          ');}">' +
+          '<div class="job-row-main">' +
+          '<div class="job-row-top">' + badges + "</div>" +
+          '<h2 class="job-row-title"><a href="/ilan/' + item.job_id + '" style="color:inherit;" onclick="event.preventDefault();window.Kamudan.openDrawer(' + item.job_id + ');">' +
+          window.Kamudan.esc(item.title) + "</a></h2>" +
+          '<div class="job-row-inst">' + window.Kamudan.esc(item.institution) +
+          (item.ilan_no ? ' · <span class="mono" style="color:var(--text-muted);">' + window.Kamudan.esc(item.ilan_no) + "</span>" : "") +
+          "</div>" +
+          '<div class="job-row-meta tabular"><span>' + window.Kamudan.esc(item.city_compact) + "</span>" +
+          (item.quota != null ? "<span>Kontenjan: " + item.quota + "</span>" : "") +
+          "<span>" + window.Kamudan.esc(item.education_label) + "</span>" + kpssMeta + "</div>" +
+          (item.compact_reason ? '<div class="job-row-note">' + window.Kamudan.esc(item.compact_reason) + "</div>" : "") +
+          (item.near_miss_reasons && item.near_miss_reasons.length
+            ? '<div class="job-row-warn">Yakın kaçırma: ' + window.Kamudan.esc(item.near_miss_reasons.join(" · ")) + "</div>"
+            : item.critical_warnings_text
+            ? '<div class="job-row-warn">Kontrol: ' + window.Kamudan.esc(item.critical_warnings_text) + "</div>"
+            : "") +
+          "</div>" +
+          '<div class="job-row-side">' +
+          '<div class="deadline-pill' + (item.is_urgent ? " urgent" : "") + '">' + window.Kamudan.esc(item.deadline_short) + "</div>" +
+          '<div class="job-row-links">' + links + "</div>" +
+          '<div class="job-row-actions"><a class="btn btn-subtle btn-sm" href="/ilan/' + item.job_id + '">Detay</a></div>' +
+          "</div></article>";
+      });
+      html += "</div>";
+      html +=
+        '<div class="pagination tabular"><div>Toplam <strong>' + data.total + "</strong> pozisyon · Sayfa " + data.page + " / " + data.total_pages + "</div>" +
+        '<div class="pagination-controls">' +
+        (data.page > 1 ? '<button type="button" class="btn btn-sm" onclick="kamudanGoPage(' + (data.page - 1) + ')">Önceki</button>' : "") +
+        (data.page < data.total_pages ? '<button type="button" class="btn btn-sm" onclick="kamudanGoPage(' + (data.page + 1) + ')">Sonraki</button>' : "") +
+        "</div></div>";
+    } else {
+      html += '<div class="empty-state"><p style="margin:0 0 6px;font-weight:600;color:var(--text-primary);">Bu görünümde aktif ilan bulunamadı.</p><p style="margin:0;font-size:13px;">Filtreleri temizleyip tekrar deneyebilirsiniz.</p></div>';
+    }
+
+    html += '<div class="disclaimer-box">' + window.Kamudan.esc(data.disclaimer || "") + "</div>";
+    region.innerHTML = html;
+  }
+
+  window.kamudanRefreshExplorer = function (forcedPage) {
+    const tabEl = document.getElementById("filter-tab");
+    const pageEl = document.getElementById("filter-page");
+    const qEl = document.getElementById("filter-q");
+    const cityEl = document.getElementById("filter-city");
+    const srcEl = document.getElementById("filter-source");
+
+    if (forcedPage && pageEl) pageEl.value = String(forcedPage);
+    const tab = tabEl ? tabEl.value : "all";
+    const page = parseInt(pageEl ? pageEl.value : "1", 10) || 1;
+    const q = qEl ? qEl.value.trim() : "";
+    const city = cityEl ? cityEl.value : "";
+    const source = srcEl ? srcEl.value : "";
+
+    const guestProf = !isAuthed && window.Kamudan ? window.Kamudan.getGuestProfile() : null;
+    if (guestProf) {
+      renderSidebarGuestProfile(guestProf);
+      fetch("/api/jobs/evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile: guestProf,
+          tab: tab,
+          q: q,
+          city: city,
+          source: source,
+          page: page,
+          page_size: 20,
+          actions: window.Kamudan.getGuestActions(),
+        }),
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (tabEl) tabEl.value = data.tab;
+          renderClientJobList(data);
+        });
+      return;
+    }
+
+    const params = new URLSearchParams({ tab, q, city, source, page: String(page) });
+    fetch("/partials/jobs?" + params.toString())
+      .then((r) => r.text())
+      .then((html) => {
+        const region = document.getElementById("job-results-region");
+        if (region) region.innerHTML = html;
+      });
+  };
+
+  window.kamudanSelectTab = function (tab) {
+    const tabEl = document.getElementById("filter-tab");
+    if (tabEl) tabEl.value = tab;
+    window.kamudanRefreshExplorer(1);
+  };
+
+  window.kamudanGoPage = function (page) {
+    window.kamudanRefreshExplorer(page);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  window.kamudanResetFilters = function () {
+    const qEl = document.getElementById("filter-q");
+    const cityEl = document.getElementById("filter-city");
+    const srcEl = document.getElementById("filter-source");
+    if (qEl) qEl.value = "";
+    if (cityEl) cityEl.value = "";
+    if (srcEl) srcEl.value = "";
+    window.kamudanRefreshExplorer(1);
+  };
+
+  document.addEventListener("DOMContentLoaded", function () {
+    const qEl = document.getElementById("filter-q");
+    const cityEl = document.getElementById("filter-city");
+    const srcEl = document.getElementById("filter-source");
+    if (qEl) {
+      qEl.addEventListener("input", function () {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => window.kamudanRefreshExplorer(1), 240);
+      });
+    }
+    if (cityEl) cityEl.addEventListener("change", () => window.kamudanRefreshExplorer(1));
+    if (srcEl) srcEl.addEventListener("change", () => window.kamudanRefreshExplorer(1));
+
+    // If guest profile exists in localStorage, immediately evaluate matched tab on load
+    if (!isAuthed && window.Kamudan && window.Kamudan.getGuestProfile()) {
+      const tabEl = document.getElementById("filter-tab");
+      if (tabEl && tabEl.value === "all") tabEl.value = "matched";
+      window.kamudanRefreshExplorer(1);
+    }
+  });
+})();
+</script>
+{% endblock %}
