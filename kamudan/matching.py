@@ -822,6 +822,13 @@ class MatchingEngine:
             evidence_notes.append("İlanda il bilgisi belirtilmemiştir (Belirsiz).")
             return
 
+        # Nationwide postings ("Türkiye Geneli", "81 İl", "Merkez ve Taşra") satisfy any province preference
+        pos_city_norm = normalize_tr(position.city)
+        if any(k in pos_city_norm for k in ("türkiye geneli", "81 il", "merkez ve taşra", "tümü")):
+            matched_fields.append("city")
+            evidence_notes.append(f"İlan ülke genelini kapsamaktadır ({position.city}).")
+            return
+
         # Parse position cities (e.g., "ANKARA, İZMİR", "EYYÜBİYE", "BAKANLIK MERKEZ TEŞKİLATI")
         pos_cities = [normalize_tr(c.strip()) for c in position.city.split(",") if c.strip()]
         try:

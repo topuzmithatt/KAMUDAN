@@ -640,4 +640,78 @@ def test_january_rollover_manset_dedup_and_generic_kk_dedup() -> None:
     assert find_duplicate_kariyer_kapisi_job(sbb_hsk, [kk_hsk]) is kk_hsk
 
 
+def test_prose_section_multi_role_pdf_splitting_and_nationwide_city(tmp_path: Path) -> None:
+    q_repo = _init_db_with_quals(tmp_path / "prose_split.sqlite3")
+    adapter = SbbAdapter(qualification_repo=q_repo)
+    prose_text = (
+        "T.C. İÇİŞLERİ BAKANLIĞI 2026 YILI MERKEZ VE TAŞRA TEŞKİLATINDA ÇALIŞTIRILMAK ÜZERE\n"
+        "A) GENEL ŞARTLAR\n"
+        "2) ÖSYM tarafından 2026 yılında yapılan Kamu Personel Seçme Sınavı (B) grubundan; "
+        "lisans mezunları için KPSSP3, ön lisans mezunları için KPSSP93 ve lise mezunları için KPSSP94 "
+        "puan türünden en az 60 ve üzerinde KPSS puanı almış olmak.\n"
+        "C) ÖZEL ŞARTLAR\n"
+        "1-AVUKAT:\n"
+        "Hukuk fakültesi mezunu olmak ve avukatlık ruhsatnamesine sahip olmak.\n"
+        "2-MÜHENDİS:\n"
+        "Mühendis (Bilgisayar):\n"
+        "Bilgisayar Mühendisliği lisans programından mezun olmak.\n"
+        "Mühendis (İnşaat):\n"
+        "İnşaat Mühendisliği lisans programından mezun olmak.\n"
+        "3-BÜRO PERSONELİ:\n"
+        "Aşağıda yer alan Büro Personeli pozisyonları için ortak 4/B şartları geçerlidir.\n"
+        "Lisans Mezunları İçin:\n"
+        "Hukuk, İktisat, İşletme lisans programlarından mezun olmak.\n"
+        "Ön Lisans (Diğer) Mezunları İçin:\n"
+        "Büro Yönetimi ve Yönetici Asistanlığı, Bilgisayar Programcılığı, Muhasebe ve Vergi Uygulamaları "
+        "bölümlerinden birisini bitirmiş olmak.\n"
+        "Ön Lisans (Nüfus ve Vatandaşlık Bölümü) Mezunları İçin:\n"
+        "İki yıllık yüksekokulların Nüfus ve Vatandaşlık Bölümünden mezun olmak.\n"
+        "Ç) BAŞVURU VE BAŞVURU ŞEKLİ\n"
+        "Başvurular e-Devlet üzerinden alınacaktır.\n" + (" " * 1200)
+    )
+    pdf_res = PdfExtractionResult(text=prose_text, page_count=10, char_count=len(prose_text), is_scanned_or_empty=False)
+    job, positions = adapter.adapt_listing(
+        {
+            "kod": "PROSE1170",
+            "institution": "İÇİŞLERİ BAKANLIĞI",
+            "title": "1170 SÖZLEŞMELİ PERSONEL ALACAK",
+            "date_range": "2 Aralık - 11 Aralık",
+        },
+        pdf_res,
+        ref_date=datetime.date(2026, 12, 9),
+    )
+
+    assert len(positions) == 6
+    by_title = {p.advertisement_title: p for p in positions}
+    assert "Büro Personeli - Ön Lisans (Diğer)" in by_title
+    buro_onlisans = by_title["Büro Personeli - Ön Lisans (Diğer)"]
+    assert buro_onlisans.education_level == "onlisans"
+    assert buro_onlisans.kpss_type == "P93"
+    assert buro_onlisans.kpss_min_score == 60.0
+    assert "3249" in buro_onlisans.qualification_codes
+    assert "3001" not in buro_onlisans.qualification_codes
+    assert buro_onlisans.city == "Türkiye Geneli (Merkez ve Taşra)"
+
+    buro_nufus = by_title["Büro Personeli - Ön Lisans (Nüfus ve Vatandaşlık Bölümü)"]
+    assert "3001" not in buro_nufus.qualification_codes
+
+    # User with Bilgisayar Programcılığı (3249) in İzmir MUST match Büro Personeli (Diğer), NOT Nüfus
+    eng = MatchingEngine()
+    prof = Profile(
+        user_id=801,
+        education_level="onlisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=801, program_name="Bilgisayar Programcılığı")],
+        qualification_codes=[
+            UserQualificationCode(user_id=801, code="3001", source_type="general_2001_3001_4001"),
+            UserQualificationCode(user_id=801, code="3249", source_type="program"),
+        ],
+        kpss_records=[UserKPSS(user_id=801, kpss_year=2026, kpss_type="P93", kpss_score=82.54)],
+        cities=[UserCity(user_id=801, city_name="İZMİR", is_all=False)],
+    )
+    assert eng.match(prof, buro_onlisans).status == MatchingStatus.ESLESIYOR
+    assert eng.match(prof, buro_nufus).status == MatchingStatus.UYUMSUZ
+
+
+
 
