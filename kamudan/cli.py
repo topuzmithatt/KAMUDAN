@@ -343,6 +343,118 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Hedef veritabanında zaten kayıtlı olan ilanları atlamaz, yeniden çeker (varsayılan: kayıtlı ilanlar atlanır)",
     )
 
+    # Subparser: fetch-sbb
+    fetch_sbb_parser = subparsers.add_parser(
+        "fetch-sbb",
+        help="SBB Kamu İlan (kamuilan.sbb.gov.tr) ilanlarını güvenli ve kibar biçimde çeker veya önbellekten aktarır",
+    )
+    fetch_sbb_parser.add_argument(
+        "--confirm-live",
+        action="store_true",
+        default=False,
+        help="Gerçek canlı SBB isteği yapılmasını onaylar (olmadan yalnızca dry-run çalışır)",
+    )
+    fetch_sbb_parser.add_argument(
+        "--from-cache",
+        default=None,
+        help="Canlı ağa çıkmadan mevcut SBB önbellek klasöründen (manifest.json + PDF) okur",
+    )
+    fetch_sbb_parser.add_argument(
+        "--max-ilan",
+        type=int,
+        default=None,
+        help="Çekilecek/işlenecek maksimum ilan sayısı (varsayılan: 15)",
+    )
+    fetch_sbb_parser.add_argument(
+        "--force",
+        action="store_true",
+        default=False,
+        help="30 dakikalık soğuma süresini (sbb_status.json) aşar",
+    )
+    fetch_sbb_parser.add_argument(
+        "--write",
+        action="store_true",
+        default=False,
+        help="Veritabanına gerçekten yazar (varsayılan: dry-run)",
+    )
+    fetch_sbb_parser.add_argument(
+        "--db",
+        default=None,
+        help="Yazma yapılacak SQLite veritabanı yolu",
+    )
+    fetch_sbb_parser.add_argument(
+        "--allow-production",
+        action="store_true",
+        default=False,
+        help="Hedef veritabanı üretim DB ise kontrollü aktarıma izin verir (yedekleme + --yes zorunlu)",
+    )
+    fetch_sbb_parser.add_argument(
+        "--yes",
+        "-y",
+        action="store_true",
+        default=False,
+        help="Üretim DB yazma onayını etkileşimsiz verir",
+    )
+    fetch_sbb_parser.add_argument(
+        "--include-academic",
+        action="store_true",
+        default=False,
+        help="Akademik ilanları da dahil eder (varsayılan: hariç tutulur)",
+    )
+    fetch_sbb_parser.add_argument(
+        "--metadata-only",
+        action="store_true",
+        default=False,
+        help="PDF indirmeden yalnızca liste metadata'sını işler",
+    )
+    fetch_sbb_parser.add_argument(
+        "--arsiv",
+        action="store_true",
+        default=False,
+        help="SBB arşiv modunu açar (tüm kayıtlar kesinlikle pasif is_active=False olarak işlenir)",
+    )
+    fetch_sbb_parser.add_argument(
+        "--yil",
+        type=int,
+        default=None,
+        help="Arşiv sorgusu için hedef yıl (2014-2026)",
+    )
+    fetch_sbb_parser.add_argument(
+        "--sayfa-limiti",
+        type=int,
+        default=1,
+        help="Arşiv taramasında en fazla kaç sayfa/sorgu yapılacağı (varsayılan: 1, üst sınır: 5)",
+    )
+
+    # Subparser: sbb-analiz
+    sbb_analiz_parser = subparsers.add_parser(
+        "sbb-analiz",
+        help="Veritabanındaki SBB (aktif + arşiv) ilanlarının salt okunur analiz özetini üretir",
+    )
+    sbb_analiz_parser.add_argument(
+        "--db",
+        default=None,
+        help="Analiz edilecek SQLite veritabanı yolu (salt okunur)",
+    )
+    sbb_analiz_parser.add_argument(
+        "--kurum",
+        default=None,
+        help="Belirli bir kurumun aktif + arşiv geçmiş profilini gösterir",
+    )
+    sbb_analiz_parser.add_argument(
+        "--yil",
+        type=int,
+        default=None,
+        help="Analizi belirli bir yılla sınırlar (ör. 2025)",
+    )
+    sbb_analiz_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        default=False,
+        help="Sonucu JSON formatında yazdırır",
+    )
+
     # Subparser: explain
     explain_parser = subparsers.add_parser(
         "explain",
@@ -439,6 +551,48 @@ def main(argv: Sequence[str] | None = None) -> int:
             yes=args.yes,
             yenile=getattr(args, "yenile", False),
         )
+    elif args.command == "fetch-sbb":
+        from kamudan.scrapers.sbb_fetcher import run_sbb_fetch
+        return run_sbb_fetch(
+            confirm_live=args.confirm_live,
+            from_cache=args.from_cache,
+            write=args.write,
+            db_path=args.db,
+            max_ilan=args.max_ilan,
+            force=args.force,
+            allow_production=args.allow_production,
+            yes=args.yes,
+            include_academic=args.include_academic,
+            metadata_only=args.metadata_only,
+            arsiv=args.arsiv,
+            yil=args.yil,
+            sayfa_limiti=args.sayfa_limiti,
+        )
+    elif args.command == "sbb-analiz":
+        import json as _json
+        from kamudan.services.sbb_analytics import (
+            analyze_sbb_database,
+            format_institution_history_report,
+            format_sbb_analysis_report,
+            get_institution_history,
+        )
+        try:
+            if args.kurum:
+                hist = get_institution_history(args.kurum, db_path=args.db)
+                if args.as_json:
+                    print(_json.dumps(hist, ensure_ascii=False, indent=2))
+                else:
+                    print(format_institution_history_report(hist, telegram=False))
+                return 0
+            summary = analyze_sbb_database(args.db, year=args.yil)
+        except FileNotFoundError as exc:
+            print(f"HATA: {exc}", file=sys.stderr)
+            return 1
+        if args.as_json:
+            print(_json.dumps(summary, ensure_ascii=False, indent=2))
+        else:
+            print(format_sbb_analysis_report(summary))
+        return 0
     elif args.command == "explain":
         return run_explain(
             db_path=args.db,

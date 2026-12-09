@@ -216,6 +216,7 @@ class JobPosition:
     kpss_required: bool = True
     uncontrolled_conditions: list[UncontrolledCondition] = field(default_factory=list)
     advertisement_title: str | None = None
+    is_external_reference: bool = False
 
 
 @dataclass(slots=True)
@@ -241,6 +242,52 @@ class Job:
     birim_adi: str | None = None
     edevlet_url: str | None = None
     apply_url: str | None = None
+
+    @property
+    def source(self) -> str:
+        """Canonical source identifier ('sbb_kamuilan' or 'kariyer_kapisi')."""
+        if self.raw_data:
+            try:
+                payload = json.loads(self.raw_data)
+                if isinstance(payload, dict) and payload.get("source"):
+                    return str(payload["source"])
+            except (json.JSONDecodeError, TypeError):
+                pass
+        if (self.source_job_id or "").startswith("sbb:"):
+            return "sbb_kamuilan"
+        return "kariyer_kapisi"
+
+    @property
+    def external_id(self) -> str:
+        return self.source_job_id
+
+    @property
+    def source_url(self) -> str | None:
+        return self.link
+
+    @property
+    def is_active(self) -> bool:
+        """Return False if explicitly flagged inactive (e.g. archive) or application_end is in the past."""
+        if self.raw_data:
+            try:
+                payload = json.loads(self.raw_data)
+                if isinstance(payload, dict) and payload.get("is_active") is False:
+                    return False
+            except (json.JSONDecodeError, TypeError):
+                pass
+        if not self.application_end or not str(self.application_end).strip():
+            return True
+        import datetime as _dt
+
+        raw = str(self.application_end).strip()
+        try:
+            if len(raw) == 10 and raw[4] == "-" and raw[7] == "-":
+                end_date = _dt.date.fromisoformat(raw)
+                return end_date >= _dt.date.today()
+            dt = _dt.datetime.fromisoformat(raw.replace("Z", "+00:00")).replace(tzinfo=None)
+            return dt.date() >= _dt.date.today()
+        except ValueError:
+            return True
 
 
 @dataclass(slots=True)
