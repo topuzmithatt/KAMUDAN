@@ -1316,6 +1316,9 @@ async def show_extras_menu(query_or_msg, profile: Profile) -> int:
     else:
         cert_str = f"{len(profile.certificates)} belge"
 
+    disabled_str = "Evet" if getattr(profile, "is_disabled", False) else "Hayır (Varsayılan)"
+    ex_convict_str = "Evet" if getattr(profile, "is_ex_convict", False) else "Hayır (Varsayılan)"
+
     msg = (
         "🪪 *İsteğe Bağlı Ek Profil Bilgileri*\n\n"
         f"• *Doğum Yılı / Yaş:* {age_str}\n"
@@ -1326,7 +1329,8 @@ async def show_extras_menu(query_or_msg, profile: Profile) -> int:
         f"• *Vardiya / Nöbet:* {shift_str}  |  *Seyahat / Arazi:* {travel_str}\n"
         f"• *Askerlik:* {mil_str}  |  *Örgün Öğrenci:* {stu_str}\n"
         f"• *Boy / Kilo:* {hw_str}\n"
-        f"• *Özel Belgeler / Sertifikalar:* {cert_str}\n\n"
+        f"• *Özel Belgeler / Sertifikalar:* {cert_str}\n"
+        f"• *Engelli Statüsü:* {disabled_str}  |  *Eski Hükümlü / TMY:* {ex_convict_str}\n\n"
         "Doldurduğunuz alanlara uymayan ilanlar otomatik elenir ve *💡 Yakın (… olsaydı başvurabilirdin)* filtresine ayrılır:"
     )
     keyboard = InlineKeyboardMarkup(
@@ -1350,6 +1354,10 @@ async def show_extras_menu(query_or_msg, profile: Profile) -> int:
             [
                 InlineKeyboardButton("🎖️ Askerlik", callback_data="extra:military"),
                 InlineKeyboardButton("🎓 Örgün Öğrenci", callback_data="extra:student"),
+            ],
+            [
+                InlineKeyboardButton("♿ Engelli Statüsü", callback_data="extra:disabled"),
+                InlineKeyboardButton("⚖️ Eski Hükümlü / TMY", callback_data="extra:ex_convict"),
             ],
             [InlineKeyboardButton("📏 Boy & Kilo (Güvenlik İlanları)", callback_data="extra:hw")],
             [InlineKeyboardButton("⬅️ Geri", callback_data="cancel:edit")],
@@ -1554,6 +1562,38 @@ async def edit_extras_menu_choice(update: Update, context: ContextTypes.DEFAULT_
         draft["pending_certs"] = set(profile.certificates) if profile.certificates is not None else set()
         return await _render_certs_menu(query, draft["pending_certs"])
 
+    if data == "extra:disabled":
+        kb = InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton("❌ Hayır (Varsayılan)", callback_data="exval:disabled:no")],
+                [InlineKeyboardButton("✅ Evet, Engelli Raporum Var (EKPSS)", callback_data="exval:disabled:yes")],
+                [InlineKeyboardButton("⬅️ Vazgeç", callback_data="cancel:edit")],
+            ]
+        )
+        await query.edit_message_text(
+            "♿ *Engelli Statüsü (EKPSS / Engelli Kontenjanı)*\n\n"
+            "Varsayılan olarak *Hayır* seçilidir ve yalnızca engelli kontenjanına açık ilanlar otomatik elenir:",
+            reply_markup=kb,
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_EXTRA_CHOICE
+
+    if data == "extra:ex_convict":
+        kb = InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton("❌ Hayır (Varsayılan)", callback_data="exval:ex_convict:no")],
+                [InlineKeyboardButton("✅ Evet, Eski Hükümlü / TMY Belgem Var", callback_data="exval:ex_convict:yes")],
+                [InlineKeyboardButton("⬅️ Vazgeç", callback_data="cancel:edit")],
+            ]
+        )
+        await query.edit_message_text(
+            "⚖️ *Eski Hükümlü / TMY Statüsü*\n\n"
+            "Varsayılan olarak *Hayır* seçilidir ve yalnızca eski hükümlü / TMY kontenjanına açık ilanlar otomatik elenir:",
+            reply_markup=kb,
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_EXTRA_CHOICE
+
     return await cancel_edit(update, context)
 
 
@@ -1633,6 +1673,18 @@ async def edit_extra_choice_action(update: Update, context: ContextTypes.DEFAULT
         UserRepository().save_profile(profile)
         lbl = "kaldırıldı" if val == "clear" else ("Evet" if val == "yes" else "Hayır") + " olarak kaydedildi"
         return await finalize_edit(update, context, f"Örgün öğrenci durumunuz {lbl}.")
+
+    if kind == "disabled":
+        profile.is_disabled = (val == "yes")
+        UserRepository().save_profile(profile)
+        lbl = "Evet (Engelli kontenjanları gösterilecek)" if profile.is_disabled else "Hayır (Engelli ilanları gizlenecek)"
+        return await finalize_edit(update, context, f"Engelli statünüz: {lbl}.")
+
+    if kind == "ex_convict":
+        profile.is_ex_convict = (val == "yes")
+        UserRepository().save_profile(profile)
+        lbl = "Evet (Eski hükümlü/TMY ilanları gösterilecek)" if profile.is_ex_convict else "Hayır (Eski hükümlü/TMY ilanları gizlenecek)"
+        return await finalize_edit(update, context, f"Eski hükümlü / TMY statünüz: {lbl}.")
 
     return await cancel_edit(update, context)
 

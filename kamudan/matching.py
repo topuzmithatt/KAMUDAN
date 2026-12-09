@@ -279,6 +279,65 @@ def extract_certificate_requirements(text: str) -> set[str]:
     return req
 
 
+_SPECIAL_QUOTA_BOILERPLATE_RE = re.compile(
+    r"(?:engelli\s+personel\s+istihdamına\s+ilişkin\s+hükümler\s+saklı\s+kalmak\s+kaydıyla"
+    r"|engelli\s+salonu"
+    r"|engelli\s+adaylar(?:ın|a)\s+(?:sınav|erişim|ek\s+süre|salon)"
+    r"|engellilerde\s+(?:beden|egzersiz|spor))",
+    re.IGNORECASE,
+)
+
+
+def extract_special_quota_requirement(
+    title: str,
+    full_text: str,
+    adv_title: str = "",
+) -> tuple[bool, bool]:
+    """
+    Detect whether a position is restricted to Disabled (Engelli/EKPSS) or
+    Ex-Convict/TMY (Eski Hükümlü / TMY) special quotas.
+
+    Checks `title` (position title) first so mixed postings like
+    '7 ENGELLİ VE 6 ESKİ HÜKÜMLÜ İŞÇİ ALACAK' don't bleed across sub-positions;
+    falls back to `adv_title`, then body text after stripping 657 DMK & exam boilerplate.
+    """
+    def _scan_title(raw_t: str) -> tuple[bool, bool]:
+        tn = normalize_tr(raw_t or "")
+        dis = bool(re.search(r"\b(?:engelli|ekpss)\b", tn))
+        exc = bool(re.search(r"\b(?:eski\s+h[üu]k[üu]ml[üu]|tmy|ter[öo]rle\s+m[üu]cadelede\s+malul)\b", tn))
+        return dis, exc
+
+    pos_dis, pos_exc = _scan_title(title)
+    if pos_dis or pos_exc:
+        return pos_dis, pos_exc
+
+    adv_dis, adv_exc = _scan_title(adv_title)
+    if adv_dis or adv_exc:
+        return adv_dis, adv_exc
+
+    cleaned_body = _SPECIAL_QUOTA_BOILERPLATE_RE.sub(" ", normalize_tr(full_text or ""))
+    body_disabled = bool(
+        re.search(
+            r"(?:\bekpss\b"
+            r"|en\s+az\s+%\s*40\s*(?:ve\s+[üu]zeri\s*)?engelli"
+            r"|engelli\s+(?:i[şs][çc]i|personel|memur|kadro\w*|kontenjan\w*)\s+al[ıi]m"
+            r"|engelli\s+stat[üu]s[üu]nde"
+            r"|engellilik\s+sa[ğg]l[ıi]k\s+kurulu\s+raporu"
+            r"|engelli\s+raporuna\s+sahip)",
+            cleaned_body,
+        )
+    )
+    body_ex_convict = bool(
+        re.search(
+            r"(?:eski\s+h[üu]k[üu]ml[üu]\s+(?:i[şs][çc]i|personel|stat[üu]\w*|belge\w*|kontenjan\w*|olarak|al[ıi]m)"
+            r"|eski\s+h[üu]k[üu]ml[üu]\s+veya\s+tmy"
+            r"|ter[öo]rle\s+m[üu]cadelede\s+malul\s+say[ıi]lmayacak\s+[şs]ekilde\s+yaralan)",
+            cleaned_body,
+        )
+    )
+    return body_disabled, body_ex_convict
+
+
 def _collect_position_clause_text(position: JobPosition, gen_conds: dict[str, Any]) -> str:
     """Collect cleaned text fields from a position for deterministic clause inspection."""
     parts: list[str] = []
@@ -996,6 +1055,35 @@ class MatchingEngine:
         near_miss_candidates: list[str],
     ) -> None:
         """Evaluate optional profile fields (Age, YDS, License, Gender, Experience, Shift, Travel, Military, Student, Height/Weight, Certificates)."""
+        clause_text = _collect_position_clause_text(position, gen_conds)
+        extra_chunks = [clause_text]
+        for uc in uncontrolled_conditions:
+            if isinstance(uc, str):
+                extra_chunks.append(uc)
+            elif hasattr(uc, "raw_text") and uc.raw_text:
+                extra_chunks.append(str(uc.raw_text))
+        full_text = " ".join(c for c in extra_chunks if c)
+        adv_title = str(getattr(position, "advertisement_title", "") or "").strip()
+        pos_title = str(position.title or "").strip()
+        full_title = f"{adv_title} {pos_title}".strip()
+
+        # 0. Special Quotas (Disabled / Ex-Convict / TMY) — evaluated ALWAYS (defaults False)
+        req_disabled, req_ex_convict = extract_special_quota_requirement(
+            pos_title, full_text, adv_title=adv_title
+        )
+        if req_disabled:
+            if not bool(getattr(profile, "is_disabled", False)):
+                conflicted_fields.append("disabled_quota")
+                evidence_notes.append("Bu pozisyon yalnızca engelli kontenjanına açıktır.")
+            else:
+                matched_fields.append("disabled_quota")
+        if req_ex_convict:
+            if not bool(getattr(profile, "is_ex_convict", False)):
+                conflicted_fields.append("ex_convict_quota")
+                evidence_notes.append("Bu pozisyon yalnızca eski hükümlü / TMY kontenjanına açıktır.")
+            else:
+                matched_fields.append("ex_convict_quota")
+
         has_any_extra = any(
             getattr(profile, f, None) is not None
             for f in (
@@ -1015,16 +1103,6 @@ class MatchingEngine:
         )
         if not has_any_extra:
             return
-
-        clause_text = _collect_position_clause_text(position, gen_conds)
-        extra_chunks = [clause_text]
-        for uc in uncontrolled_conditions:
-            if isinstance(uc, str):
-                extra_chunks.append(uc)
-            elif hasattr(uc, "raw_text") and uc.raw_text:
-                extra_chunks.append(str(uc.raw_text))
-        full_text = " ".join(c for c in extra_chunks if c)
-        full_title = f"{getattr(position, 'advertisement_title', '') or ''} {position.title or ''}".strip()
 
         # 1. Age requirement
         if profile.birth_year is not None:
@@ -1210,7 +1288,16 @@ class MatchingEngine:
         """Build '... olsaydı başvurabilirdin' reasons when only extra requirements or a small KPSS gap failed."""
         if status != MatchingStatus.UYUMSUZ or uncertain_fields:
             return []
-        core_blockers = {"education", "education_level", "no_higher_education", "city", "allow_general", "kpss"}
+        core_blockers = {
+            "education",
+            "education_level",
+            "no_higher_education",
+            "city",
+            "allow_general",
+            "kpss",
+            "disabled_quota",
+            "ex_convict_quota",
+        }
         if set(conflicted_fields) & core_blockers:
             return []
 
@@ -1307,6 +1394,10 @@ class MatchingEngine:
                 reasons.append("Boy / kilo şartı karşılanmıyor")
             if "certificates" in conflicted_fields:
                 reasons.append("Gerekli özel belge / sertifika eksik")
+            if "disabled_quota" in conflicted_fields:
+                reasons.append("Yalnızca engelli kontenjanına açıktır")
+            if "ex_convict_quota" in conflicted_fields:
+                reasons.append("Yalnızca eski hükümlü / TMY kontenjanına açıktır")
             reason_str = ", ".join(reasons) if reasons else ", ".join(conflicted_fields)
             parts.append(f"Profiliniz bu pozisyonun şartlarıyla uyuşmamaktadır ({reason_str}).")
         elif status == MatchingStatus.BELIRSIZ:

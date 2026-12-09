@@ -652,6 +652,7 @@ class PositionTextParser:
         in_job_description = False
         in_edu_continuation = False
         in_kpss_sublines = False
+        just_saw_kpss_type_subline = False
 
         for idx, line in enumerate(lines):
             norm_line = normalize_tr(line)
@@ -660,6 +661,7 @@ class PositionTextParser:
             if is_new_clause:
                 in_edu_continuation = False
                 in_kpss_sublines = False
+                just_saw_kpss_type_subline = False
 
             # A5: Exclude Görev Tanımı / Görevler from conditions
             if (
@@ -733,6 +735,7 @@ class PositionTextParser:
 
                     if "kpss" in norm_line:
                         in_kpss_sublines = True
+                        just_saw_kpss_type_subline = False
                 elif in_kpss_sublines:
                     sub_types = _extract_kpss_types(line)
                     if sub_types:
@@ -742,7 +745,30 @@ class PositionTextParser:
                         if parsed.kpss_type is None and parsed.kpss_types:
                             parsed.kpss_type = parsed.kpss_types[0]
                             parsed.field_statuses["kpss_type"] = FieldStatus.VERIFIED.value
+                        if not parsed.has_weighted_kpss_formula and parsed.kpss_min_score is None:
+                            inline_m = re.search(r"\bP\d{1,2}\s+(\d{2}(?:[.,]\d{1,2})?)\b", line, re.IGNORECASE)
+                            if inline_m:
+                                s_val = float(inline_m.group(1).replace(",", "."))
+                                if 45.0 <= s_val <= 99.0:
+                                    parsed.kpss_min_score = s_val
+                                    parsed.field_statuses["kpss_min_score"] = FieldStatus.VERIFIED.value
                         line_categorized = True
+                        just_saw_kpss_type_subline = True
+                    elif (
+                        just_saw_kpss_type_subline
+                        and not parsed.has_weighted_kpss_formula
+                        and parsed.kpss_min_score is None
+                    ):
+                        standalone_score = re.match(r"^\s*(\d{2}(?:[.,]\d{1,2})?)\s*$", line)
+                        if standalone_score:
+                            s_val = float(standalone_score.group(1).replace(",", "."))
+                            if 45.0 <= s_val <= 99.0:
+                                parsed.kpss_min_score = s_val
+                                parsed.field_statuses["kpss_min_score"] = FieldStatus.VERIFIED.value
+                                line_categorized = True
+                        just_saw_kpss_type_subline = False
+                    else:
+                        just_saw_kpss_type_subline = False
 
             # KPSS min score check (prefix, postfix, word-paren "seksen (80)", "X puandan az olmamak üzere", and "Asgari KPSS Puanı: 70")
             # Guard: never extract KPSS min score from YDS/YÖKDİL/ALES-only lines without KPSS mention

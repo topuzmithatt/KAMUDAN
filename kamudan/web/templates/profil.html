@@ -230,6 +230,22 @@
             <input id="prof-weight" type="number" class="input tabular" min="35" max="200" placeholder="72">
           </div>
         </div>
+
+        <div>
+          <label class="field-label" for="prof-disabled">Engelli Statüsü (EKPSS / Engelli Kontenjanı)</label>
+          <select id="prof-disabled" class="select">
+            <option value="false">Hayır (Varsayılan)</option>
+            <option value="true">Evet (Engelli raporum var)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="field-label" for="prof-ex-convict">Eski Hükümlü / TMY Statüsü</label>
+          <select id="prof-ex-convict" class="select">
+            <option value="false">Hayır (Varsayılan)</option>
+            <option value="true">Evet (Eski hükümlü / TMY belgem var)</option>
+          </select>
+        </div>
       </div>
 
       <!-- Ehliyet -->
@@ -530,6 +546,8 @@ function loadProfileIntoForm(prof) {
   if (prof.is_formal_student !== null && prof.is_formal_student !== undefined) document.getElementById("prof-student").value = String(prof.is_formal_student);
   if (prof.height_cm != null) document.getElementById("prof-height").value = prof.height_cm;
   if (prof.weight_kg != null) document.getElementById("prof-weight").value = prof.weight_kg;
+  document.getElementById("prof-disabled").value = prof.is_disabled === true ? "true" : "false";
+  document.getElementById("prof-ex-convict").value = prof.is_ex_convict === true ? "true" : "false";
 
   if (Array.isArray(prof.driver_licenses)) {
     if (prof.driver_licenses.length === 0) {
@@ -617,6 +635,8 @@ function buildPayloadFromForm() {
     height_cm: optInt("prof-height"),
     weight_kg: optInt("prof-weight"),
     certificates: certificates,
+    is_disabled: document.getElementById("prof-disabled").value === "true",
+    is_ex_convict: document.getElementById("prof-ex-convict").value === "true",
     keyword_filters: {
       prefer: state.prefer,
       exclude: state.exclude,
@@ -754,3 +774,4 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 {% endblock %}
+

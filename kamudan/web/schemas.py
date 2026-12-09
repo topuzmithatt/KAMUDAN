@@ -40,6 +40,8 @@ class ProfilePayload(BaseModel):
     height_cm: int | None = Field(default=None, ge=120, le=230)
     weight_kg: int | None = Field(default=None, ge=35, le=200)
     certificates: list[str] | None = None
+    is_disabled: bool = False
+    is_ex_convict: bool = False
     keyword_filters: KeywordFiltersInput | None = None
 
 

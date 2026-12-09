@@ -626,6 +626,7 @@ def run_sbb_fetch(
                     "page_count": pdf_res.page_count,
                     "char_count": pdf_res.char_count,
                     "is_scanned_or_empty": pdf_res.is_scanned_or_empty,
+                    "ocr_used": bool(getattr(pdf_res, "ocr_used", False)),
                 }
             )
 

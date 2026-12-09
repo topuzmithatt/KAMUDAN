@@ -388,6 +388,8 @@ def build_profile_from_payload(
         height_cm=_opt_int("height_cm"),
         weight_kg=_opt_int("weight_kg"),
         certificates=certificates,
+        is_disabled=bool(payload.get("is_disabled", False)),
+        is_ex_convict=bool(payload.get("is_ex_convict", False)),
     )
 
 
@@ -437,9 +439,12 @@ def serialize_profile(
         "height_cm": profile.height_cm,
         "weight_kg": profile.weight_kg,
         "certificates": profile.certificates,
+        "is_disabled": bool(getattr(profile, "is_disabled", False)),
+        "is_ex_convict": bool(getattr(profile, "is_ex_convict", False)),
         "keyword_filters": {
             "exclude": list(kw.get("exclude") or []),
             "prefer": list(kw.get("prefer") or []),
         },
         "updated_at": profile.updated_at,
     }
+

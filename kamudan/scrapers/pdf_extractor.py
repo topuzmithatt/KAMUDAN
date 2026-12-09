@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 MIN_MEANINGFUL_CHARS = 80
 
 _PAGE_NUM_LINE_RE = re.compile(
-    r"^\s*(?:sayfa\s*\d+\s*(?:/|of)\s*\d+|\d+\s*/\s*\d+|[-–—]\s*\d+\s*[-–—]|\d{1,3})\s*$",
+    r"^\s*(?:sayfa\s*\d+\s*(?:/|of)\s*\d+|\d+\s*/\s*\d+|[-–—]\s*\d+\s*[-–—])\s*$",
     re.IGNORECASE,
 )
 _MULTI_SPACE_RE = re.compile(r"[ \t\u00a0]+")
@@ -111,6 +111,7 @@ class PdfExtractionResult:
     is_scanned_or_empty: bool
     error: str | None = None
     tables: list[ExtractedPdfTable] = field(default_factory=list)
+    ocr_used: bool = False
 
 
 def _clean_cell(val: str | None) -> str:
@@ -405,8 +406,12 @@ def clean_extracted_pdf_text(raw_text: str) -> str:
     return joined
 
 
-def extract_pdf_text(source: bytes | Path | str, extract_tables: bool = True) -> PdfExtractionResult:
-    """Extract clean UTF-8 Turkish text and structured tables from PDF bytes or path."""
+def extract_pdf_text(
+    source: bytes | Path | str,
+    extract_tables: bool = True,
+    enable_ocr: bool = True,
+) -> PdfExtractionResult:
+    """Extract clean UTF-8 Turkish text and structured tables (with automatic OCR fallback) from PDF."""
     try:
         if isinstance(source, (Path, str)):
             raw_bytes = Path(source).read_bytes()
@@ -455,7 +460,26 @@ def extract_pdf_text(source: bytes | Path | str, extract_tables: bool = True) ->
         cleaned = clean_extracted_pdf_text("\n\n".join(pages_text))
         meaningful_chars = len(re.sub(r"\s+", "", cleaned))
         is_scanned = meaningful_chars < MIN_MEANINGFUL_CHARS
-        tables = extract_pdf_tables(raw_bytes) if (extract_tables and not is_scanned) else []
+        ocr_used = False
+
+        if is_scanned and enable_ocr and len(reader.pages) > 0:
+            from kamudan.scrapers.pdf_ocr import ocr_pdf_bytes
+
+            ocr_raw, _backend = ocr_pdf_bytes(raw_bytes)
+            if ocr_raw.strip():
+                ocr_cleaned = clean_extracted_pdf_text(ocr_raw)
+                ocr_meaningful = len(re.sub(r"\s+", "", ocr_cleaned))
+                if ocr_meaningful >= MIN_MEANINGFUL_CHARS:
+                    cleaned = ocr_cleaned
+                    meaningful_chars = ocr_meaningful
+                    is_scanned = False
+                    ocr_used = True
+
+        tables = (
+            extract_pdf_tables(raw_bytes)
+            if (extract_tables and not is_scanned and not ocr_used)
+            else []
+        )
 
         return PdfExtractionResult(
             text=cleaned,
@@ -464,6 +488,7 @@ def extract_pdf_text(source: bytes | Path | str, extract_tables: bool = True) ->
             is_scanned_or_empty=is_scanned,
             error=None,
             tables=tables,
+            ocr_used=ocr_used,
         )
     except Exception as exc:
         logger.warning("PDF ayrıştırma hatası: %s", type(exc).__name__)

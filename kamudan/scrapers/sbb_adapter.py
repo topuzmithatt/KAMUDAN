@@ -1219,6 +1219,7 @@ class SbbAdapter:
             "char_count": pdf_result.char_count if pdf_result else 0,
             "metadata_only": pdf_result is None,
             "is_scanned_or_empty": bool(pdf_result.is_scanned_or_empty) if pdf_result is not None else False,
+            "ocr_used": bool(getattr(pdf_result, "ocr_used", False)) if pdf_result is not None else False,
         }
         raw_json_str = json.dumps(raw_meta, ensure_ascii=False)
 

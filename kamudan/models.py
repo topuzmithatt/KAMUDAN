@@ -138,6 +138,8 @@ class Profile:
     height_cm: int | None = None  # None=belirtilmedi, e.g. 175
     weight_kg: int | None = None  # None=belirtilmedi, e.g. 72
     certificates: list[str] | None = None  # None=belirtilmedi, []=yok, ['meb_bilgisayar', 'ozel_guvenlik_silahli', ...]
+    is_disabled: bool = False  # Varsayılan False (engelli değil)
+    is_ex_convict: bool = False  # Varsayılan False (eski hükümlü / TMY değil)
 
     def __post_init__(self) -> None:
         if not self.kpss_records and self.kpss_year is not None:

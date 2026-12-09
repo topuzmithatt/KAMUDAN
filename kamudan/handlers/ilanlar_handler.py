@@ -325,6 +325,8 @@ def _format_matched_fields(res: MatchResult, pos: JobPosition | None = None) -> 
         "formal_student": "Örgün Öğrenci Şartı",
         "height_weight": "Boy / Kilo Şartı",
         "certificates": "Özel Belge / Sertifika",
+        "disabled_quota": "Engelli Kontenjanı",
+        "ex_convict_quota": "Eski Hükümlü / TMY Kontenjanı",
     }
     items = []
     for f in res.matched_fields:
@@ -919,6 +921,10 @@ def _format_unverified_conflicted_fields(res: MatchResult) -> str:
             unv_conf.append("Uyumsuz: Boy / Kilo Şartı")
         elif f == "certificates":
             unv_conf.append("Uyumsuz: Özel Belge / Sertifika Eksik")
+        elif f == "disabled_quota":
+            unv_conf.append("Uyumsuz: Engelli Kontenjanı")
+        elif f == "ex_convict_quota":
+            unv_conf.append("Uyumsuz: Eski Hükümlü / TMY Kontenjanı")
         else:
             unv_conf.append(f"Uyumsuz: {f}")
 

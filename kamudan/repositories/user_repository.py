@@ -252,6 +252,8 @@ class UserRepository:
                 height_cm=extra_blob.get("height_cm"),
                 weight_kg=extra_blob.get("weight_kg"),
                 certificates=extra_blob.get("certificates"),
+                is_disabled=bool(extra_blob.get("is_disabled", False)),
+                is_ex_convict=bool(extra_blob.get("is_ex_convict", False)),
             )
 
     def list_registered_users_summary(self) -> list[dict[str, Any]]:
@@ -307,6 +309,8 @@ class UserRepository:
                 "height_cm": profile.height_cm,
                 "weight_kg": profile.weight_kg,
                 "certificates": profile.certificates,
+                "is_disabled": bool(getattr(profile, "is_disabled", False)),
+                "is_ex_convict": bool(getattr(profile, "is_ex_convict", False)),
             }
             extra_json_str = (
                 json.dumps(extra_payload, ensure_ascii=False)
