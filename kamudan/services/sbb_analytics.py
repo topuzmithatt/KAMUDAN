@@ -348,14 +348,21 @@ def get_institution_history(
                 kpss_types[p.kpss_type.upper()] += 1
 
         if j.is_active:
+            from kamudan.handlers.ilanlar_handler import get_upcoming_start_info
+
+            upcoming = get_upcoming_start_info(j.application_start)
             active_list.append(
                 {
+                    "job_id": j.id,
                     "title": j.title,
                     "institution": inst_clean,
                     "deadline": str(j.application_end or "")[:10] or "Belirtilmemiş",
                     "positions_count": len(j.positions),
                     "source": j.source,
                     "url": j.source_url or j.link or "",
+                    "is_upcoming": upcoming is not None,
+                    "start_badge_text": upcoming["badge_text"] if upcoming else "",
+                    "start_detail_text": upcoming["detail_text"] if upcoming else "",
                 }
             )
         else:
@@ -537,7 +544,14 @@ def format_institution_history_report(history: dict[str, Any], telegram: bool = 
         lines.append("\n🟢 Şu An Aktif İlanlar:")
         for aj in history["active_jobs"][:5]:
             url_part = f" — {aj['url']}" if aj.get("url") and not telegram else ""
-            lines.append(f"  • {aj['title'][:58]} (Son: {aj['deadline']}, {aj['positions_count']} pozisyon){url_part}")
+            start_part = (
+                f"⏳ {aj['start_badge_text']}, "
+                if aj.get("is_upcoming") and aj.get("start_badge_text")
+                else ""
+            )
+            lines.append(
+                f"  • {aj['title'][:58]} ({start_part}Son: {aj['deadline']}, {aj['positions_count']} pozisyon){url_part}"
+            )
 
     if history.get("recent_archive"):
         lines.append("\n📚 Son Arşiv İlanları:")

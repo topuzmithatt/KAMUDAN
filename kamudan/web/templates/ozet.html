@@ -146,6 +146,15 @@
                 <div class="job-row-top">
                   <span class="badge badge-uncertain">Yakın Fırsat</span>
                   <span class="badge">{{ item.source_label }}</span>
+                  {% if item.is_upcoming %}
+                    <span class="city-popover-wrap">
+                      <button type="button" class="badge badge-uncertain badge-trigger" aria-expanded="false">{{ item.start_badge_text }}</button>
+                      <span class="city-popover" role="tooltip">
+                        <span class="city-popover-title">Başvurular Henüz Başlamadı</span>
+                        <span class="city-popover-list">{{ item.start_detail_text }}</span>
+                      </span>
+                    </span>
+                  {% endif %}
                 </div>
                 <h3 class="job-row-title">{{ item.title }}</h3>
                 <div class="job-row-inst">{{ item.institution }}</div>

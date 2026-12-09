@@ -1365,12 +1365,19 @@ def format_position_detail(
         uncontrolled_str = "ilan metninde tespit edilmedi."
 
     card_title = clean_display_title(pos.advertisement_title or pos.title)
+    upcoming = get_upcoming_start_info(job.application_start)
+    start_line = (
+        f"⏳ <b>Başlangıç:</b> {html.escape(upcoming['detail_text'])} (Henüz başlamadı)\n"
+        if upcoming
+        else ""
+    )
 
     detail_msg = (
         "🔍 <b>POZİSYON DETAYI</b>\n\n"
         f"📌 <b>{html.escape(card_title)}</b>\n"
         f"{ilan_no_line}"
         f"🏢 <b>Kurum:</b> {html.escape(inst_str)}\n"
+        f"{start_line}"
         f"📅 <b>Son Başvuru:</b> {html.escape(end_str)}\n"
         f"📍 <b>İl:</b> {html.escape(city_str)} · 👥 <b>Kontenjan:</b> {html.escape(quota_str)}\n"
         f"{links_section}\n\n"

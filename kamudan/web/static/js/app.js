@@ -360,9 +360,12 @@
 
     let html =
       '<div style="margin-bottom:14px;">' +
-      '<div style="font-size:12.5px;color:var(--text-muted);margin-bottom:4px;">' +
-      esc(job.source_label) +
-      (job.ilan_no ? ' · <span class="mono">' + esc(job.ilan_no) + "</span>" : "") +
+      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--text-muted);margin-bottom:4px;">' +
+      "<span>" + esc(job.source_label) +
+      (job.ilan_no ? ' · <span class="mono">' + esc(job.ilan_no) + "</span>" : "") + "</span>" +
+      (job.is_upcoming
+        ? '<span class="badge badge-uncertain">' + esc(job.start_badge_text) + " · Henüz Başlamadı</span>"
+        : "") +
       "</div>" +
       '<h2 style="margin:0 0 6px;font-size:17px;">' +
       esc(job.institution) +

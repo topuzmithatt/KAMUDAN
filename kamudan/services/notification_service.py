@@ -25,6 +25,7 @@ from kamudan.handlers.ilanlar_handler import (
     clean_display_title,
     extract_job_links_and_meta,
     format_turkish_date,
+    get_upcoming_start_info,
     is_sbb_job,
     matches_any_keyword,
 )
@@ -286,6 +287,9 @@ def format_notification_message(
         meta_bits.append(f"📍 {html.escape(short_city)}")
     if pos.quota is not None:
         meta_bits.append(f"👥 {pos.quota}")
+    upcoming = get_upcoming_start_info(job.application_start)
+    if upcoming:
+        meta_bits.append(f"⏳ {html.escape(upcoming['badge_text'])}")
     meta_bits.append(f"📅 {html.escape(short_deadline)}")
     if is_nokpss:
         meta_bits.append("KPSS'siz")

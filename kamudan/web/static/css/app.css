@@ -737,6 +737,10 @@ a:hover {
   border-radius: var(--radius-md);
 }
 
+.tracker-table-wrap {
+  overflow: visible;
+}
+
 .data-table {
   width: 100%;
   border-collapse: collapse;

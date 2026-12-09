@@ -29,7 +29,7 @@
 
   <div id="tracker-region">
     {% if tracked_items %}
-      <div class="data-table-wrap">
+      <div class="data-table-wrap tracker-table-wrap">
         <table class="data-table tracker-table">
           <thead>
             <tr>
@@ -63,9 +63,18 @@
                   </div>
                 </td>
                 <td class="trk-cell-status">
-                  <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
                     {% if item.is_saved %}<span class="badge badge-accent">Kaydedildi</span>{% endif %}
                     {% if item.is_applied %}<span class="badge badge-matched">Başvuruldu</span>{% endif %}
+                    {% if item.is_upcoming %}
+                      <span class="city-popover-wrap">
+                        <button type="button" class="badge badge-uncertain badge-trigger" aria-expanded="false">{{ item.start_badge_text }}</button>
+                        <span class="city-popover" role="tooltip">
+                          <span class="city-popover-title">Başvurular Henüz Başlamadı</span>
+                          <span class="city-popover-list">{{ item.start_detail_text }}</span>
+                        </span>
+                      </span>
+                    {% endif %}
                   </div>
                 </td>
                 <td class="trk-cell-deadline tabular" data-label="Son Başvuru:">
@@ -149,9 +158,10 @@ document.addEventListener("DOMContentLoaded", function () {
             "<tr>" +
             '<td class="trk-cell-main"><div style="font-weight:600;"><a href="/ilan/' + it.job_id + '?pos=' + encodeURIComponent(it.action_key || "") + '">' + window.Kamudan.esc(it.title) + "</a></div>" +
             '<div style="font-size:12.5px;color:var(--text-secondary);">' + window.Kamudan.esc(it.institution) + " · " + window.Kamudan.renderCityHtml(it) + "</div></td>" +
-            '<td class="trk-cell-status"><div style="display:flex;gap:4px;flex-wrap:wrap;">' +
+            '<td class="trk-cell-status"><div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">' +
             (isSaved ? '<span class="badge badge-accent">Kaydedildi</span>' : "") +
             (isApplied ? '<span class="badge badge-matched">Başvuruldu</span>' : "") +
+            (it.is_upcoming ? " " + window.Kamudan.renderUpcomingBadgeHtml(it) : "") +
             "</div></td>" +
             '<td class="trk-cell-deadline tabular" data-label="Son Başvuru:"><span class="deadline-pill' + (it.is_urgent ? " urgent" : "") + '">' + window.Kamudan.esc(it.deadline_short) + "</span></td>" +
             '<td class="trk-cell-note"><div class="note-input-row">' +
@@ -168,7 +178,7 @@ document.addEventListener("DOMContentLoaded", function () {
         .join("");
 
       document.getElementById("tracker-region").innerHTML =
-        '<div class="data-table-wrap"><table class="data-table tracker-table"><thead><tr><th>İlan / Pozisyon</th><th>Durum</th><th>Son Başvuru</th><th>Kişisel Not</th><th style="text-align:right;">İşlemler</th></tr></thead><tbody>' +
+        '<div class="data-table-wrap tracker-table-wrap"><table class="data-table tracker-table"><thead><tr><th>İlan / Pozisyon</th><th>Durum</th><th>Son Başvuru</th><th>Kişisel Not</th><th style="text-align:right;">İşlemler</th></tr></thead><tbody>' +
         rows +
         "</tbody></table></div>";
 

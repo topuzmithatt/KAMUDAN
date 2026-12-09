@@ -124,7 +124,24 @@
             <tbody>
               {% for aj in history.active_jobs %}
                 <tr>
-                  <td>{{ aj.title }}</td>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      {% if aj.job_id %}
+                        <a href="/ilan/{{ aj.job_id }}">{{ aj.title }}</a>
+                      {% else %}
+                        <span>{{ aj.title }}</span>
+                      {% endif %}
+                      {% if aj.is_upcoming %}
+                        <span class="city-popover-wrap">
+                          <button type="button" class="badge badge-uncertain badge-trigger" aria-expanded="false">{{ aj.start_badge_text }}</button>
+                          <span class="city-popover" role="tooltip">
+                            <span class="city-popover-title">Başvurular Henüz Başlamadı</span>
+                            <span class="city-popover-list">{{ aj.start_detail_text }}</span>
+                          </span>
+                        </span>
+                      {% endif %}
+                    </div>
+                  </td>
                   <td class="tabular">{{ aj.deadline }}</td>
                   <td class="tabular" style="text-align:right;">{{ aj.positions_count }}</td>
                 </tr>
@@ -170,3 +187,4 @@
   {% endif %}
 </div>
 {% endblock %}
+

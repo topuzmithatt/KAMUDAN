@@ -498,3 +498,20 @@ def test_upcoming_start_badge_and_countdown(web_env):
     detail_html = client.get(f"/ilan/{up_job.id}").text
     assert "Henüz Başlamadı" in detail_html
     assert "5 gün sonra başlıyor" in detail_html
+
+    # /kurum & /ozet parity
+    kurum_html = client.get("/kurum/HSK%20TEST").text
+    assert items[0]["start_badge_text"] in kurum_html
+    assert "Başvurular Henüz Başlamadı" in kurum_html
+    ozet_html = client.get("/ozet").text
+    assert items[0]["start_badge_text"] in ozet_html
+
+    # /takvim parity (save position as authenticated user)
+    uid = 777012
+    UserRepository(db).get_or_create_user(uid)
+    code = WebLinkRepository(db).create_code_for_telegram(uid)["code"]
+    client.post("/api/auth/telegram/verify", json={"code": code})
+    client.post("/api/positions/kk-upcoming:p1/action", json={"action": "save"})
+    takvim_html = client.get("/takvim").text
+    assert items[0]["start_badge_text"] in takvim_html
+    assert "Başvurular Henüz Başlamadı" in takvim_html
