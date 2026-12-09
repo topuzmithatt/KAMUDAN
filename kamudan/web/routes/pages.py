@@ -12,6 +12,7 @@ from fastapi.templating import Jinja2Templates
 from kamudan.repositories.user_extras_repository import UserExtrasRepository
 from kamudan.repositories.user_repository import UserRepository
 from kamudan.services.city_service import CityService
+from kamudan.services.notification_service import NotificationRepository
 from kamudan.web.deps import (
     get_current_user_id,
     get_db_path,
@@ -118,3 +119,22 @@ def page_ilan_detay(request: Request, job_id: int) -> HTMLResponse:
         raise HTTPException(status_code=404, detail="İlan bulunamadı.")
     ctx["job"] = job
     return templates.TemplateResponse(request, "ilan_detay.html", ctx)
+
+
+@router.get("/profil", response_class=HTMLResponse)
+def page_profil(request: Request) -> HTMLResponse:
+    ctx = _base_context(request, "profil")
+    db_path = get_db_path(request)
+    notif_settings = None
+    if ctx["user_id"] is not None:
+        try:
+            notif_settings = NotificationRepository(str(db_path)).get_settings(ctx["user_id"])
+        except Exception:
+            notif_settings = None
+    ctx.update(
+        {
+            "provinces": CityService().all_provinces,
+            "notif_settings": notif_settings,
+        }
+    )
+    return templates.TemplateResponse(request, "profil.html", ctx)

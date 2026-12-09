@@ -1,0 +1,756 @@
+{% extends "base.html" %}
+
+{% block title %}Profilim — KAMUDAN{% endblock %}
+
+{% block content %}
+<div class="page-narrow">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Profil Oluşturma ve Düzenleme</h1>
+      <p class="page-subtitle">
+        {% if current_user %}
+          Telegram hesabınızla bağlı — yaptığınız tüm değişiklikler Telegram botuyla anında senkronize edilir.
+        {% else %}
+          Kayıt gerekmez: profiliniz tarayıcınızda saklanır ve ilanlar anında değerlendirilir. Dilerseniz daha sonra Telegram hesabınıza aktarabilirsiniz.
+        {% endif %}
+      </p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="/" class="btn btn-subtle btn-sm">&larr; İlanlara Dön</a>
+    </div>
+  </div>
+
+  <div id="profile-feedback" class="notice-bar" style="display:none;"></div>
+
+  <form id="profile-form" onsubmit="event.preventDefault();saveProfileForm();">
+    <!-- 1. Eğitim & ÖSYM Nitelik Kodu -->
+    <section class="form-section">
+      <h2 class="form-section-title">1. Eğitim Düzeyi ve Bölüm / Nitelik Kodu</h2>
+      <p class="form-section-desc">
+        Resmî ÖSYM nitelik tablosundan (998 kod) bölümünüzü seçin. Listede olmayan bir bölüm için kod uydurulmaz; ilgili ilanlar dürüst biçimde doğrulanamayan olarak işaretlenir.
+      </p>
+
+      <div class="form-grid">
+        <div>
+          <label class="field-label" for="prof-edu-level">Eğitim Düzeyi</label>
+          <select id="prof-edu-level" class="select">
+            <option value="ortaogretim">Ortaöğretim (Lise)</option>
+            <option value="onlisans">Ön lisans</option>
+            <option value="lisans" selected>Lisans</option>
+            <option value="yuksek_lisans">Yüksek lisans</option>
+            <option value="doktora">Doktora</option>
+          </select>
+        </div>
+
+        <div id="hs-type-wrap" style="display:none;">
+          <label class="field-label" for="prof-hs-type">Lise Türü</label>
+          <select id="prof-hs-type" class="select">
+            <option value="duz">Düz / Anadolu / Fen Lisesi (2001)</option>
+            <option value="meslek">Mesleki ve Teknik Lise</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;">
+        <label class="field-label" for="qual-search-input">Bölüm / Program veya Nitelik Kodu Ara</label>
+        <input
+          id="qual-search-input"
+          type="search"
+          class="input"
+          placeholder="Örn: Bilgisayar Programcılığı, Hukuk, Hemşirelik veya 3249..."
+          autocomplete="off"
+        >
+        <div id="qual-autocomplete" class="autocomplete-list" style="display:none;"></div>
+        <div class="field-hint">Listeden tıklayarak birden fazla bölüm veya nitelik kodu ekleyebilirsiniz.</div>
+      </div>
+
+      <div style="margin-top:10px;">
+        <div class="field-label">Seçili Bölümler ve Nitelik Kodları</div>
+        <div id="selected-programs-chips" class="chip-list"></div>
+      </div>
+
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-default);">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13.5px;">
+          <input type="checkbox" id="prof-allow-general" checked>
+          <span><strong>Genel ilanlara izin ver</strong> (2001 / 3001 / 4001 — herhangi bir bölümden mezun arayan ilanlar)</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- 2. KPSS Kayıtları -->
+    <section class="form-section">
+      <h2 class="form-section-title">2. KPSS Puan Kayıtları</h2>
+      <p class="form-section-desc">
+        Birden fazla KPSS puan türü ekleyebilirsiniz. Puan rehberi:
+        <strong class="mono">P94</strong> Ortaöğretim (Lise) ·
+        <strong class="mono">P93</strong> Ön Lisans ·
+        <strong class="mono">P3</strong> Lisans (B Grubu Genel) ·
+        <strong class="mono">P1 / P4 / P14 / P24 / P48</strong> Lisans A Grubu (Uzman / Müfettiş Yrd.).
+      </p>
+
+      <div style="display:grid;grid-template-columns:110px 1fr 120px auto;gap:8px;align-items:end;" class="kpss-add-row">
+        <div>
+          <label class="field-label" for="kpss-year-input">Sınav Yılı</label>
+          <input id="kpss-year-input" type="number" class="input tabular" min="2000" max="2030" value="2026">
+        </div>
+        <div>
+          <label class="field-label" for="kpss-type-select">Puan Türü</label>
+          <select id="kpss-type-select" class="select">
+            <option value="P3">P3 — Lisans Genel (B Grubu)</option>
+            <option value="P93">P93 — Ön Lisans</option>
+            <option value="P94">P94 — Ortaöğretim (Lise)</option>
+            <option value="P1">P1 — Lisans A Grubu (Mühendislik/Mat)</option>
+            <option value="P4">P4 — Lisans A Grubu (Hukuk)</option>
+            <option value="P14">P14 — Lisans A Grubu (İktisat)</option>
+            <option value="P24">P24 — Lisans A Grubu (İşletme)</option>
+            <option value="P48">P48 — Lisans A Grubu (İİBF/Hukuk/SBF)</option>
+            <option value="P10">P10 — Öğretmenlik</option>
+            <option value="P121">P121 — ÖABT</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="kpss-score-input">Puan</label>
+          <input id="kpss-score-input" type="text" inputmode="decimal" class="input tabular" placeholder="Örn: 82.50">
+        </div>
+        <button type="button" class="btn btn-sm" onclick="addKpssRecord()">Ekle</button>
+      </div>
+
+      <div id="kpss-records-chips" class="chip-list" style="margin-top:10px;"></div>
+    </section>
+
+    <!-- 3. Şehir Tercihleri -->
+    <section class="form-section">
+      <h2 class="form-section-title">3. Şehir Tercihleri</h2>
+      <p class="form-section-desc">Tüm illeri seçebilir veya yalnızca çalışmak istediğiniz illeri belirleyebilirsiniz.</p>
+
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13.5px;margin-bottom:10px;">
+        <input type="checkbox" id="prof-all-cities" checked onchange="toggleCitiesMode()">
+        <span><strong>Tümü (81 İl)</strong></span>
+      </label>
+
+      <div id="specific-cities-wrap" style="display:none;">
+        <div style="display:flex;gap:8px;max-width:420px;">
+          <select id="city-add-select" class="select">
+            <option value="">İl seçin...</option>
+            {% for prov in provinces %}
+              <option value="{{ prov }}">{{ prov }}</option>
+            {% endfor %}
+          </select>
+          <button type="button" class="btn btn-sm" onclick="addSelectedCity()">Ekle</button>
+        </div>
+        <div id="selected-cities-chips" class="chip-list"></div>
+      </div>
+    </section>
+
+    <!-- 4. İsteğe Bağlı Ek Profil Alanları -->
+    <section class="form-section">
+      <h2 class="form-section-title">4. İsteğe Bağlı Ek Şart Filtreleri</h2>
+      <p class="form-section-desc">
+        Doldurduğunuz alanlar eşleştirme motoru tarafından otomatik kontrol edilir (ör. ehliyetiniz yoksa şoför ilanları elenir; YDS puanınız yoksa YDS isteyen ilanlar düşer). Boş bırakılan alanlar eleme yapmaz.
+      </p>
+
+      <div class="form-grid">
+        <div>
+          <label class="field-label" for="prof-birth-year">Doğum Yılı</label>
+          <input id="prof-birth-year" type="number" class="input tabular" min="1950" max="2015" placeholder="Örn: 1998">
+        </div>
+
+        <div>
+          <label class="field-label" for="prof-gender">Cinsiyet</label>
+          <select id="prof-gender" class="select">
+            <option value="">Belirtilmedi</option>
+            <option value="erkek">Erkek</option>
+            <option value="kadin">Kadın</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="field-label" for="prof-has-yds">YDS / YÖKDİL Durumu</label>
+          <select id="prof-has-yds" class="select" onchange="toggleYdsScore()">
+            <option value="">Belirtilmedi</option>
+            <option value="false">YDS / YÖKDİL Puanım Yok</option>
+            <option value="true">YDS / YÖKDİL Puanım Var</option>
+          </select>
+        </div>
+
+        <div id="yds-score-wrap" style="display:none;">
+          <label class="field-label" for="prof-yds-score">YDS / YÖKDİL Puanı</label>
+          <input id="prof-yds-score" type="text" inputmode="decimal" class="input tabular" placeholder="Örn: 75">
+        </div>
+
+        <div>
+          <label class="field-label" for="prof-experience">Mesleki Deneyim (Yıl)</label>
+          <input id="prof-experience" type="number" class="input tabular" min="0" max="45" placeholder="Örn: 2">
+        </div>
+
+        <div>
+          <label class="field-label" for="prof-military">Askerlik Durumu</label>
+          <select id="prof-military" class="select">
+            <option value="">Belirtilmedi</option>
+            <option value="yapildi_muaf">Yapıldı / Muaf</option>
+            <option value="tecilli">Tecilli</option>
+            <option value="yapilmadi">Yapılmadı</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="field-label" for="prof-shift">Vardiyalı / Nöbetli Çalışma</label>
+          <select id="prof-shift" class="select">
+            <option value="">Belirtilmedi</option>
+            <option value="true">Kabul ediyorum</option>
+            <option value="false">İstemiyorum</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="field-label" for="prof-travel">Seyahat / Arazi Çalışması</label>
+          <select id="prof-travel" class="select">
+            <option value="">Belirtilmedi</option>
+            <option value="true">Kabul ediyorum</option>
+            <option value="false">İstemiyorum</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="field-label" for="prof-student">Örgün Öğrenci misiniz?</label>
+          <select id="prof-student" class="select">
+            <option value="">Belirtilmedi</option>
+            <option value="false">Hayır (Mezun / Örgün değil)</option>
+            <option value="true">Evet (Örgün öğrenci)</option>
+          </select>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div>
+            <label class="field-label" for="prof-height">Boy (cm)</label>
+            <input id="prof-height" type="number" class="input tabular" min="120" max="230" placeholder="175">
+          </div>
+          <div>
+            <label class="field-label" for="prof-weight">Kilo (kg)</label>
+            <input id="prof-weight" type="number" class="input tabular" min="35" max="200" placeholder="72">
+          </div>
+        </div>
+      </div>
+
+      <!-- Ehliyet -->
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-default);">
+        <label class="field-label" for="prof-dl-mode">Sürücü Belgesi (Ehliyet)</label>
+        <select id="prof-dl-mode" class="select" style="max-width:300px;" onchange="toggleDlClasses()">
+          <option value="unset">Belirtilmedi</option>
+          <option value="none">Ehliyetim Yok</option>
+          <option value="has">Ehliyetim Var (Sınıfları Seç)</option>
+        </select>
+        <div id="dl-classes-wrap" style="display:none;margin-top:8px;" class="chip-list">
+          {% for cls in ['A1', 'A2', 'A', 'B', 'BE', 'C', 'CE', 'D', 'DE'] %}
+            <label class="chip" style="cursor:pointer;">
+              <input type="checkbox" class="js-dl-cb" value="{{ cls }}">
+              <span class="mono">{{ cls }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Sertifikalar -->
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-default);">
+        <label class="field-label" for="prof-cert-mode">Özel Belge ve Sertifikalar</label>
+        <select id="prof-cert-mode" class="select" style="max-width:300px;" onchange="toggleCerts()">
+          <option value="unset">Belirtilmedi</option>
+          <option value="none">Özel Sertifikam Yok</option>
+          <option value="has">Sertifikalarım Var</option>
+        </select>
+        <div id="certs-wrap" style="display:none;margin-top:8px;flex-direction:column;gap:6px;">
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+            <input type="checkbox" class="js-cert-cb" value="meb_bilgisayar">
+            <span>MEB Onaylı Bilgisayar / Daktilo Sertifikası</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+            <input type="checkbox" class="js-cert-cb" value="ozel_guvenlik_silahli">
+            <span>Silahlı Özel Güvenlik Kimlik Kartı (5188)</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+            <input type="checkbox" class="js-cert-cb" value="ozel_guvenlik_silahsiz">
+            <span>Silahsız Özel Güvenlik Kimlik Kartı (5188)</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+            <input type="checkbox" class="js-cert-cb" value="src">
+            <span>SRC / Psikoteknik Belgesi</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Kurum / Unvan Takip ve Kara Liste -->
+    <section class="form-section">
+      <h2 class="form-section-title">5. Kurum / Kelime Takibi ve Kara Liste</h2>
+      <p class="form-section-desc">Öncelikli kelimeler eşleşen ilanları üstte gösterir; kara listedeki kelimeler sonuçlardan gizlenir.</p>
+
+      <div class="form-grid">
+        <div>
+          <label class="field-label" for="kw-prefer-input">Öncelikli Takip (Örn: TÜBİTAK, mühendis)</label>
+          <div style="display:flex;gap:6px;">
+            <input id="kw-prefer-input" type="text" class="input" placeholder="Kelime ekle...">
+            <button type="button" class="btn btn-sm" onclick="addKeyword('prefer')">Ekle</button>
+          </div>
+          <div id="kw-prefer-chips" class="chip-list"></div>
+        </div>
+
+        <div>
+          <label class="field-label" for="kw-exclude-input">Kara Liste / Gizle (Örn: şoför, temizlik)</label>
+          <div style="display:flex;gap:6px;">
+            <input id="kw-exclude-input" type="text" class="input" placeholder="Kelime ekle...">
+            <button type="button" class="btn btn-sm" onclick="addKeyword('exclude')">Ekle</button>
+          </div>
+          <div id="kw-exclude-chips" class="chip-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:24px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="submit" class="btn btn-primary">
+          {% if current_user %}Profili Kaydet (Telegram ile Senkron){% else %}Profili Kaydet ve İlanları Gör{% endif %}
+        </button>
+        <a href="/" class="btn btn-subtle">İlan Gezginine Git</a>
+      </div>
+      {% if not current_user %}
+        <button type="button" class="btn btn-danger btn-sm" onclick="clearGuestProfile()">Misafir Profilini Temizle</button>
+      {% endif %}
+    </div>
+  </form>
+
+  <!-- 6. Telegram Bildirim Ayarları (Authenticated Users) -->
+  {% if current_user %}
+    <section class="form-section" id="notification-settings-section">
+      <h2 class="form-section-title">Telegram Bildirim Ayarları</h2>
+      <p class="form-section-desc">
+        Buradaki tercihler Telegram botundaki <code class="mono">/bildirim</code> komutuyla aynı veritabanını kullanır.
+      </p>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="notif-enabled" {% if notif_settings and notif_settings.enabled %}checked{% endif %}>
+          <span>Otomatik yeni ilan bildirimleri açık</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="notif-uncertain" {% if notif_settings and notif_settings.include_uncertain %}checked{% endif %}>
+          <span>Doğrulanamayan (belirsiz) ilanları da bildir</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="notif-deadline" {% if not notif_settings or notif_settings.remind_deadline %}checked{% endif %}>
+          <span>Son 48 saat başvuru hatırlatıcısı</span>
+        </label>
+        <div style="max-width:260px;">
+          <label class="field-label" for="notif-digest">Özet Bülten Sıklığı</label>
+          <select id="notif-digest" class="select">
+            <option value="off" {% if not notif_settings or notif_settings.digest_mode == 'off' %}selected{% endif %}>Kapalı</option>
+            <option value="daily" {% if notif_settings and notif_settings.digest_mode == 'daily' %}selected{% endif %}>Günlük Özet</option>
+            <option value="weekly" {% if notif_settings and notif_settings.digest_mode == 'weekly' %}selected{% endif %}>Haftalık Özet</option>
+          </select>
+        </div>
+        <div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="saveNotificationSettings()">Bildirim Ayarlarını Kaydet</button>
+          <span id="notif-save-msg" style="margin-left:10px;font-size:12.5px;color:var(--badge-match-text);"></span>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const SERVER_PROFILE = {{ (profile | tojson) if profile else 'null' }};
+const IS_AUTHED = {{ 'true' if current_user else 'false' }};
+
+let state = {
+  programs: [],           // [{program_name, code}]
+  kpss_records: [],       // [{kpss_year, kpss_type, kpss_score}]
+  cities: [],             // ["ANKARA", ...]
+  prefer: [],
+  exclude: [],
+};
+
+function renderChips() {
+  const pWrap = document.getElementById("selected-programs-chips");
+  if (pWrap) {
+    if (!state.programs.length) {
+      pWrap.innerHTML = '<span style="font-size:12.5px;color:var(--text-muted);">Henüz bölüm seçilmedi.</span>';
+    } else {
+      pWrap.innerHTML = state.programs
+        .map((p, idx) =>
+          '<span class="chip">' +
+          window.Kamudan.esc(p.program_name) +
+          (p.code ? ' <span class="mono" style="color:var(--text-muted);">(' + window.Kamudan.esc(p.code) + ")</span>" : "") +
+          '<button type="button" aria-label="Kaldır" onclick="removeProgram(' + idx + ')">&times;</button></span>'
+        )
+        .join("");
+    }
+  }
+
+  const kWrap = document.getElementById("kpss-records-chips");
+  if (kWrap) {
+    if (!state.kpss_records.length) {
+      kWrap.innerHTML = '<span style="font-size:12.5px;color:var(--text-muted);">KPSS kaydı eklenmedi (KPSS aranmayan ilanlar yine görünür).</span>';
+    } else {
+      kWrap.innerHTML = state.kpss_records
+        .map((k, idx) =>
+          '<span class="chip tabular">' +
+          window.Kamudan.esc(k.kpss_year) + " " + window.Kamudan.esc(k.kpss_type || "KPSS") +
+          (k.kpss_score != null ? " · <strong>" + window.Kamudan.esc(k.kpss_score) + "</strong>" : "") +
+          '<button type="button" aria-label="Kaldır" onclick="removeKpss(' + idx + ')">&times;</button></span>'
+        )
+        .join("");
+    }
+  }
+
+  const cWrap = document.getElementById("selected-cities-chips");
+  if (cWrap) {
+    cWrap.innerHTML = state.cities
+      .map((c, idx) =>
+        '<span class="chip">' + window.Kamudan.esc(c) +
+        '<button type="button" aria-label="Kaldır" onclick="removeCity(' + idx + ')">&times;</button></span>'
+      )
+      .join("");
+  }
+
+  ["prefer", "exclude"].forEach(function (kind) {
+    const el = document.getElementById("kw-" + kind + "-chips");
+    if (!el) return;
+    el.innerHTML = state[kind]
+      .map((kw, idx) =>
+        '<span class="chip">' + window.Kamudan.esc(kw) +
+        '<button type="button" aria-label="Kaldır" onclick="removeKeyword(\'' + kind + '\',' + idx + ')">&times;</button></span>'
+      )
+      .join("");
+  });
+}
+
+function removeProgram(idx) { state.programs.splice(idx, 1); renderChips(); }
+function removeKpss(idx) { state.kpss_records.splice(idx, 1); renderChips(); }
+function removeCity(idx) { state.cities.splice(idx, 1); renderChips(); }
+function removeKeyword(kind, idx) { state[kind].splice(idx, 1); renderChips(); }
+
+function addKpssRecord() {
+  const yr = parseInt(document.getElementById("kpss-year-input").value, 10);
+  const kType = document.getElementById("kpss-type-select").value;
+  const rawScore = document.getElementById("kpss-score-input").value.trim().replace(",", ".");
+  const score = rawScore === "" ? null : parseFloat(rawScore);
+  if (!yr || yr < 2000 || yr > 2035) return;
+  if (rawScore !== "" && (Number.isNaN(score) || score < 0 || score > 100)) return;
+  state.kpss_records.push({ kpss_year: yr, kpss_type: kType, kpss_score: score });
+  document.getElementById("kpss-score-input").value = "";
+  renderChips();
+}
+
+function addSelectedCity() {
+  const sel = document.getElementById("city-add-select");
+  const val = sel.value;
+  if (val && !state.cities.includes(val)) {
+    state.cities.push(val);
+    renderChips();
+  }
+  sel.value = "";
+}
+
+function addKeyword(kind) {
+  const inp = document.getElementById("kw-" + kind + "-input");
+  const val = (inp.value || "").trim();
+  if (val && !state[kind].includes(val)) {
+    state[kind].push(val);
+    renderChips();
+  }
+  inp.value = "";
+}
+
+function toggleCitiesMode() {
+  const allCb = document.getElementById("prof-all-cities");
+  document.getElementById("specific-cities-wrap").style.display = allCb.checked ? "none" : "block";
+}
+
+function toggleYdsScore() {
+  const v = document.getElementById("prof-has-yds").value;
+  document.getElementById("yds-score-wrap").style.display = v === "true" ? "block" : "none";
+}
+
+function toggleDlClasses() {
+  const v = document.getElementById("prof-dl-mode").value;
+  document.getElementById("dl-classes-wrap").style.display = v === "has" ? "flex" : "none";
+}
+
+function toggleCerts() {
+  const v = document.getElementById("prof-cert-mode").value;
+  document.getElementById("certs-wrap").style.display = v === "has" ? "flex" : "none";
+}
+
+function updateEduVisibility() {
+  const lvl = document.getElementById("prof-edu-level").value;
+  document.getElementById("hs-type-wrap").style.display = lvl === "ortaogretim" ? "block" : "none";
+  const kSel = document.getElementById("kpss-type-select");
+  if (lvl === "ortaogretim") kSel.value = "P94";
+  else if (lvl === "onlisans") kSel.value = "P93";
+  else kSel.value = "P3";
+}
+
+function loadProfileIntoForm(prof) {
+  if (!prof) { renderChips(); return; }
+  document.getElementById("prof-edu-level").value = prof.education_level || "lisans";
+  updateEduVisibility();
+  if (prof.high_school_type) document.getElementById("prof-hs-type").value = prof.high_school_type;
+  document.getElementById("prof-allow-general").checked = prof.allow_general !== false;
+
+  const codeSet = (prof.qualification_codes || []).map((c) => (typeof c === "string" ? c : c.code));
+  state.programs = (prof.programs || []).map((p, i) => ({
+    program_name: typeof p === "string" ? p : p.program_name,
+    code: p.code || codeSet.filter((c) => !["2001", "3001", "4001"].includes(c))[i] || "",
+  }));
+  state.kpss_records = (prof.kpss_records || []).map((k) => ({
+    kpss_year: k.kpss_year,
+    kpss_type: k.kpss_type,
+    kpss_score: k.kpss_score,
+  }));
+
+  const isAll = prof.all_cities !== false && (!prof.cities || !prof.cities.length);
+  document.getElementById("prof-all-cities").checked = isAll;
+  state.cities = isAll ? [] : (prof.cities || []).slice();
+  toggleCitiesMode();
+
+  if (prof.birth_year != null) document.getElementById("prof-birth-year").value = prof.birth_year;
+  if (prof.gender) document.getElementById("prof-gender").value = prof.gender;
+  if (prof.has_yds === true) {
+    document.getElementById("prof-has-yds").value = "true";
+    if (prof.yds_score != null) document.getElementById("prof-yds-score").value = prof.yds_score;
+  } else if (prof.has_yds === false) {
+    document.getElementById("prof-has-yds").value = "false";
+  }
+  toggleYdsScore();
+
+  if (prof.experience_years != null) document.getElementById("prof-experience").value = prof.experience_years;
+  if (prof.military_status) document.getElementById("prof-military").value = prof.military_status;
+  if (prof.accepts_shift !== null && prof.accepts_shift !== undefined) document.getElementById("prof-shift").value = String(prof.accepts_shift);
+  if (prof.accepts_travel !== null && prof.accepts_travel !== undefined) document.getElementById("prof-travel").value = String(prof.accepts_travel);
+  if (prof.is_formal_student !== null && prof.is_formal_student !== undefined) document.getElementById("prof-student").value = String(prof.is_formal_student);
+  if (prof.height_cm != null) document.getElementById("prof-height").value = prof.height_cm;
+  if (prof.weight_kg != null) document.getElementById("prof-weight").value = prof.weight_kg;
+
+  if (Array.isArray(prof.driver_licenses)) {
+    if (prof.driver_licenses.length === 0) {
+      document.getElementById("prof-dl-mode").value = "none";
+    } else {
+      document.getElementById("prof-dl-mode").value = "has";
+      document.querySelectorAll(".js-dl-cb").forEach((cb) => {
+        cb.checked = prof.driver_licenses.includes(cb.value);
+      });
+    }
+  }
+  toggleDlClasses();
+
+  if (Array.isArray(prof.certificates)) {
+    if (prof.certificates.length === 0) {
+      document.getElementById("prof-cert-mode").value = "none";
+    } else {
+      document.getElementById("prof-cert-mode").value = "has";
+      document.querySelectorAll(".js-cert-cb").forEach((cb) => {
+        cb.checked = prof.certificates.includes(cb.value);
+      });
+    }
+  }
+  toggleCerts();
+
+  if (prof.keyword_filters) {
+    state.prefer = (prof.keyword_filters.prefer || []).slice();
+    state.exclude = (prof.keyword_filters.exclude || []).slice();
+  }
+  renderChips();
+}
+
+function buildPayloadFromForm() {
+  const optBool = (id) => {
+    const v = document.getElementById(id).value;
+    if (v === "true") return true;
+    if (v === "false") return false;
+    return null;
+  };
+  const optInt = (id) => {
+    const v = document.getElementById(id).value.trim();
+    return v === "" ? null : parseInt(v, 10);
+  };
+  const optFloat = (id) => {
+    const v = document.getElementById(id).value.trim().replace(",", ".");
+    return v === "" ? null : parseFloat(v);
+  };
+
+  const dlMode = document.getElementById("prof-dl-mode").value;
+  let driver_licenses = null;
+  if (dlMode === "none") driver_licenses = [];
+  else if (dlMode === "has") {
+    driver_licenses = Array.from(document.querySelectorAll(".js-dl-cb:checked")).map((cb) => cb.value);
+  }
+
+  const certMode = document.getElementById("prof-cert-mode").value;
+  let certificates = null;
+  if (certMode === "none") certificates = [];
+  else if (certMode === "has") {
+    certificates = Array.from(document.querySelectorAll(".js-cert-cb:checked")).map((cb) => cb.value);
+  }
+
+  const allCities = document.getElementById("prof-all-cities").checked || !state.cities.length;
+  const hasYds = optBool("prof-has-yds");
+
+  return {
+    education_level: document.getElementById("prof-edu-level").value,
+    high_school_type: document.getElementById("prof-edu-level").value === "ortaogretim" ? document.getElementById("prof-hs-type").value : null,
+    allow_general: document.getElementById("prof-allow-general").checked,
+    programs: state.programs.map((p) => ({ program_name: p.program_name, status: "confirmed" })),
+    qualification_codes: state.programs.filter((p) => p.code).map((p) => ({ code: p.code, source_type: "program" })),
+    kpss_records: state.kpss_records,
+    all_cities: allCities,
+    cities: allCities ? [] : state.cities,
+    birth_year: optInt("prof-birth-year"),
+    has_yds: hasYds,
+    yds_score: hasYds === true ? optFloat("prof-yds-score") : null,
+    driver_licenses: driver_licenses,
+    gender: document.getElementById("prof-gender").value || null,
+    experience_years: optInt("prof-experience"),
+    accepts_shift: optBool("prof-shift"),
+    accepts_travel: optBool("prof-travel"),
+    military_status: document.getElementById("prof-military").value || null,
+    is_formal_student: optBool("prof-student"),
+    height_cm: optInt("prof-height"),
+    weight_kg: optInt("prof-weight"),
+    certificates: certificates,
+    keyword_filters: {
+      prefer: state.prefer,
+      exclude: state.exclude,
+    },
+  };
+}
+
+function showFeedback(htmlMsg) {
+  const fb = document.getElementById("profile-feedback");
+  if (!fb) return;
+  fb.innerHTML = '<div class="notice-bar-text">' + htmlMsg + '</div><a href="/" class="btn btn-primary btn-sm">İlanları Gör</a>';
+  fb.style.display = "flex";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function saveProfileForm() {
+  const payload = buildPayloadFromForm();
+  if (IS_AUTHED) {
+    fetch("/api/profile", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+      .then((r) => r.json())
+      .then(() => {
+        showFeedback("<strong>Profiliniz kaydedildi</strong> ve Telegram hesabınızla senkronize edildi.");
+      });
+    return;
+  }
+
+  window.Kamudan.setGuestProfile(payload);
+  fetch("/api/jobs/evaluate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ profile: payload, tab: "matched", page: 1, page_size: 5 }),
+  })
+    .then((r) => r.json())
+    .then((res) => {
+      showFeedback(
+        "<strong>Misafir profiliniz kaydedildi.</strong> Şu an <strong class='tabular'>" +
+          res.counts.matched +
+          " eşleşen</strong> ve <strong class='tabular'>" +
+          res.counts.uncertain +
+          " doğrulanamayan</strong> aktif pozisyon bulundu."
+      );
+    });
+}
+
+function clearGuestProfile() {
+  window.Kamudan.setGuestProfile(null);
+  state = { programs: [], kpss_records: [], cities: [], prefer: [], exclude: [] };
+  document.getElementById("profile-form").reset();
+  renderChips();
+  showFeedback("Misafir profili tarayıcıdan temizlendi.");
+}
+
+function saveNotificationSettings() {
+  const msg = document.getElementById("notif-save-msg");
+  fetch("/api/notifications/settings", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      enabled: document.getElementById("notif-enabled").checked,
+      include_uncertain: document.getElementById("notif-uncertain").checked,
+      remind_deadline: document.getElementById("notif-deadline").checked,
+      digest_mode: document.getElementById("notif-digest").value,
+    }),
+  })
+    .then((r) => r.json())
+    .then(() => {
+      if (msg) {
+        msg.textContent = "Ayarlar kaydedildi.";
+        setTimeout(() => (msg.textContent = ""), 2500);
+      }
+    });
+}
+
+// Live OSYM Qualification Autocomplete
+let qualTimer = null;
+document.addEventListener("DOMContentLoaded", function () {
+  document.getElementById("prof-edu-level").addEventListener("change", updateEduVisibility);
+
+  const qualInput = document.getElementById("qual-search-input");
+  const acBox = document.getElementById("qual-autocomplete");
+
+  qualInput.addEventListener("input", function () {
+    clearTimeout(qualTimer);
+    const q = qualInput.value.trim();
+    if (q.length < 2) {
+      acBox.style.display = "none";
+      acBox.innerHTML = "";
+      return;
+    }
+    const level = document.getElementById("prof-edu-level").value;
+    qualTimer = setTimeout(function () {
+      fetch("/api/qualifications/search?level=" + encodeURIComponent(level) + "&q=" + encodeURIComponent(q) + "&limit=12")
+        .then((r) => r.json())
+        .then((data) => {
+          if (!data.items || !data.items.length) {
+            acBox.innerHTML = '<div style="padding:10px;font-size:12.5px;color:var(--text-muted);">Resmî ÖSYM listesinde eşleşme bulunamadı.</div>';
+            acBox.style.display = "block";
+            return;
+          }
+          acBox.innerHTML = data.items
+            .map((it) =>
+              '<button type="button" class="autocomplete-item" data-name="' +
+              window.Kamudan.esc(it.program_name) +
+              '" data-code="' +
+              window.Kamudan.esc(it.code) +
+              '"><span>' +
+              window.Kamudan.esc(it.program_name) +
+              '</span><span class="badge mono">' +
+              window.Kamudan.esc(it.code) +
+              "</span></button>"
+            )
+            .join("");
+          acBox.style.display = "block";
+          acBox.querySelectorAll(".autocomplete-item").forEach((btn) => {
+            btn.addEventListener("click", function () {
+              const name = btn.dataset.name;
+              const code = btn.dataset.code;
+              if (!state.programs.some((p) => p.program_name === name && p.code === code)) {
+                state.programs.push({ program_name: name, code: code });
+                renderChips();
+              }
+              qualInput.value = "";
+              acBox.style.display = "none";
+            });
+          });
+        });
+    }, 200);
+  });
+
+  loadProfileIntoForm(IS_AUTHED ? SERVER_PROFILE : window.Kamudan.getGuestProfile());
+});
+</script>
+{% endblock %}

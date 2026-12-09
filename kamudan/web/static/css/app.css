@@ -950,6 +950,10 @@ details.accordion .accordion-body {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .kpss-add-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
   .bar-row {
     grid-template-columns: 74px minmax(0, 1fr) 40px;
   }
