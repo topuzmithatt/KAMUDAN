@@ -160,8 +160,28 @@ CREATE INDEX IF NOT EXISTS idx_job_pos_qual_code ON job_position_qualifications(
 def get_db_connection(
     db_path: Path | str | None = None,
     read_only: bool = False,
-) -> Generator[sqlite3.Connection, None, None]:
-    """Provide a SQLite database connection (transactional RW by default, or strict URI mode=ro)."""
+) -> Generator[Any, None, None]:
+    """Provide a database connection (PostgreSQL if DATABASE_URL is set, else SQLite)."""
+    import os
+    db_url = os.getenv("DATABASE_URL", "").strip()
+    if db_url and db_path is None:
+        import psycopg
+        from psycopg.rows import dict_row
+        from kamudan.db_compat import PgConnectionWrapper
+
+        pg_conn = psycopg.connect(db_url, row_factory=dict_row)
+        wrapper = PgConnectionWrapper(pg_conn)
+        try:
+            yield wrapper
+            if not read_only:
+                wrapper.commit()
+        except Exception:
+            wrapper.rollback()
+            raise
+        finally:
+            wrapper.close()
+        return
+
     resolved = resolve_db_path(str(db_path)) if db_path else KAMUDAN_DB
     if read_only:
         if not resolved.exists():

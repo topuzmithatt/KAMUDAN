@@ -1,0 +1,156 @@
+"""PostgreSQL compatibility wrapper mimicking sqlite3.Connection / Cursor semantics."""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Iterable, Sequence
+
+_INSERT_OR_IGNORE_RE = re.compile(r"^\s*INSERT\s+OR\s+IGNORE\s+INTO\s+", re.IGNORECASE)
+_DATETIME_NOW_RE = re.compile(r"datetime\s*\(\s*'now'\s*\)", re.IGNORECASE)
+_PRAGMA_RE = re.compile(r"^\s*PRAGMA\s+", re.IGNORECASE)
+_BEGIN_IMM_RE = re.compile(r"^\s*BEGIN\s+IMMEDIATE\s*;?\s*$", re.IGNORECASE)
+
+
+def _replace_qmarks_outside_quotes(sql: str) -> str:
+    """Replace SQLite `?` placeholders with psycopg `%s` outside single-quoted literals."""
+    out: list[str] = []
+    in_single = False
+    i = 0
+    n = len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch == "'":
+            out.append(ch)
+            if in_single and i + 1 < n and sql[i + 1] == "'":
+                out.append("'")
+                i += 2
+                continue
+            in_single = not in_single
+        elif ch == "?" and not in_single:
+            out.append("%s")
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def translate_sql_for_pg(sql: str) -> tuple[str, bool]:
+    """Translate common SQLite SQL idioms to PostgreSQL.
+
+    Returns (translated_sql, is_noop).
+    """
+    stripped = sql.strip()
+    if not stripped or _PRAGMA_RE.match(stripped):
+        return "", True
+    if _BEGIN_IMM_RE.match(stripped):
+        return "BEGIN", False
+
+    had_insert_or_ignore = bool(_INSERT_OR_IGNORE_RE.match(stripped))
+    if had_insert_or_ignore:
+        stripped = _INSERT_OR_IGNORE_RE.sub("INSERT INTO ", stripped, count=1)
+
+    stripped = _DATETIME_NOW_RE.sub("NOW()::text", stripped)
+    stripped = _replace_qmarks_outside_quotes(stripped)
+
+    if had_insert_or_ignore and "ON CONFLICT" not in stripped.upper():
+        stripped = stripped.rstrip(";") + " ON CONFLICT DO NOTHING"
+
+    return stripped, False
+
+
+class PgCursorWrapper:
+    """Thin wrapper around a psycopg dict_row cursor with sqlite3-like interface."""
+
+    def __init__(self, cur: Any = None, *, lastrowid: int | None = None) -> None:
+        self._cur = cur
+        self.lastrowid = lastrowid
+
+    @property
+    def rowcount(self) -> int:
+        return self._cur.rowcount if self._cur is not None else 0
+
+    def execute(self, sql: str, params: Sequence[Any] = ()) -> "PgCursorWrapper":
+        pg_sql, is_noop = translate_sql_for_pg(sql)
+        if is_noop:
+            self._cur = None
+            return self
+        self._cur.execute(pg_sql, tuple(params) if params else ())
+        return self
+
+    def fetchone(self) -> Any:
+        if self._cur is None:
+            return None
+        return self._cur.fetchone()
+
+    def fetchall(self) -> list[Any]:
+        if self._cur is None:
+            return []
+        return self._cur.fetchall()
+
+    def __iter__(self):
+        if self._cur is None:
+            return iter(())
+        return iter(self._cur)
+
+
+class PgConnectionWrapper:
+    """Wraps a psycopg.Connection to behave like sqlite3.Connection for KAMUDAN."""
+
+    def __init__(self, pg_conn: Any) -> None:
+        self._conn = pg_conn
+
+    def cursor(self) -> PgCursorWrapper:
+        return PgCursorWrapper(self._conn.cursor())
+
+    def execute(self, sql: str, params: Sequence[Any] = ()) -> PgCursorWrapper:
+        pg_sql, is_noop = translate_sql_for_pg(sql)
+        if is_noop:
+            return PgCursorWrapper(None)
+        cur = self._conn.cursor()
+        # Support lastrowid for INSERT ... without RETURNING by appending RETURNING id when safe
+        is_insert = pg_sql.lstrip().upper().startswith("INSERT ")
+        if is_insert and "RETURNING" not in pg_sql.upper():
+            # Only append RETURNING id if table likely has id; fallback cleanly if not
+            try:
+                cur.execute(pg_sql.rstrip(";") + " RETURNING id", tuple(params) if params else ())
+                row = cur.fetchone()
+                last_id = row["id"] if row and "id" in row else None
+                return PgCursorWrapper(cur, lastrowid=last_id)
+            except Exception:
+                self._conn.rollback()
+                cur = self._conn.cursor()
+        cur.execute(pg_sql, tuple(params) if params else ())
+        return PgCursorWrapper(cur)
+
+    def executemany(self, sql: str, seq_of_params: Iterable[Sequence[Any]]) -> PgCursorWrapper:
+        pg_sql, is_noop = translate_sql_for_pg(sql)
+        if is_noop:
+            return PgCursorWrapper(None)
+        cur = self._conn.cursor()
+        cur.executemany(pg_sql, [tuple(p) for p in seq_of_params])
+        return PgCursorWrapper(cur)
+
+    def executescript(self, sql_script: str) -> None:
+        for stmt in sql_script.split(";"):
+            stmt = stmt.strip()
+            if stmt:
+                self.execute(stmt)
+
+    def commit(self) -> None:
+        self._conn.commit()
+
+    def rollback(self) -> None:
+        self._conn.rollback()
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def __enter__(self) -> "PgConnectionWrapper":
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        if exc_type is not None:
+            self.rollback()
+        else:
+            self.commit()
+        self.close()

@@ -57,6 +57,7 @@ def resolve_db_path(raw_path: str | None = None) -> Path:
 
 
 KAMUDAN_DB: Path = resolve_db_path()
+DATABASE_URL: str = os.getenv("DATABASE_URL", "").strip()
 
 # Telegram Configuration
 TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()

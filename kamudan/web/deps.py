@@ -27,7 +27,7 @@ from kamudan.repositories.qualification_repository import QualificationRepositor
 from kamudan.services.city_service import CityService
 
 SESSION_COOKIE_NAME = "kamudan_session"
-SESSION_MAX_AGE_SECONDS = 30 * 24 * 3600  # 30 days
+SESSION_MAX_AGE_SECONDS = 10 * 365 * 24 * 3600  # 10 years (persistent until logout)
 
 
 def get_db_path(request: Request | None = None) -> Path:
@@ -65,6 +65,25 @@ def open_web_db(
       - PRAGMA foreign_keys=ON;
     """
     resolved = resolve_db_path(str(db_path))
+    db_url = os.getenv("DATABASE_URL", "").strip()
+    if db_url and resolved == KAMUDAN_DB:
+        import psycopg
+        from psycopg.rows import dict_row
+        from kamudan.db_compat import PgConnectionWrapper
+
+        pg_conn = psycopg.connect(db_url, row_factory=dict_row)
+        wrapper = PgConnectionWrapper(pg_conn)
+        try:
+            yield wrapper
+            if not read_only:
+                wrapper.commit()
+        except Exception:
+            wrapper.rollback()
+            raise
+        finally:
+            wrapper.close()
+        return
+
     if read_only:
         if not resolved.exists():
             raise FileNotFoundError(f"Veritabanı dosyası bulunamadı: {resolved}")
