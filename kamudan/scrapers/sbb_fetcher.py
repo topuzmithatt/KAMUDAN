@@ -480,3 +480,4 @@ def run_sbb_fetch(
         return 1
     finally:
         fetcher.close()
+

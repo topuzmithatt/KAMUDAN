@@ -13,7 +13,7 @@
 
 - [x] **Milestone 1:** Çevrimdışı önbellek (`data/raw_cache/sbb_20261209-032658/`) + `kamudan/scrapers/pdf_extractor.py`
 - [x] **Milestone 2:** `sbb_fetcher.py`, `sbb_adapter.py`, KK çakışma koruması, CLI/bot entegrasyonu, staging 7 profil doğrulaması
-- [ ] **Milestone 3:** Gerçek SBB fixture'ları, `tests/test_sbb_integration.py`, tam `pytest` %100 yeşil
+- [x] **Milestone 3:** Gerçek SBB fixture'ları, `tests/test_sbb_integration.py`, tam `pytest` %100 yeşil (`264/264`)
 - [ ] **Milestone 4:** Arşiv keşfi, pasif aktarım kilidi, `sbb-analiz`, temizlik ve nihai doğrulama
 
 ---
@@ -58,3 +58,11 @@ Ana sayfa taramasında **146 benzersiz ilan** bulundu (`104` kapsam içi, `42` a
 | 7. Lisans Tarih (KPSS'siz) | 8 | 0 | 6 | 2 | - |
 
 - **Notlar:** Sıfır yalancı pozitif. Çok kadrolu 4/B üniversite ve 8 branşlı Uzman Yardımcısı tabloları kod uydurulmadan dürüst biçimde `BELİRSİZ` (`is_external_reference=True`) bırakılmıştır.
+
+---
+
+## 4. Milestone 3 — Fixture'lar ve Tam Regresyon (`Bölüm A Kapanışı`)
+
+- **Fixture Klasörü:** `tests/fixtures/gercek_sbb/` (toplam 324 KB: `index_sample.html`, `manifest.json`, `ilan_04.pdf` 119 KB, `ilan_06.pdf` 154 KB).
+- **Test Paketi:** `tests/test_sbb_integration.py` (10 entegrasyon testi: gerçek PDF çıkarma, bozuk/taranmış PDF dürüst fallback, Türkçe akademik eleme, yıl devirli tarih aralığı, idempotency, Kariyer Kapısı çapraz kaynak çakışma koruması, pozitif/negatif `MatchingEngine`, CLI dry-run + üretim DB güvenlik duvarı + cooldown + HTTP 403/429 anında durma, bildirim servisinde aktif/pasif SBB kilidi).
+- **Tam `pytest` Sonucu (M3 Kapısı):** **264 / 264 geçti** (`Command exited with code 0`, süre: `3m51s`, `0` hata).

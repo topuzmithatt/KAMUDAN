@@ -121,10 +121,10 @@ _MULTI_ROLE_HINTS_RE = re.compile(
 
 def is_academic_listing(institution: str, title: str, category: str = "") -> bool:
     """Return True if an SBB listing is an out-of-scope academic faculty/researcher ad."""
-    combined = f"{institution} {title} {category}"
-    if "akademik" in category.lower():
+    norm = normalize_tr(f"{institution} {title} {category}")
+    if "akademik" in norm:
         return True
-    return bool(ACADEMIC_FILTER_REGEX.search(combined))
+    return bool(ACADEMIC_FILTER_REGEX.search(norm))
 
 
 def parse_sbb_index_html(
@@ -179,7 +179,7 @@ def parse_sbb_index_html(
                 break
 
         is_acad = is_academic_listing(institution, title, category)
-        is_cancel = bool(CANCELLATION_FILTER_REGEX.match(title))
+        is_cancel = bool(CANCELLATION_FILTER_REGEX.match(normalize_tr(title)))
 
         all_items.append(
             {

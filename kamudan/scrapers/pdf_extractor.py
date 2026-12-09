@@ -123,3 +123,4 @@ def extract_pdf_text(source: bytes | Path | str) -> PdfExtractionResult:
             is_scanned_or_empty=True,
             error=f"{type(exc).__name__}: {exc}",
         )
+
