@@ -100,17 +100,10 @@ a:hover {
 }
 
 .brand-logo {
-  display: inline-block;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-sm);
-  flex-shrink: 0;
-}
-
-.brand-logo {
   display: block;
   height: 28px;
   width: auto;
+  flex-shrink: 0;
 }
 
 .brand-logo-dark {
