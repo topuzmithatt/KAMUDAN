@@ -252,6 +252,20 @@ git merge --no-ff feat/sbb-kamuilan
 - **Yeni Gerçek Küme Fixture'ları (`tests/fixtures/gercek_sbb/`):** `cluster_a_alanya.pdf` (158 KB, 9 pozisyon), `cluster_b_tarim.pdf` (240 KB, 7 branş), `cluster_c_bursa.pdf` (255 KB, 5 belediye pozisyonu).
 - **Tam `pytest` (M8 Kapısı):** **269 passed, 0 failed** (`Command exited with code 0`, `176.77s`).
 
+---
+
+## 12. Milestone 9 — Tüm Aktif SBB İlanlarının Üretim DB'ye (`data/kamudan.sqlite3`) Aktarımı
+
+- **Otomatik Üretim Yedeği:** `data/kamudan.sqlite3.yedek-20261209-044303` (`2785280` bayt)
+- **Aktarım Sonucu (`fetch-sbb --from-cache data/raw_cache/sbb_tam_20261209-040450 --write --db data/kamudan.sqlite3 --allow-production --yes`):**
+  - İşlenen: `58` | **Yeni eklenen SBB ilanı: `28`** | Mükerrer atlanan Kariyer Kapısı çakışması: `30`
+  - Mevcut **53 Kariyer Kapısı ilanı (`201` pozisyon)** tek bir satır bozulmadan korundu.
+- **Üretim DB Önce / Sonra (`cli status`):**
+  - Önce: `53` ilan (`32` aktif), `201` pozisyon, `2785280` bayt
+  - Sonra: **`81` ilan (`60` aktif = `32` KK + `28` SBB), `255` pozisyon (`201` KK + `54` SBB)**, `3342336` bayt, şema `v9`
+- **Üretim DB `sbb-analiz` Özeti:** `28` aktif SBB ilanı / `54` pozisyon | KPSS taban puanı (`n=37`): min `50.0`, ort `67.16`, maks `80.0` | Puan türleri: `P3:25, P93:9, P48:3, P94:3, P1:2, P2:2...` | Salt-okunur `cli explain` doğrulaması temiz.
+
+
 
 
 
