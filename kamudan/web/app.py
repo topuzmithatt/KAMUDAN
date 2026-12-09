@@ -18,7 +18,7 @@ from kamudan.handlers.ilanlar_handler import (
 )
 from kamudan.models import Job
 from kamudan.repositories.job_repository import JobRepository
-from kamudan.services.pdf_server import render_pdf_viewer_html
+from kamudan.services.pdf_server import render_kariyer_kapisi_viewer_html, render_pdf_viewer_html
 from kamudan.web.deps import get_cache_root, get_db_path
 from kamudan.web.routes.api_analytics import router as api_analytics_router
 from kamudan.web.routes.api_jobs import router as api_jobs_router
@@ -31,11 +31,18 @@ TEMPLATES_DIR = WEB_DIR / "templates"
 _MAX_PDF_CACHE_ITEMS = 32
 
 
-def _find_sbb_job(db_path: Path, job_id: int) -> Job | None:
+def _find_job_by_id(db_path: Path, job_id: int) -> Job | None:
     repo = JobRepository(str(db_path))
     for job in repo.list_all_jobs(include_quarantined=False):
-        if job.id == job_id and is_sbb_job(job):
+        if job.id == job_id:
             return job
+    return None
+
+
+def _find_sbb_job(db_path: Path, job_id: int) -> Job | None:
+    job = _find_job_by_id(db_path, job_id)
+    if job is not None and is_sbb_job(job):
+        return job
     return None
 
 
@@ -66,18 +73,25 @@ def create_app(
         return JSONResponse({"status": "ok"})
 
     @application.get("/view/{job_id}", response_class=HTMLResponse, tags=["pdf"])
-    def view_sbb_pdf(request: Request, job_id: int) -> HTMLResponse:
-        """Render responsive PDF.js viewer for a stored SBB job (strict integer lookup)."""
+    def view_official_job(request: Request, job_id: int) -> HTMLResponse:
+        """Render responsive PDF.js viewer (SBB) or official announcement sheet (Kariyer Kapısı)."""
         active_db = get_db_path(request)
-        job = _find_sbb_job(active_db, job_id)
+        job = _find_job_by_id(active_db, job_id)
         if job is None:
             raise HTTPException(status_code=404, detail="İlan bulunamadı.")
         _, basv_u, edev_u, _ = extract_job_links_and_meta(job)
-        html_doc = render_pdf_viewer_html(
-            job=job,
-            pdf_url=f"/pdf/{job_id}.pdf",
-            apply_url=edev_u or basv_u,
-        )
+        eff_apply = (edev_u or basv_u) if job.is_active else None
+        if is_sbb_job(job):
+            html_doc = render_pdf_viewer_html(
+                job=job,
+                pdf_url=f"/pdf/{job_id}.pdf",
+                apply_url=eff_apply,
+            )
+        else:
+            html_doc = render_kariyer_kapisi_viewer_html(
+                job=job,
+                apply_url=eff_apply,
+            )
         return HTMLResponse(
             content=html_doc,
             headers={

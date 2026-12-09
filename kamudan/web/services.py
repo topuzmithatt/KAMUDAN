@@ -72,12 +72,11 @@ def _web_links_for_job(job: Job) -> dict[str, Any]:
     """Return consistent İlan · Başvuru links for Web UI."""
     ilan_url, basvuru_url, edevlet_url, iln_no = extract_job_links_and_meta(job)
     sbb = is_sbb_job(job)
-    if sbb and job.id is not None:
+    if job.id is not None:
         primary_url = f"/view/{job.id}"
-        pdf_download_url = f"/pdf/{job.id}.pdf"
     else:
         primary_url = ilan_url
-        pdf_download_url = None
+    pdf_download_url = f"/pdf/{job.id}.pdf" if (sbb and job.id is not None) else None
     apply_url = edevlet_url or basvuru_url
     return {
         "ilan_url": primary_url,

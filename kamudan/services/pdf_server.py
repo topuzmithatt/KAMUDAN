@@ -24,8 +24,10 @@ from typing import Any
 
 from kamudan.handlers.ilanlar_handler import (
     _pretty_institution,
+    clean_display_title,
     extract_job_links_and_meta,
     fetch_sbb_pdf_bytes,
+    format_turkish_date,
     is_sbb_job,
 )
 from kamudan.models import Job
@@ -36,6 +38,270 @@ logger = logging.getLogger(__name__)
 _MAX_PDF_CACHE_ITEMS = 32
 _VIEW_ROUTE_RE = re.compile(r"^/view/(\d+)/?$")
 _PDF_ROUTE_RE = re.compile(r"^/pdf/(\d+)(?:\.pdf)?/?$")
+
+
+def bbcode_to_safe_html(raw_text: str | None) -> str:
+    """Safely convert Kariyer Kapısı BBCode announcement markup to escaped, readable HTML."""
+    if not raw_text:
+        return ""
+    s = html.escape(str(raw_text).replace("\r\n", "\n").replace("\r", "\n"), quote=False)
+    tag_pairs = (
+        (r"\[b\](.*?)\[/b\]", r"<strong>\1</strong>"),
+        (r"\[i\](.*?)\[/i\]", r"<em>\1</em>"),
+        (r"\[u\](.*?)\[/u\]", r"<u>\1</u>"),
+        (r"\[center\](.*?)\[/center\]", r'<div style="text-align:center;">\1</div>'),
+        (r"\[list(?:=[^\]]*)?\](.*?)\[/list\]", r"<ul>\1</ul>"),
+    )
+    for pat, repl in tag_pairs:
+        s = re.sub(pat, repl, s, flags=re.IGNORECASE | re.DOTALL)
+    s = re.sub(r"\[\*\]([^\n\[<]*)", r"<li>\1</li>", s)
+    s = re.sub(r"\[br\s*/?\]", "<br>", s, flags=re.IGNORECASE)
+    s = re.sub(r"\[/?(?:p|size|color|font|align|justify|left|right|b|i|u|list|center|url)(?:=[^\]]*)?\]", "", s, flags=re.IGNORECASE)
+    lines = s.split("\n")
+    out_lines: list[str] = []
+    for ln in lines:
+        stripped = ln.strip()
+        if not stripped:
+            out_lines.append('<div style="height:8px;"></div>')
+        else:
+            out_lines.append(f"<div>{stripped}</div>")
+    return "\n".join(out_lines)
+
+
+def render_kariyer_kapisi_viewer_html(job: Job, apply_url: str | None = None) -> str:
+    """Render an editorial, responsive full-text viewer for Kariyer Kapısı official announcements."""
+    inst = html.escape(_pretty_institution(job.institution))
+    title = html.escape(clean_display_title(job.title or "Kamu Personeli Alım İlanı"))
+    birim = html.escape(str(job.birim_adi or "").strip())
+    iln_no = html.escape(str(job.ilan_no or "").strip())
+    ilan_turu = html.escape(str(job.ilan_turu or "").strip())
+    start_str = html.escape(format_turkish_date(job.application_start) if job.application_start else "")
+    end_str = html.escape(format_turkish_date(job.application_end) if job.application_end else "Belirtilmemiş")
+
+    guid = (job.source_job_id or "").strip()
+    kk_public = html.escape(f"https://kariyerkapisi.gov.tr/IlanDetay?i={guid}", quote=True)
+    kk_member = html.escape(f"https://kariyerkapisi.gov.tr/Ilanlar/UyeIlanDetay?i={guid}", quote=True)
+
+    raw_preview_text = ""
+    if job.raw_data:
+        try:
+            rm = json.loads(job.raw_data)
+            if isinstance(rm, dict):
+                prev = rm.get("preview") or {}
+                if isinstance(prev, dict) and prev.get("ilanMetni"):
+                    raw_preview_text = str(prev["ilanMetni"])
+                if not birim and isinstance(prev, dict) and prev.get("birimAdi"):
+                    birim = html.escape(str(prev["birimAdi"]).strip())
+                if not iln_no and isinstance(prev, dict) and prev.get("ilN_NO"):
+                    iln_no = html.escape(str(prev["ilN_NO"]).strip())
+        except (json.JSONDecodeError, TypeError):
+            pass
+
+    body_html = bbcode_to_safe_html(raw_preview_text)
+    if not body_html:
+        body_html = '<p style="color:#6B7280;">Ana ilan metni bulunamadı; alt pozisyon şartlarını aşağıda inceleyebilirsiniz.</p>'
+
+    pos_blocks: list[str] = []
+    for idx, p in enumerate(job.positions, 1):
+        p_title = html.escape(clean_display_title(p.advertisement_title or p.title or f"Pozisyon {idx}"))
+        p_city = html.escape(str(p.city or "Belirtilmemiş"))
+        p_quota = str(p.quota) if p.quota is not None else "Belirtilmemiş"
+        if not p.kpss_required or (p.kpss_type is None and p.kpss_year is None):
+            p_kpss = "KPSS Aranmıyor"
+        else:
+            p_kpss = f"{p.kpss_year or ''} {p.kpss_type or 'KPSS'}".strip()
+            if p.kpss_min_score is not None:
+                p_kpss += f" ({p.kpss_min_score}+)"
+
+        p_raw = ""
+        if p.general_conditions:
+            try:
+                gc = json.loads(p.general_conditions)
+                if isinstance(gc, dict) and gc.get("raw_cleaned_text"):
+                    p_raw = str(gc["raw_cleaned_text"])
+            except (json.JSONDecodeError, TypeError):
+                pass
+        if not p_raw and p.source_evidences:
+            p_raw = "\n".join(str(getattr(ev, "snippet", "") or getattr(ev, "raw_quote", "")) for ev in p.source_evidences if (getattr(ev, "snippet", None) or getattr(ev, "raw_quote", None)))
+        p_body = bbcode_to_safe_html(p_raw) if p_raw else ""
+
+        pos_blocks.append(
+            f'<section class="pos-card">'
+            f'<div class="pos-head"><strong>{idx}. {p_title}</strong>'
+            f'<span class="pos-meta">İl: {p_city} · Kontenjan: {html.escape(p_quota)} · {html.escape(p_kpss)}</span></div>'
+            f'{f"<div class=\"pos-body\">{p_body}</div>" if p_body else ""}'
+            f"</section>"
+        )
+
+    apply_btn = (
+        f'<a class="btn btn-primary" href="{html.escape(apply_url, quote=True)}" target="_blank" rel="noopener">Başvuru (e-Devlet)</a>'
+        if (apply_url and job.is_active)
+        else ""
+    )
+    meta_badges: list[str] = []
+    if iln_no:
+        meta_badges.append(f'<span class="badge mono">{iln_no}</span>')
+    if ilan_turu:
+        meta_badges.append(f'<span class="badge">{ilan_turu}</span>')
+    if not job.is_active:
+        meta_badges.append('<span class="badge badge-expired">Süresi Dolmuş</span>')
+
+    return f"""<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{inst} — {title} | KAMUDAN</title>
+<style>
+  * {{ box-sizing: border-box; }}
+  body {{
+    margin: 0;
+    background: #F8F9FA;
+    color: #111827;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.55;
+  }}
+  header {{
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: #FFFFFF;
+    border-bottom: 1px solid #E5E7EB;
+    padding: 10px 16px;
+  }}
+  .header-inner {{
+    max-width: 920px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }}
+  .meta {{ min-width: 0; flex: 1; }}
+  .inst {{ font-size: 15px; font-weight: 700; color: #111827; }}
+  .sub {{ font-size: 12.5px; color: #4B5563; }}
+  .actions {{ display: flex; gap: 6px; flex-wrap: wrap; }}
+  .btn {{
+    display: inline-block;
+    padding: 6px 11px;
+    border-radius: 5px;
+    font-size: 12.5px;
+    font-weight: 500;
+    text-decoration: none;
+    color: #111827;
+    background: #F1F3F5;
+    border: 1px solid #D1D5DB;
+  }}
+  .btn:hover {{ background: #E5E7EB; }}
+  .btn-primary {{ background: #1E3A5F; border-color: #1E3A5F; color: #FFFFFF; }}
+  .btn-primary:hover {{ background: #152A45; }}
+  main {{
+    max-width: 920px;
+    margin: 18px auto 36px;
+    padding: 0 14px;
+  }}
+  .doc-sheet {{
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 6px;
+    padding: 20px 22px;
+  }}
+  .badge {{
+    display: inline-block;
+    padding: 2px 7px;
+    font-size: 11.5px;
+    font-weight: 600;
+    border-radius: 4px;
+    background: #EEF2F6;
+    color: #1E3A5F;
+    border: 1px solid #D1D5DB;
+  }}
+  .badge-expired {{ background: #FEF2F2; color: #991B1B; border-color: #FECACA; }}
+  .mono {{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }}
+  .date-bar {{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    padding: 10px 12px;
+    margin: 12px 0 14px;
+    background: #F8F9FA;
+    border: 1px solid #E5E7EB;
+    border-radius: 5px;
+    font-size: 13px;
+  }}
+  .note-bar {{
+    font-size: 12px;
+    color: #6B7280;
+    margin-bottom: 14px;
+  }}
+  .announcement-body {{
+    font-size: 14px;
+    color: #1F2937;
+    word-break: break-word;
+  }}
+  .pos-section-title {{
+    margin: 22px 0 10px;
+    font-size: 15px;
+    font-weight: 700;
+    border-top: 1px solid #E5E7EB;
+    padding-top: 16px;
+  }}
+  .pos-card {{
+    border: 1px solid #E5E7EB;
+    border-radius: 5px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    background: #F8F9FA;
+  }}
+  .pos-head {{
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 13.5px;
+  }}
+  .pos-meta {{ font-size: 12.5px; color: #4B5563; }}
+  .pos-body {{
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #E5E7EB;
+    font-size: 13px;
+    color: #374151;
+  }}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="meta">
+      <div class="inst">{inst}{f" · {birim}" if birim else ""}</div>
+      <div class="sub">{title}</div>
+    </div>
+    <div class="actions">
+      {apply_btn}
+      <a class="btn" href="{kk_public}" target="_blank" rel="noopener">Kariyer Kapısı (Genel)</a>
+      <a class="btn" href="{kk_member}" target="_blank" rel="noopener">Kariyer Kapısı (Üye)</a>
+    </div>
+  </div>
+</header>
+<main>
+  <article class="doc-sheet">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">{"".join(meta_badges)}</div>
+    <h1 style="margin:0 0 6px;font-size:18px;line-height:1.35;">{title}</h1>
+    <div class="date-bar">
+      {f"<div><strong>Başlangıç:</strong> {start_str}</div>" if start_str else ""}
+      <div><strong>Son Başvuru:</strong> {end_str}</div>
+      <div><strong>Kadro / Pozisyon:</strong> {len(job.positions)}</div>
+    </div>
+    <div class="note-bar">
+      Kariyer Kapısı doğrudan linkleri e-Devlet oturum durumunuza göre liste sayfasına yönlendirebildiği için resmî ilan metni aşağıda birebir sunulmuştur.
+    </div>
+    <div class="announcement-body">{body_html}</div>
+    {f'<h2 class="pos-section-title">Alt Pozisyonlar ve Şartlar ({len(job.positions)})</h2>' + "".join(pos_blocks) if pos_blocks else ""}
+  </article>
+</main>
+</body>
+</html>"""
 
 
 def render_pdf_viewer_html(job: Job, pdf_url: str, apply_url: str | None = None) -> str:
@@ -220,11 +486,17 @@ class SbbPdfServer:
         display_host = "127.0.0.1" if self.host in ("0.0.0.0", "") else self.host
         return f"http://{display_host}:{self.bound_port}"
 
-    def _find_sbb_job(self, job_id: int) -> Job | None:
+    def _find_job_by_id(self, job_id: int) -> Job | None:
         repo = JobRepository(self.db_path)
         for job in repo.list_all_jobs(include_quarantined=False):
-            if job.id == job_id and is_sbb_job(job):
+            if job.id == job_id:
                 return job
+        return None
+
+    def _find_sbb_job(self, job_id: int) -> Job | None:
+        job = self._find_job_by_id(job_id)
+        if job is not None and is_sbb_job(job):
+            return job
         return None
 
     def _get_pdf(self, job: Job) -> tuple[bytes | None, str]:
@@ -290,7 +562,7 @@ class SbbPdfServer:
                 m_view = _VIEW_ROUTE_RE.match(path)
                 if m_view:
                     job_id = int(m_view.group(1))
-                    job = parent._find_sbb_job(job_id)
+                    job = parent._find_job_by_id(job_id)
                     if job is None:
                         self._send_bytes(
                             HTTPStatus.NOT_FOUND,
@@ -299,11 +571,18 @@ class SbbPdfServer:
                         )
                         return
                     _, basv_u, edev_u, _ = extract_job_links_and_meta(job)
-                    html_doc = render_pdf_viewer_html(
-                        job=job,
-                        pdf_url=f"/pdf/{job_id}.pdf",
-                        apply_url=edev_u or basv_u,
-                    )
+                    eff_apply = (edev_u or basv_u) if job.is_active else None
+                    if is_sbb_job(job):
+                        html_doc = render_pdf_viewer_html(
+                            job=job,
+                            pdf_url=f"/pdf/{job_id}.pdf",
+                            apply_url=eff_apply,
+                        )
+                    else:
+                        html_doc = render_kariyer_kapisi_viewer_html(
+                            job=job,
+                            apply_url=eff_apply,
+                        )
                     self._send_bytes(
                         HTTPStatus.OK,
                         html_doc.encode("utf-8"),

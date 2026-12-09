@@ -179,14 +179,18 @@ def test_unified_links_and_pdf_serving(web_env):
     assert item["ilan_url"] == f"/view/{sbb}"
     assert "kamuilan.sbb.gov.tr" not in item["ilan_url"]
     kk_item = client.get("/api/jobs?source=kariyer_kapisi&tab=all").json()["items"][0]
-    assert "UyeIlanDetay" in kk_item["ilan_url"]
+    assert kk_item["ilan_url"] == f"/view/{kk}"
 
     assert client.get(f"/view/{sbb}").status_code == 200
     pdf = client.get(f"/pdf/{sbb}.pdf")
     assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
     assert pdf.headers["content-type"] == "application/pdf"
-    # Non-SBB job must never be served (no open proxy)
-    assert client.get(f"/view/{kk}").status_code == 404
+    # Kariyer Kapısı official announcement sheet opens at /view/{kk}, while /pdf/{kk}.pdf stays 404
+    r_kk_view = client.get(f"/view/{kk}")
+    assert r_kk_view.status_code == 200
+    assert "Tarım ve Orman Bakanlığı" in r_kk_view.text
+    assert "IlanDetay?i=kk-1" in r_kk_view.text
+    assert "UyeIlanDetay?i=kk-1" in r_kk_view.text
     assert client.get(f"/pdf/{kk}.pdf").status_code == 404
 
 

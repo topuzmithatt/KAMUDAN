@@ -327,6 +327,7 @@ def _format_matched_fields(res: MatchResult, pos: JobPosition | None = None) -> 
         "certificates": "Özel Belge / Sertifika",
         "disabled_quota": "Engelli Kontenjanı",
         "ex_convict_quota": "Eski Hükümlü / TMY Kontenjanı",
+        "pilot_license": "Pilotluk Lisansı / Uçuş Saati",
     }
     items = []
     for f in res.matched_fields:
@@ -756,7 +757,11 @@ def browser_safe_ilan_link(
         if uname and job.id is not None:
             return f"https://t.me/{uname}?start=pdf_{job.id}", "İlan"
         return None, "İlan"
-    return ilan_sayfasi_url, ("İlan" if short_label else "İlan Sayfası")
+    pdf_base = get_pdf_base_url()
+    lbl = "İlan" if short_label else "İlan Sayfası"
+    if pdf_base and job.id is not None:
+        return f"{pdf_base}/view/{job.id}", lbl
+    return ilan_sayfasi_url, lbl
 
 
 def _safe_pdf_filename(job: Job) -> str:
@@ -925,6 +930,8 @@ def _format_unverified_conflicted_fields(res: MatchResult) -> str:
             unv_conf.append("Uyumsuz: Engelli Kontenjanı")
         elif f == "ex_convict_quota":
             unv_conf.append("Uyumsuz: Eski Hükümlü / TMY Kontenjanı")
+        elif f == "pilot_license":
+            unv_conf.append("Uyumsuz: Pilotluk Lisansı / Uçuş Saati")
         else:
             unv_conf.append(f"Uyumsuz: {f}")
 

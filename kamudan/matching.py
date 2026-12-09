@@ -338,6 +338,26 @@ def extract_special_quota_requirement(
     return body_disabled, body_ex_convict
 
 
+def extract_aviation_pilot_requirement(title: str, full_text: str) -> bool:
+    """
+    Detect explicit civil aviation pilot license / flight-hour requirements from posting text.
+    Never triggers on title alone so synthetic title-only fixtures remain unaffected.
+    """
+    body = normalize_tr(full_text or "")
+    if not body:
+        return False
+    return bool(
+        re.search(
+            r"(?:pilotluk\s+lisans"
+            r"|(?:ticari|havayolu\s+nakliye|hususi)\s+pilot\w*\s+lisans"
+            r"|\b(?:atpl|cpl)\b"
+            r"|u[çc]u[şs]\s+saati\s+(?:en\s+az|minimum|asgari)"
+            r"|minimum\s+\d+\s+saat\s+u[çc]ak\s+u[çc]u[şs])",
+            body,
+        )
+    )
+
+
 def _collect_position_clause_text(position: JobPosition, gen_conds: dict[str, Any]) -> str:
     """Collect cleaned text fields from a position for deterministic clause inspection."""
     parts: list[str] = []
@@ -602,7 +622,17 @@ class MatchingEngine:
                 return
 
             if user_programs:
-                if has_partial:
+                user_non_general_codes = {
+                    str(c.code).strip()
+                    for c in (profile.qualification_codes or [])
+                    if str(c.code).strip()
+                } - {"2001", "3001", "4001"}
+                allow_partial_uncertain = (
+                    getattr(position, "is_education_unresolved", False)
+                    or not position.qualification_codes
+                    or not user_non_general_codes
+                )
+                if has_partial and allow_partial_uncertain:
                     uncertain_fields.append("education")
                     evidence_notes.append("Program adı ilandaki program listesiyle kısmen örtüşüyor (Belirsiz).")
                     return
@@ -1005,7 +1035,7 @@ class MatchingEngine:
             "fakultesi", "fakültesi", "anabilim", "dali", "dalı",
             "muhendisligi", "muhendislik", "mühendisliği", "mühendislik",
             "ogretmenligi", "ogretmenlik", "öğretmenliği", "öğretmenlik",
-            "teknolojisi", "teknolojileri",
+            "teknolojisi", "teknolojileri", "destekli",
         }
         def _canon(s: str) -> str:
             folded = s.replace("â", "a").replace("î", "i").replace("û", "u")
@@ -1028,8 +1058,23 @@ class MatchingEngine:
 
         for p in pos_progs:
             norm_p = normalize_tr(p)
-            p_tokens = [t for t in re.split(r"[\s_/,\.\"\u2010\u2011\u2012\u2013\u2014\u2015\-']+", norm_p) if t and t not in stop_words]
-            for ut in u_tokens:
+            cmp_u = norm_u
+            cmp_p = norm_p
+            if "bilgisayar destekli" in cmp_p and "destekli" not in cmp_u:
+                cmp_p = cmp_p.replace("bilgisayar destekli", " ")
+            if "bilgisayar destekli" in cmp_u and "destekli" not in cmp_p:
+                cmp_u = cmp_u.replace("bilgisayar destekli", " ")
+            cur_u_tokens = [
+                t
+                for t in re.split(r"[\s_/,\.\"\u2010\u2011\u2012\u2013\u2014\u2015\-']+", cmp_u)
+                if t and t not in stop_words
+            ]
+            p_tokens = [
+                t
+                for t in re.split(r"[\s_/,\.\"\u2010\u2011\u2012\u2013\u2014\u2015\-']+", cmp_p)
+                if t and t not in stop_words
+            ]
+            for ut in cur_u_tokens:
                 for pt in p_tokens:
                     if ut == pt:
                         return False, True
@@ -1083,6 +1128,17 @@ class MatchingEngine:
                 evidence_notes.append("Bu pozisyon yalnızca eski hükümlü / TMY kontenjanına açıktır.")
             else:
                 matched_fields.append("ex_convict_quota")
+
+        # 0b. Aviation Pilot License requirement (evaluated unconditionally from body text)
+        if extract_aviation_pilot_requirement(pos_title, full_text):
+            prog_blob = " ".join(normalize_tr(p.program_name) for p in (profile.programs or []) if p.program_name)
+            user_certs = set(getattr(profile, "certificates", None) or [])
+            has_pilot = any(k in prog_blob for k in ("pilot", "havacılık", "havacilik")) or ("pilot" in user_certs)
+            if not has_pilot:
+                conflicted_fields.append("pilot_license")
+                evidence_notes.append("Bu pozisyon sivil havacılık pilotluk lisansı / uçuş saati şartı aramaktadır.")
+            else:
+                matched_fields.append("pilot_license")
 
         has_any_extra = any(
             getattr(profile, f, None) is not None
@@ -1297,6 +1353,7 @@ class MatchingEngine:
             "kpss",
             "disabled_quota",
             "ex_convict_quota",
+            "pilot_license",
         }
         if set(conflicted_fields) & core_blockers:
             return []
@@ -1398,6 +1455,8 @@ class MatchingEngine:
                 reasons.append("Yalnızca engelli kontenjanına açıktır")
             if "ex_convict_quota" in conflicted_fields:
                 reasons.append("Yalnızca eski hükümlü / TMY kontenjanına açıktır")
+            if "pilot_license" in conflicted_fields:
+                reasons.append("Pilotluk lisansı / uçuş saati şartı karşılanmıyor")
             reason_str = ", ".join(reasons) if reasons else ", ".join(conflicted_fields)
             parts.append(f"Profiliniz bu pozisyonun şartlarıyla uyuşmamaktadır ({reason_str}).")
         elif status == MatchingStatus.BELIRSIZ:

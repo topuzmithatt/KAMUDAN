@@ -264,3 +264,104 @@ def test_pdf_extractor_ocr_fallback_and_kpss_merged_subline():
     assert parsed.kpss_type == "P3"
     assert parsed.kpss_min_score == 65.0
     assert parsed.kpss_year == 2026
+
+
+def test_makine_compound_overlap_and_pilot_license_matching(tmp_path: Path):
+    engine = MatchingEngine()
+
+    # 1. Bilgisayar Programcılığı (3249) vs TEKNİKER (MAKİNE) (3359, 3366 with "bilgisayar destekli makine")
+    pos_makine = JobPosition(
+        source_position_id="dkmp:makine",
+        title="TEKNİKER",
+        advertisement_title="TEKNİKER (MAKİNE)",
+        education_level="onlisans",
+        qualification_codes=["3359", "3366"],
+        education_condition_tree={
+            "node_type": "ANY_OF",
+            "programs": ["makine", "iş makineleri", "bilgisayar destekli makine"],
+        },
+        kpss_required=True,
+        kpss_year=2026,
+        kpss_type="P93",
+        kpss_min_score=70.0,
+        city="KARS",
+        is_education_unresolved=False,
+    )
+    prof_comp = Profile(
+        user_id=11,
+        education_level="onlisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=11, program_name="Bilgisayar Programcılığı")],
+        qualification_codes=[
+            UserQualificationCode(user_id=11, code="3001", source_type="general_2001_3001_4001"),
+            UserQualificationCode(user_id=11, code="3249", source_type="program"),
+        ],
+        kpss_records=[UserKPSS(user_id=11, kpss_year=2026, kpss_type="P93", kpss_score=82.54)],
+        cities=[UserCity(user_id=11, city_name="ANKARA", is_all=True)],
+    )
+    res_mak = engine.match(prof_comp, pos_makine)
+    assert res_mak.status == MatchingStatus.UYUMSUZ
+
+    # 2. EGM SÖZLEŞMELİ PİLOT (UÇAK) -> UYUMSUZ for non-pilot, NOT blocked for Pilotaj
+    pos_pilot = JobPosition(
+        source_position_id="egm:pilot",
+        title="PİLOT",
+        advertisement_title="SÖZLEŞMELİ PİLOT (UÇAK) ALIM İLANI",
+        education_level=None,
+        kpss_required=False,
+        city="ANKARA",
+        general_conditions=json.dumps(
+            {
+                "raw_cleaned_text": "Sözleşmeli Uçak Pilotu\na. Pilotluk lisansına sahip olmak,\nb. Minimum 2000 saat uçak uçuşu bulunmak."
+            }
+        ),
+    )
+    res_nonpilot = engine.match(prof_comp, pos_pilot)
+    assert res_nonpilot.status == MatchingStatus.UYUMSUZ
+    assert "pilot_license" in res_nonpilot.conflicted_fields
+    assert res_nonpilot.near_miss_reasons == []
+
+    prof_pilot = Profile(
+        user_id=12,
+        education_level="lisans",
+        allow_general=True,
+        programs=[UserProgram(user_id=12, program_name="Pilotaj")],
+        cities=[UserCity(user_id=12, city_name="ANKARA", is_all=True)],
+    )
+    res_pilot = engine.match(prof_pilot, pos_pilot)
+    assert "pilot_license" in res_pilot.matched_fields
+    assert "pilot_license" not in res_pilot.conflicted_fields
+
+    # 3. Built-in Kariyer Kapısı viewer renders BBCode and keeps both IlanDetay & UyeIlanDetay links
+    db = tmp_path / "kk_view.sqlite3"
+    init_db(db)
+    repo = JobRepository(db)
+    future = (datetime.date.today() + datetime.timedelta(days=5)).isoformat()
+    kk_job, _ = repo.upsert_job(
+        Job(
+            source_job_id="guid-kk-view-1",
+            title="TARIM - SÖZLEŞMELİ PERSONEL",
+            institution="TARIM VE ORMAN BAKANLIĞI",
+            source_hash="kkv1",
+            raw_data=json.dumps(
+                {
+                    "source": "kariyer_kapisi",
+                    "preview": {"ilanMetni": "[b]Başvuru Koşulları[/b][br]Detaylı resmi ilan metni burada."},
+                }
+            ),
+            application_end=future,
+            link="https://www.turkiye.gov.tr/tarim",
+            ilan_no="ILN00002949",
+            edevlet_url="https://www.turkiye.gov.tr/tarim",
+        ),
+        [pos_makine],
+    )
+    app = create_app(db_path=db, cache_root=tmp_path / "raw_cache")
+    client = TestClient(app)
+    r = client.get(f"/view/{kk_job.id}")
+    assert r.status_code == 200
+    assert "<strong>Başvuru Koşulları</strong>" in r.text
+    assert "Detaylı resmi ilan metni burada." in r.text
+    assert "IlanDetay?i=guid-kk-view-1" in r.text
+    assert "UyeIlanDetay?i=guid-kk-view-1" in r.text
+    assert client.get(f"/pdf/{kk_job.id}.pdf").status_code == 404
