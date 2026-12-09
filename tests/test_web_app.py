@@ -515,3 +515,28 @@ def test_upcoming_start_badge_and_countdown(web_env):
     takvim_html = client.get("/takvim").text
     assert items[0]["start_badge_text"] in takvim_html
     assert "Başvurular Henüz Başlamadı" in takvim_html
+
+
+def test_interactive_monthly_calendar_on_takvim(web_env):
+    client, db = web_env
+    uid = 777022
+    UserRepository(db).get_or_create_user(uid)
+    code = WebLinkRepository(db).create_code_for_telegram(uid)["code"]
+    client.post(
+        "/api/auth/telegram/verify",
+        json={"code": code, "import_guest_profile": True, "guest_profile": GUEST},
+    )
+    client.post("/api/positions/kk-1:p1/action", json={"action": "save"})
+
+    html = client.get("/takvim").text
+    assert 'id="kamudan-calendar-root"' in html
+    assert "/static/js/calendar.js" in html
+    assert "SERVER_TRACKED_ITEMS" in html
+    assert "SERVER_MATCHED_ITEMS" in html
+    assert TODAY.isoformat() in html
+    assert SOON in html
+    assert 'data-trk-ak="kk-1:p1"' in html
+
+    js_res = client.get("/static/js/calendar.js")
+    assert js_res.status_code == 200
+    assert "KamudanCalendar" in js_res.text

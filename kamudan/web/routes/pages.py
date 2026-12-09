@@ -280,6 +280,7 @@ def page_takvim(request: Request) -> HTMLResponse:
     ctx = _base_context(request, "takvim")
     db_path = get_db_path(request)
     tracked_items: list[dict[str, Any]] = []
+    matched_items: list[dict[str, Any]] = []
 
     if ctx["user_id"] is not None:
         saved_res = list_active_jobs_evaluated(
@@ -303,6 +304,17 @@ def page_takvim(request: Request) -> HTMLResponse:
             if it["action_key"] not in seen_ak:
                 seen_ak.add(it["action_key"])
                 tracked_items.append(it)
+        if ctx["profile_obj"] is not None:
+            matched_res = list_active_jobs_evaluated(
+                db_path,
+                profile=ctx["profile_obj"],
+                user_id=ctx["user_id"],
+                tab="matched",
+                page=1,
+                page_size=100,
+            )
+            matched_items = matched_res["items"]
 
     ctx["tracked_items"] = tracked_items
+    ctx["matched_items"] = matched_items
     return templates.TemplateResponse(request, "takvim.html", ctx)

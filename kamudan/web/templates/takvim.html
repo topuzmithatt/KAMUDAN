@@ -27,6 +27,8 @@
     </div>
   </div>
 
+  <div id="kamudan-calendar-root"></div>
+
   <div id="tracker-region">
     {% if tracked_items %}
       <div class="data-table-wrap tracker-table-wrap">
@@ -42,9 +44,10 @@
           </thead>
           <tbody>
             {% for item in tracked_items %}
-              <tr>
+              <tr data-trk-ak="{{ item.action_key }}">
                 <td class="trk-cell-main">
-                  <div style="font-weight:600;">
+                  <div style="font-weight:600;display:flex;align-items:center;gap:6px;">
+                    <span class="trk-swatch-slot"></span>
                     <a href="/ilan/{{ item.job_id }}?pos={{ item.action_key | urlencode }}">{{ item.title }}</a>
                   </div>
                   <div style="font-size:12.5px;color:var(--text-secondary);">
@@ -109,9 +112,20 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="/static/js/calendar.js"></script>
 <script>
+const SERVER_TRACKED_ITEMS = {{ (tracked_items or []) | tojson }};
+const SERVER_MATCHED_ITEMS = {{ (matched_items or []) | tojson }};
+
 document.addEventListener("DOMContentLoaded", function () {
   const isAuthed = document.body.dataset.authenticated === "true";
+  const calRoot = document.getElementById("kamudan-calendar-root");
+  const calCtrl = window.KamudanCalendar
+    ? window.KamudanCalendar.init(calRoot, {
+        tracked: SERVER_TRACKED_ITEMS,
+        matched: SERVER_MATCHED_ITEMS,
+      })
+    : null;
 
   // Bind note save for authenticated table
   document.querySelectorAll(".js-trk-note-save").forEach(function (btn) {
@@ -131,32 +145,46 @@ document.addEventListener("DOMContentLoaded", function () {
 
   if (isAuthed || !window.Kamudan) return;
 
-  // Guest mode: render tracked positions from localStorage
   const acts = window.Kamudan.getGuestActions();
   const notes = window.Kamudan.getGuestNotes();
   const allKeys = Array.from(new Set([...(acts.saved || []), ...(acts.applied || [])]));
-  if (!allKeys.length) return;
+  const guestProf = window.Kamudan.getGuestProfile();
 
-  const bulkBtn = document.getElementById("guest-bulk-ics-btn");
-  if (bulkBtn) {
-    bulkBtn.href = "/api/calendar.ics?scope=saved&keys=" + encodeURIComponent(allKeys.join(","));
-    bulkBtn.style.display = "inline-flex";
+  if (allKeys.length) {
+    const bulkBtn = document.getElementById("guest-bulk-ics-btn");
+    if (bulkBtn) {
+      bulkBtn.href = "/api/calendar.ics?scope=saved&keys=" + encodeURIComponent(allKeys.join(","));
+      bulkBtn.style.display = "inline-flex";
+    }
   }
 
-  fetch("/api/jobs?tab=all&page=1&page_size=100")
-    .then((r) => r.json())
-    .then((res) => {
-      const items = (res.items || []).filter((it) => allKeys.includes(it.action_key));
-      if (!items.length) return;
+  if (!allKeys.length && !guestProf) return;
 
-      let rows = items
+  const trackedReq = allKeys.length
+    ? fetch("/api/jobs?tab=all&page=1&page_size=100").then((r) => r.json())
+    : Promise.resolve({ items: [] });
+
+  const matchedReq = guestProf
+    ? fetch("/api/jobs/evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile: guestProf, tab: "matched", page: 1, page_size: 100 }),
+      }).then((r) => r.json())
+    : Promise.resolve({ items: [] });
+
+  Promise.all([trackedReq, matchedReq]).then(function ([allRes, matchedRes]) {
+    const trackedItems = (allRes.items || []).filter((it) => allKeys.includes(it.action_key));
+    const matchedItems = matchedRes.items || [];
+
+    if (trackedItems.length) {
+      let rows = trackedItems
         .map((it) => {
           const isSaved = acts.saved.includes(it.action_key);
           const isApplied = acts.applied.includes(it.action_key);
           const noteVal = notes[it.action_key] || "";
           return (
-            "<tr>" +
-            '<td class="trk-cell-main"><div style="font-weight:600;"><a href="/ilan/' + it.job_id + '?pos=' + encodeURIComponent(it.action_key || "") + '">' + window.Kamudan.esc(it.title) + "</a></div>" +
+            '<tr data-trk-ak="' + window.Kamudan.esc(it.action_key) + '">' +
+            '<td class="trk-cell-main"><div style="font-weight:600;display:flex;align-items:center;gap:6px;"><span class="trk-swatch-slot"></span><a href="/ilan/' + it.job_id + '?pos=' + encodeURIComponent(it.action_key || "") + '">' + window.Kamudan.esc(it.title) + "</a></div>" +
             '<div style="font-size:12.5px;color:var(--text-secondary);">' + window.Kamudan.esc(it.institution) + " · " + window.Kamudan.renderCityHtml(it) + "</div></td>" +
             '<td class="trk-cell-status"><div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">' +
             (isSaved ? '<span class="badge badge-accent">Kaydedildi</span>' : "") +
@@ -191,7 +219,12 @@ document.addEventListener("DOMContentLoaded", function () {
           setTimeout(() => (btn.textContent = "Kaydet"), 1200);
         });
       });
-    });
+    }
+
+    if (calCtrl) {
+      calCtrl.updateDatasets({ tracked: trackedItems, matched: matchedItems });
+    }
+  });
 });
 </script>
 {% endblock %}
