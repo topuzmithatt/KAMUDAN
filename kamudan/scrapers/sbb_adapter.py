@@ -1338,6 +1338,20 @@ class SbbAdapter:
                 clean_nitelik = re.sub(r"^[\s•·▪►\-\*]+", "", row_nitelik).strip()
                 clean_nitelik = re.sub(r"^\d+\s*[-.)]\s*", "", clean_nitelik).strip()
 
+                # Skip PDF page-break continuation rows that lack title/code/quota and start mid-sentence
+                # (e.g. "denetim, (vi) Kamu ihale mevzuatı..." overflowing from previous page's table cell)
+                if (
+                    not row_title_raw
+                    and not row_code
+                    and not row_quota_str
+                    and clean_nitelik
+                    and (
+                        clean_nitelik[0].islower()
+                        or bool(re.match(r"^(?:\([ivx]+\)|[a-zçğıöşü]\))\s", clean_nitelik))
+                    )
+                ):
+                    continue
+
                 # Build descriptive position title
                 if row_title_raw:
                     pos_title = row_title_raw

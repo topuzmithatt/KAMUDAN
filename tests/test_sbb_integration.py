@@ -972,6 +972,40 @@ def test_affiliated_general_directorate_kk_dedup_and_stale_deactivation(tmp_path
     assert "sbb:STALEDKMP" not in active_ids
 
 
+def test_pdf_table_continuation_fragment_row_is_skipped(tmp_path: Path) -> None:
+    """Mid-sentence page-break continuation rows without title/code/quota (e.g. 'denetim, (vi)...') must NOT become fake positions."""
+    from kamudan.scrapers.pdf_extractor import ExtractedPdfTable
+
+    q_repo = _init_db_with_quals(tmp_path / "frag.sqlite3")
+    adapter = SbbAdapter(qualification_repo=q_repo)
+    tbl = ExtractedPdfTable(
+        page_start=1,
+        page_end=2,
+        raw_column_count=4,
+        headers=["Başvuru Kodu", "Unvan", "Kadro Sayısı", "Aranılan Nitelik"],
+        rows=[
+            ["TU1A", "TÜBA Uzmanı 1", "2", "Hukuk lisans programından mezun olmak. 2026 KPSS P3 en az 70 puan."],
+            ["", "", "", "denetim, (vi) Kamu ihale mevzuatı, satın alma ve sözleşme yönetimi."],
+            ["TU2A", "TÜBA Uzmanı 2", "1", "İktisat lisans programından mezun olmak. 2026 KPSS P3 en az 70 puan."],
+        ],
+    )
+    pdf_res = PdfExtractionResult(
+        text="TÜBA 2026 KPSS P3 en az 70 puan ile uzman alımı",
+        page_count=2,
+        char_count=95,
+        is_scanned_or_empty=False,
+        tables=[tbl],
+    )
+    _, positions = adapter.adapt_listing(
+        {"kod": "TUBAFRAG", "institution": "TÜRKİYE BİLİMLER AKADEMİSİ (TÜBA)", "title": "3 UZMAN ALACAK", "date_range": "2 Aralık - 20 Aralık"},
+        pdf_res,
+        ref_date=datetime.date(2026, 12, 9),
+    )
+    assert len(positions) == 2
+    assert all("denetim" not in p.title.lower() for p in positions)
+
+
+
 
 
 

@@ -148,24 +148,18 @@ def test_button_visibility_and_callback_data(real_fixtures):
     reply_markup = call_args[1].get("reply_markup")
     assert reply_markup is not None
 
-    sart_buttons = []
+    detail_buttons = []
     for row in reply_markup.inline_keyboard:
         for btn in row:
-            if btn.callback_data and btn.callback_data.startswith("sart:"):
-                sart_buttons.append(btn)
+            if btn.callback_data and btn.callback_data.startswith("ilan_dt:"):
+                detail_buttons.append(btn)
 
-    # Only pos_kgg1 has uncontrolled conditions; pos_no_cond does not.
-    assert len(sart_buttons) == 1
-    btn = sart_buttons[0]
-    assert btn.text == "📋 1. kartın şartları"
-    assert btn.callback_data == "sart:101"
-    # Ensure callback data fits within 64 bytes
-    assert len(btn.callback_data.encode("utf-8")) <= 64
-    btn = sart_buttons[0]
-    assert btn.text == "📋 1. kartın şartları"
-    assert btn.callback_data == "sart:101"
-    # Ensure callback data fits within 64 bytes
-    assert len(btn.callback_data.encode("utf-8")) <= 64
+    # Compact listing keyboard shows sleek Detail buttons (📋 Şartların tamamı lives inside the Detail view)
+    assert len(detail_buttons) == 2
+    assert detail_buttons[0].text == "🔍 1. Detay"
+    assert detail_buttons[1].text == "🔍 2. Detay"
+    for btn in detail_buttons:
+        assert len(btn.callback_data.encode("utf-8")) <= 64
 
 
 def test_max_card_note_chars_220_limit():

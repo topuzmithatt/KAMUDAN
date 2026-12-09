@@ -179,39 +179,35 @@ async def test_ilanlar_sections_matching_and_unverified(test_db: Path, seed_real
     text = args[0]
     assert kwargs.get("parse_mode") == "HTML"
 
-    # Verify section titles formatted in HTML bold
-    assert "<b>🟢 Eşleşenler" in text
-    assert "<b>🟡 Doğrulanamayanlar" in text
-    assert "Uyumsuz İlanlar" not in text  # Incompatible hidden by default!
+    # Default /ilanlar opens on 🟢 Eşleşenler cleanly (🟡 Doğrulanamayanlar moved to its own tab!)
+    assert "🟢 Eşleşenler" in text
+    assert "HEMŞİRE" in text
+    assert "BÜRO PERSONELİ" not in text
+    assert "Uyumsuz" not in text  # Incompatible hidden by default!
 
-    # Verify mandatory card fields
-    assert "Kurum:" in text
-    assert "Son Başvuru:" in text
-    assert "İl:" in text
-    assert "Kontenjan:" in text
-    assert "İlan Sayfası:" in text
-    assert "Eşleşen Alanlar:" in text
-    assert "Belirsiz/Çelişen Alanlar:" in text
-    assert "Açıklama:" in text
-
-    # Mandatory rule: Never use "Kesinlikle uygun"
+    # Verify compact card structure (no redundant boilerplate, clickable link, no "Kesinlikle uygun")
+    assert "🏢 " in text
+    assert "📅 " in text
+    assert "🔗 " in text
     assert "kesinlikle uygun" not in text.lower()
 
-    # Verify Hemşire is in Eşleşenler and Büro Personeli is in Doğrulanamayanlar
-    assert "HEMŞİRE" in text
-    assert "BÜRO PERSONELİ" in text
-
-    # Verify toggle button presence
+    # Verify 🟡 Belirsiz tab button exists and reveals BÜRO PERSONELİ cleanly
     reply_markup = update.message.reply_text.call_args[1].get("reply_markup")
     assert reply_markup is not None
-    # Find toggle button
-    toggle_btn = None
+    unver_btn = None
     for row in reply_markup.inline_keyboard:
         for btn in row:
-            if "Uyumsuzları da göster" in btn.text:
-                toggle_btn = btn
-    assert toggle_btn is not None
-    assert toggle_btn.callback_data == f"ilan_pg:{user_id}:1:1"
+            if "Belirsiz" in btn.text:
+                unver_btn = btn
+    assert unver_btn is not None
+    assert unver_btn.callback_data == f"ilan_pg:{user_id}:1:0:unverified"
+
+    cb_unv = make_mock_update_callback(user_id, unver_btn.callback_data)
+    await ilanlar_callback_handler(cb_unv, context)
+    unv_text = cb_unv.callback_query.edit_message_text.call_args[0][0]
+    assert "🟡 Doğrulanamayanlar" in unv_text
+    assert "BÜRO PERSONELİ" in unv_text
+    assert "HEMŞİRE" not in unv_text
 
 
 @pytest.mark.asyncio
@@ -260,14 +256,15 @@ async def test_ilanlar_incompatible_toggle(test_db: Path, seed_real_positions: l
     off_text = cb_off.callback_query.edit_message_text.call_args[0][0]
     off_markup = cb_off.callback_query.edit_message_text.call_args[1].get("reply_markup")
 
-    # Shows "gizli uyumsuz" note and button reverted
-    assert "gizli uyumsuz" in off_text
+    # Incompatible items hidden again and button reverted
+    assert "🔴" not in off_text
     show_btn = None
     for row in off_markup.inline_keyboard:
         for btn in row:
-            if "Uyumsuzları da göster" in btn.text:
+            if "Uyumsuz" in btn.text and "gizle" not in btn.text:
                 show_btn = btn
     assert show_btn is not None
+    assert show_btn.callback_data == f"ilan_pg:{user_id}:1:1"
 
 
 @pytest.mark.asyncio

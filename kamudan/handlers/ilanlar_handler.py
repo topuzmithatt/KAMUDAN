@@ -42,6 +42,7 @@ MAX_TELEGRAM_MSG_LEN = 4096
 
 FILTER_ALL = "all"
 FILTER_MATCH = "match"
+FILTER_UNVERIFIED = "unverified"
 FILTER_SAVED = "saved"
 FILTER_APPLIED = "applied"
 FILTER_NEW = "new"
@@ -52,6 +53,7 @@ FILTER_NEAR_MISS = "near"
 VALID_FILTERS = frozenset({
     FILTER_ALL,
     FILTER_MATCH,
+    FILTER_UNVERIFIED,
     FILTER_SAVED,
     FILTER_APPLIED,
     FILTER_NEW,
@@ -348,6 +350,202 @@ TURKISH_MONTHS: dict[int, str] = {
     11: "Kasım",
     12: "Aralık",
 }
+
+SHORT_TR_MONTHS: dict[int, str] = {
+    1: "Oca",
+    2: "Şub",
+    3: "Mar",
+    4: "Nis",
+    5: "May",
+    6: "Haz",
+    7: "Tem",
+    8: "Ağu",
+    9: "Eyl",
+    10: "Eki",
+    11: "Kas",
+    12: "Ara",
+}
+
+_PRESERVE_ACRONYMS = frozenset({
+    "T.C.", "TÜBA", "TCDD", "HSK", "İSKİ", "ASKİ", "İZSU", "BUSKİ", "SGK", "MEB",
+    "TÜBİTAK", "AFAD", "DSİ", "OGM", "KGM", "EGM", "YÖKAK", "GİB", "BTK", "RTÜK",
+    "EPDK", "SPK", "BDDK", "DHMİ", "TPAO", "MKE", "MSB", "TTK", "TKİ", "TRT",
+    "İTÜ", "ODTÜ", "MARKA", "OKA", "İKA", "DİKA", "BAKA", "MEVKA", "TİKA", "YTB",
+    "TÜİK", "ÖSYM", "YÖK", "KİT", "TBMM", "İBB", "ABB", "BÜ", "YTÜ",
+})
+_TR_LOWER_CONJ = frozenset({"ve", "veya", "ile", "da", "de"})
+
+
+def _tr_lower(s: str) -> str:
+    return s.replace("İ", "i").replace("I", "ı").lower()
+
+
+def _tr_cap(word: str) -> str:
+    if not word:
+        return ""
+    low = _tr_lower(word)
+    first = "İ" if low[0] == "i" else ("I" if low[0] == "ı" else low[0].upper())
+    return first + low[1:]
+
+
+def _pretty_institution(name: str | None) -> str:
+    """Convert shouting ALL-CAPS Turkish institution names into clean Title Case while preserving acronyms."""
+    raw = (name or "").strip()
+    if not raw:
+        return "Kurum belirtilmemiş"
+    # If already mixed case, keep as-is
+    letters = [ch for ch in raw if ch.isalpha()]
+    if letters and not all(ch.isupper() for ch in letters):
+        return raw
+    tokens = raw.split()
+    out: list[str] = []
+    for idx, tok in enumerate(tokens):
+        clean_core = tok.strip("()[].,;:-/")
+        if clean_core in _PRESERVE_ACRONYMS or (len(clean_core) <= 4 and clean_core.isupper() and "." in clean_core):
+            out.append(tok)
+            continue
+        low_tok = _tr_lower(tok)
+        if idx > 0 and low_tok in _TR_LOWER_CONJ:
+            out.append(low_tok)
+            continue
+        # Handle parenthesized words like (TÜBA) or (MERKEZ)
+        if tok.startswith("(") and tok.endswith(")") and len(tok) > 2:
+            inner = tok[1:-1]
+            out.append(f"({inner if inner in _PRESERVE_ACRONYMS else _tr_cap(inner)})")
+        elif "-" in tok:
+            out.append("-".join(p if p in _PRESERVE_ACRONYMS else _tr_cap(p) for p in tok.split("-")))
+        else:
+            out.append(_tr_cap(tok))
+    return " ".join(out)
+
+
+def _format_short_deadline(
+    raw_date: str | None,
+    now: datetime.datetime | datetime.date | str | None = None,
+) -> str:
+    """Format deadline compactly with remaining-days hint: '11 Ara (2 gün)' / '11 Ara (Bugün!)'."""
+    if not raw_date or not raw_date.strip() or raw_date.strip() == "belirtilmemiş":
+        return "Tarih yok"
+    s = raw_date.strip()
+    dt = None
+    try:
+        iso_cand = s.replace(" ", "T")
+        if "T" in iso_cand:
+            dt = datetime.datetime.fromisoformat(iso_cand.replace("Z", "+00:00")).replace(tzinfo=None)
+        elif len(s) == 10 and s.count("-") == 2:
+            dt = datetime.datetime.fromisoformat(s)
+        elif "." in s:
+            parts = s.split(".")
+            if len(parts) == 3:
+                dt = datetime.datetime(int(parts[2]), int(parts[1]), int(parts[0]))
+    except (ValueError, TypeError, IndexError):
+        dt = None
+
+    if dt is None:
+        return s
+
+    base = f"{dt.day} {SHORT_TR_MONTHS.get(dt.month, str(dt.month))}"
+    if now is None:
+        ref_date = datetime.date.today()
+    elif isinstance(now, datetime.datetime):
+        ref_date = now.date()
+    elif isinstance(now, datetime.date):
+        ref_date = now
+    else:
+        try:
+            ref_date = datetime.date.fromisoformat(str(now).strip()[:10])
+        except ValueError:
+            ref_date = datetime.date.today()
+
+    delta = (dt.date() - ref_date).days
+    if delta == 0:
+        return f"{base} (Bugün!)"
+    if delta == 1:
+        return f"{base} (Yarın!)"
+    if 2 <= delta <= 30:
+        return f"{base} ({delta} gün)"
+    return base
+
+
+def _compact_city(city: str | None) -> str:
+    """Shorten long multi-city strings so metadata fits cleanly on one line."""
+    raw = (city or "").strip()
+    if not raw or raw.lower() == "belirtilmemiş":
+        return ""
+    if "türkiye geneli" in _tr_lower(raw):
+        return "Türkiye Geneli"
+    parts = [p.strip() for p in raw.split(",") if p.strip()]
+    if len(parts) <= 2:
+        return ", ".join(parts)
+    return f"{parts[0]}, {parts[1]} (+{len(parts) - 2} il)"
+
+
+def _compact_critical_warnings(pos: JobPosition) -> list[str]:
+    """Return ONLY actionable critical uncontrolled categories (no internal 'Ayrıştırılamayan maddeler' jargon)."""
+    raw_list = pos.uncontrolled_conditions
+    if not raw_list and pos.general_conditions:
+        try:
+            gc = json.loads(pos.general_conditions)
+            if isinstance(gc, dict) and gc.get("uncontrolled_conditions"):
+                raw_list = gc["uncontrolled_conditions"]
+        except (json.JSONDecodeError, TypeError):
+            raw_list = []
+    if not raw_list:
+        return []
+    seen: set[str] = set()
+    for item in raw_list:
+        txt = item if isinstance(item, str) else getattr(item, "raw_text", str(item))
+        cat, _ = categorize_uncontrolled_item(txt)
+        seen.add(cat)
+    return [c for c in CRITICAL_CATEGORIES if c in seen]
+
+
+def _compact_reason(res: MatchResult) -> str:
+    """Single crisp, non-repetitive reason line for unverified/incompatible cards."""
+    if res.status in (MatchingStatus.BELIRSIZ, MatchingStatus.INCELEME_GEREKLI):
+        for f in res.unverified_fields:
+            if f == "education":
+                c_note = next((n for n in res.evidence_notes if "(c) bendi" in n), None)
+                if c_note:
+                    return "(c) bendi kapsamı (2 kat tavan) — ilanı okuyun"
+                return "Öğrenim şartı program listesiyle netleştirilemedi"
+            if f == "kpss":
+                if any("KPSS kaydınız yok" in n for n in res.evidence_notes):
+                    return "KPSS kaydınız yok (/durum ile ekleyin)"
+                if any("KPSS puan türünüz kayıtlı değil" in n for n in res.evidence_notes):
+                    return "KPSS puan türü eksik (/durum ile ekleyin)"
+                return "KPSS şartı doğrulanamadı"
+            if f == "city":
+                return "İl bilgisi netleştirilemedi"
+            if f == "education_level":
+                return "Eğitim düzeyi doğrulanamadı"
+        return "Şartlar otomatik doğrulanamadı — ilanı inceleyin"
+
+    if res.status == MatchingStatus.UYUMSUZ:
+        near = getattr(res, "near_miss_reasons", None) or []
+        if near:
+            return "; ".join(near)
+        for f in res.conflicted_fields:
+            if f in ("education", "education_code"):
+                return "Bölüm / nitelik kodu uyuşmuyor"
+            if f == "education_level":
+                return "Eğitim düzeyi uyuşmuyor"
+            if f == "kpss":
+                return "KPSS yılı / puan türü uyuşmuyor"
+            if f == "kpss_score":
+                return "KPSS puanı taban puanın altında"
+            if f == "city":
+                return "Şehir tercihiniz dışında"
+            if f == "age":
+                return "Yaş şartı uyuşmuyor"
+            if f == "yds":
+                return "YDS / YÖKDİL şartı uyuşmuyor"
+            if f == "driver_license":
+                return "Ehliyet şartı uyuşmuyor"
+            if f == "gender":
+                return "Cinsiyet şartı uyuşmuyor"
+        return "Profil şartlarıyla uyuşmuyor"
+    return ""
 
 
 def format_turkish_date(raw_date: str | None) -> str:
@@ -681,8 +879,95 @@ def format_position_card(
     user_actions: set[str] | None = None,
     user_note: str | None = None,
     is_preferred: bool = False,
+    compact: bool = False,
+    now: datetime.datetime | datetime.date | str | None = None,
 ) -> str:
-    """Format an individual position into a clean, informative Telegram card using HTML."""
+    """Format an individual position into a clean, informative Telegram card using HTML.
+
+    When `compact=True` (used in live /ilanlar pages), renders a scannable 3-5 line card
+    without boilerplate repetition so an entire page fits comfortably on one screen.
+    """
+    ilan_sayfasi_url, basvuru_linki, edevlet_url, iln_no = extract_job_links_and_meta(job)
+    card_title = clean_display_title(pos.advertisement_title or pos.title)
+    is_nokpss = (not getattr(pos, "kpss_required", True)) or (pos.kpss_type is None and pos.kpss_year is None)
+
+    tags: list[str] = []
+    if is_preferred:
+        tags.append("📌 Takip")
+    if user_actions:
+        if "saved" in user_actions:
+            tags.append("⭐")
+        if "applied" in user_actions:
+            tags.append("✅")
+        if "hidden" in user_actions:
+            tags.append("🙈")
+    tag_suffix = (" " + "".join(tags)) if tags else ""
+
+    if compact:
+        inst_pretty = _pretty_institution(job.institution)
+        short_end = _format_short_deadline(job.application_end, now=now)
+        short_city = _compact_city(pos.city)
+
+        # Compact inline links (all on ONE row)
+        link_parts = [f'<a href="{html.escape(ilan_sayfasi_url, quote=True)}">İlan</a>']
+        if edevlet_url:
+            link_parts.append(f'<a href="{html.escape(edevlet_url, quote=True)}">e-Devlet</a>')
+        elif basvuru_linki:
+            link_parts.append(f'<a href="{html.escape(basvuru_linki, quote=True)}">Başvuru</a>')
+        links_inline = " · ".join(link_parts)
+
+        meta_bits: list[str] = []
+        if short_city:
+            meta_bits.append(f"📍 {html.escape(short_city)}")
+        if pos.quota is not None:
+            meta_bits.append(f"👥 {pos.quota}")
+        meta_bits.append(f"📅 {html.escape(short_end)}")
+        if is_nokpss:
+            meta_bits.append("KPSS'siz")
+
+        note_line = f"📝 {html.escape(user_note[:100])}\n" if user_note else ""
+
+        # Ultra-compact 3-line layout for 🟡 Doğrulanamayan & 🔴 Uyumsuz / 💡 Yakın
+        if res.status != MatchingStatus.ESLESIYOR:
+            icon = "🟡" if res.status in (MatchingStatus.BELIRSIZ, MatchingStatus.INCELEME_GEREKLI) else ("💡" if getattr(res, "near_miss_reasons", None) else "🔴")
+            reason_txt = _compact_reason(res)
+            meta_row = f"🏢 {html.escape(inst_pretty)}" + (f" · {' · '.join(meta_bits)}" if meta_bits else "")
+            return (
+                f"{_CARD_SEP}\n"
+                f"<b>{index_on_page}. {icon} {html.escape(card_title)}</b>{tag_suffix}\n"
+                f"{meta_row}\n"
+                f"💬 {html.escape(reason_txt)} · 🔗 {links_inline}\n"
+                f"{note_line}"
+            )
+
+        # Clean 4-5 line layout for 🟢 Eşleşen
+        inst_row = f"🏢 {html.escape(inst_pretty)}" + (f" · <code>{html.escape(iln_no)}</code>" if iln_no else "")
+        extra_bits: list[str] = []
+        prog_note = next((n for n in res.evidence_notes if n.startswith("program adı eşleşti: ")), None)
+        if prog_note:
+            extra_bits.append(f"✅ {prog_note.replace('program adı eşleşti: ', '')}")
+        if is_ranking_only_position(pos):
+            extra_bits.append("📊 Sıralama puanı")
+        crit_warns = _compact_critical_warnings(pos)
+        warn_line = ""
+        if extra_bits or crit_warns:
+            parts_w: list[str] = []
+            if extra_bits:
+                parts_w.append(html.escape(" · ".join(extra_bits)))
+            if crit_warns:
+                parts_w.append(f"⚠️ Kontrol: {html.escape(' · '.join(crit_warns))}")
+            warn_line = " | ".join(parts_w) + "\n"
+
+        return (
+            f"{_CARD_SEP}\n"
+            f"<b>{index_on_page}. 🟢 {html.escape(card_title)}</b>{tag_suffix}\n"
+            f"{inst_row}\n"
+            f"{' · '.join(meta_bits)}\n"
+            f"{warn_line}"
+            f"{note_line}"
+            f"🔗 {links_inline}\n"
+        )
+
     matched_str = _format_matched_fields(res, pos)
     unv_conf_str = _format_unverified_conflicted_fields(res)
     uncontrolled_section = format_card_uncontrolled_summary(pos)
@@ -691,9 +976,6 @@ def format_position_card(
     end_str = format_turkish_date(job.application_end)
     city_str = pos.city if (pos.city and pos.city.strip()) else "belirtilmemiş"
     quota_str = str(pos.quota) if pos.quota is not None else "belirtilmemiş"
-    card_title = clean_display_title(pos.advertisement_title or pos.title)
-
-    ilan_sayfasi_url, basvuru_linki, edevlet_url, iln_no = extract_job_links_and_meta(job)
 
     # İlan No line (shown only if available)
     ilan_no_line = f"🆔 <b>İlan No:</b> {html.escape(iln_no)}\n" if iln_no else ""
@@ -713,7 +995,7 @@ def format_position_card(
     links_section = "\n".join(links_lines) + "\n"
 
     # KPSS line when not required
-    if not getattr(pos, "kpss_required", True) or (pos.kpss_type is None and pos.kpss_year is None):
+    if is_nokpss:
         kpss_line = "📊 <b>KPSS:</b> aranmıyor\n"
     else:
         kpss_line = ""
@@ -727,18 +1009,18 @@ def format_position_card(
         status_badge = "🔴 Uyumsuz"
 
     action_badges = ""
-    tags = []
+    legacy_tags = []
     if is_preferred:
-        tags.append("📌 Takip")
+        legacy_tags.append("📌 Takip")
     if user_actions:
         if "saved" in user_actions:
-            tags.append("⭐")
+            legacy_tags.append("⭐")
         if "applied" in user_actions:
-            tags.append("✅ Başvuruldu")
+            legacy_tags.append("✅ Başvuruldu")
         if "hidden" in user_actions:
-            tags.append("🙈 Gizli")
-    if tags:
-        action_badges = " · " + " ".join(tags)
+            legacy_tags.append("🙈 Gizli")
+    if legacy_tags:
+        action_badges = " · " + " ".join(legacy_tags)
 
     near_miss_line = ""
     near_reasons = getattr(res, "near_miss_reasons", None) or []
@@ -767,28 +1049,38 @@ def format_position_card(
     return card
 
 
-def format_position_detail(job: Job, pos: JobPosition) -> str:
-    """Format detailed view showing raw condition lines and full uncontrolled condition list in HTML."""
-    inst_str = job.institution if (job.institution and job.institution.strip()) else "belirtilmemiş"
+def format_position_detail(job: Job, pos: JobPosition, res: MatchResult | None = None) -> str:
+    """Format detailed view showing match breakdown, raw condition lines, and full uncontrolled conditions in HTML."""
+    inst_str = _pretty_institution(job.institution)
     end_str = format_turkish_date(job.application_end)
     city_str = pos.city if (pos.city and pos.city.strip()) else "belirtilmemiş"
     quota_str = str(pos.quota) if pos.quota is not None else "belirtilmemiş"
 
     ilan_sayfasi_url, basvuru_linki, edevlet_url, iln_no = extract_job_links_and_meta(job)
-    ilan_no_line = f"🆔 <b>İlan No:</b> {html.escape(iln_no)}\n" if iln_no else ""
+    ilan_no_line = f"🆔 <b>İlan No:</b> <code>{html.escape(iln_no)}</code>\n" if iln_no else ""
 
-    links_lines = [
-        f'🔗 <b>İlan Sayfası:</b> <a href="{html.escape(ilan_sayfasi_url, quote=True)}">İlan Sayfası</a>'
-    ]
+    links_parts = [f'<a href="{html.escape(ilan_sayfasi_url, quote=True)}">İlan Sayfası</a>']
     if basvuru_linki:
-        links_lines.append(
-            f'🔗 <b>Başvuru Bağlantısı:</b> <a href="{html.escape(basvuru_linki, quote=True)}">Başvuru Bağlantısı</a>'
-        )
+        links_parts.append(f'<a href="{html.escape(basvuru_linki, quote=True)}">Başvuru Bağlantısı</a>')
     if edevlet_url:
-        links_lines.append(
-            f'🔗 <b>e-Devlet Başvurusu:</b> <a href="{html.escape(edevlet_url, quote=True)}">e-Devlet Başvurusu</a>'
+        links_parts.append(f'<a href="{html.escape(edevlet_url, quote=True)}">e-Devlet Başvurusu</a>')
+    links_section = "🔗 " + " · ".join(links_parts)
+
+    match_section = ""
+    if res is not None:
+        m_str = _format_matched_fields(res, pos)
+        u_str = _format_unverified_conflicted_fields(res)
+        status_lbl = (
+            "🟢 Eşleşen"
+            if res.status == MatchingStatus.ESLESIYOR
+            else ("🟡 Doğrulanamayan" if res.status in (MatchingStatus.BELIRSIZ, MatchingStatus.INCELEME_GEREKLI) else "🔴 Uyumsuz")
         )
-    links_section = "\n".join(links_lines)
+        m_lines = [f"<b>Durum:</b> {status_lbl}"]
+        if m_str != "Yok":
+            m_lines.append(f"✅ <b>Eşleşen:</b> {html.escape(m_str)}")
+        if u_str != "Yok":
+            m_lines.append(f"⚠️ <b>Dikkat:</b> {html.escape(u_str)}")
+        match_section = "\n".join(m_lines) + "\n\n"
 
     # Extract raw condition lines
     raw_lines: list[str] = []
@@ -840,18 +1132,18 @@ def format_position_detail(job: Job, pos: JobPosition) -> str:
 
     detail_msg = (
         "🔍 <b>POZİSYON DETAYI</b>\n\n"
-        f"📌 <b>Başlık:</b> {html.escape(card_title)}\n"
+        f"📌 <b>{html.escape(card_title)}</b>\n"
         f"{ilan_no_line}"
-        f"💼 <b>Unvan:</b> {html.escape(pos.title)}\n"
         f"🏢 <b>Kurum:</b> {html.escape(inst_str)}\n"
         f"📅 <b>Son Başvuru:</b> {html.escape(end_str)}\n"
-        f"📍 <b>İl:</b> {html.escape(city_str)} | 👥 <b>Kontenjan:</b> {html.escape(quota_str)}\n"
+        f"📍 <b>İl:</b> {html.escape(city_str)} · 👥 <b>Kontenjan:</b> {html.escape(quota_str)}\n"
         f"{links_section}\n\n"
+        f"{match_section}"
         "📄 <b>İlanın Ham Koşul Satırları:</b>\n"
         f"{html.escape(raw_text_display)}\n\n"
         "📋 <b>Kontrol Edilmeyen Şartların Tam Listesi:</b>\n"
         f"{uncontrolled_str}\n\n"
-        "⚠️ <b>Önemli Hatırlatma:</b> Bu şartlar bot tarafından otomatik denetlenememektedir; başvuru yapmadan önce resmî ilan metnini mutlaka kendiniz inceleyiniz."
+        "⚠️ <b>Önemli Hatırlatma:</b> Başvuru yapmadan önce resmî ilan metnini mutlaka inceleyiniz."
     )
     return detail_msg
 
@@ -1012,7 +1304,7 @@ async def ilanlar_command(
         is_edit=False,
         service=service,
         now=now,
-        filter_mode=FILTER_ALL,
+        filter_mode=FILTER_ALL if search_query else None,
         search_query=search_query,
     )
 
@@ -1026,16 +1318,16 @@ async def render_ilanlar_page(
     is_edit: bool = False,
     service: IlanlarService | None = None,
     now: datetime.datetime | datetime.date | str | None = None,
-    filter_mode: str = FILTER_ALL,
+    filter_mode: str | None = FILTER_ALL,
     search_query: str | None = None,
 ) -> None:
-    """Render a paginated page of job listings in HTML with quick filters and actions."""
+    """Render a compact, tab-based paginated page of job listings in HTML."""
     service = service or IlanlarService()
     profile = service.get_user_profile(user_id)
     if profile is None:
         return
 
-    if filter_mode not in VALID_FILTERS:
+    if filter_mode is not None and filter_mode not in VALID_FILTERS:
         filter_mode = FILTER_ALL
 
     if search_query is None and hasattr(context, "user_data") and isinstance(context.user_data, dict):
@@ -1072,6 +1364,30 @@ async def render_ilanlar_page(
         if k in hidden_keys:
             acts.add("hidden")
         return acts
+
+    # Visible (non-hidden, non-blacklisted) buckets for accurate tab counts & smart default tab
+    visible_matched = [
+        (j, p, r)
+        for j, p, r in matched
+        if position_action_key(j, p) not in hidden_keys and not matches_any_keyword(j, p, exclude_kws)
+    ]
+    visible_unverified = [
+        (j, p, r)
+        for j, p, r in unverified
+        if position_action_key(j, p) not in hidden_keys and not matches_any_keyword(j, p, exclude_kws)
+    ]
+
+    # Smart default when /ilanlar is invoked without explicit filter:
+    # show ONLY 🟢 Eşleşenler when matched items exist so 🟡 Doğrulanamayanlar never clutter the feed!
+    auto_fallback_note = ""
+    if filter_mode is None:
+        if visible_matched:
+            filter_mode = FILTER_MATCH
+        elif visible_unverified:
+            filter_mode = FILTER_UNVERIFIED
+            auto_fallback_note = "ℹ️ <i>Kesin eşleşen ilan yok; doğrulanamayan aday ilanlar gösteriliyor.</i>"
+        else:
+            filter_mode = FILTER_ALL
 
     # Count hidden & blacklisted among matched+unverified for header note
     user_hidden_visible_count = sum(
@@ -1112,10 +1428,11 @@ async def render_ilanlar_page(
     elif filter_mode == FILTER_NEAR_MISS:
         for j, p, r in near_miss_items:
             display_items.append(("Yakın İlanlar", j, p, r))
+    elif filter_mode == FILTER_UNVERIFIED:
+        for j, p, r in visible_unverified:
+            display_items.append(("Doğrulanamayanlar", j, p, r))
     else:
-        for j, p, r in matched:
-            if position_action_key(j, p) in hidden_keys or matches_any_keyword(j, p, exclude_kws):
-                continue
+        for j, p, r in visible_matched:
             if filter_mode == FILTER_NEW and not _is_job_recent(j, now=now):
                 continue
             if filter_mode == FILTER_NOKPSS and not _is_position_nokpss(p):
@@ -1123,9 +1440,7 @@ async def render_ilanlar_page(
             display_items.append(("Eşleşenler", j, p, r))
 
         if filter_mode != FILTER_MATCH:
-            for j, p, r in unverified:
-                if position_action_key(j, p) in hidden_keys or matches_any_keyword(j, p, exclude_kws):
-                    continue
+            for j, p, r in visible_unverified:
                 if filter_mode == FILTER_NEW and not _is_job_recent(j, now=now):
                     continue
                 if filter_mode == FILTER_NOKPSS and not _is_position_nokpss(p):
@@ -1164,8 +1479,26 @@ async def render_ilanlar_page(
     total_pages = max(1, math.ceil(total_items / PAGE_SIZE))
     page = max(1, min(page, total_pages))
 
-    # Build header text
-    header_parts = ["📋 <b>KAMU PERSONELİ ALIM İLANLARI</b>\n"]
+    filter_titles = {
+        FILTER_ALL: "Tümü",
+        FILTER_MATCH: "🟢 Eşleşenler",
+        FILTER_UNVERIFIED: "🟡 Doğrulanamayanlar",
+        FILTER_SAVED: "⭐ Kayıtlılar",
+        FILTER_APPLIED: "✅ Başvurduklarım",
+        FILTER_NEW: "🆕 Son 3 Gün",
+        FILTER_NOKPSS: "KPSS'siz",
+        FILTER_HIDDEN: "🙈 Gizlenenler",
+        FILTER_NEAR_MISS: "💡 Yakın İlanlar",
+    }
+    tab_title = filter_titles.get(filter_mode, "İlanlar")
+
+    # Compact 2-line header
+    header_parts = [
+        f"📋 <b>KAMU İLANLARI</b> · {tab_title}",
+        f"🟢 <b>{len(visible_matched)}</b> Eşleşen · 🟡 <b>{len(visible_unverified)}</b> Doğrulanamayan"
+        + (f" · 🔴 <b>{len(incompatible)}</b> Uyumsuz" if show_incompatible else "")
+        + f" · <b>Sayfa {page}/{total_pages}</b>",
+    ]
 
     # Warning if user has any KPSS record with empty type
     has_empty_kpss_type = any(
@@ -1174,46 +1507,37 @@ async def render_ilanlar_page(
     )
     if has_empty_kpss_type:
         header_parts.append(
-            "⚠️ <i>Profilinizde puan türü belirtilmemiş KPSS kaydı bulunmaktadır. İlanların doğru değerlendirilmesi için lütfen /durum menüsünden puan türünüzü ekleyin.</i>\n"
+            "⚠️ <i>Profilinizde puan türü belirtilmemiş KPSS kaydı bulunmaktadır; doğru eşleşme için /durum üzerinden ekleyin.</i>"
         )
 
+    if auto_fallback_note:
+        header_parts.append(auto_fallback_note)
+
+    meta_notes: list[str] = []
     if hidden_general > 0:
-        header_parts.append(f"ℹ️ <i>{hidden_general} genel kodlu (2001/3001/4001) ilan tercihiniz doğrultusunda gizlendi.</i>")
-
+        meta_notes.append(f"{hidden_general} genel kodlu (2001/3001/4001) ilan gizlendi")
     if user_hidden_visible_count > 0 and filter_mode != FILTER_HIDDEN:
-        header_parts.append(f"🙈 <i>{user_hidden_visible_count} ilan sizin tarafınızdan gizlendi.</i>")
-
+        meta_notes.append(f"🙈 {user_hidden_visible_count} gizli")
     if blacklisted_visible_count > 0:
-        header_parts.append(f"🚫 <i>{blacklisted_visible_count} ilan kara listeniz nedeniyle gizlendi.</i>")
+        meta_notes.append(f"🚫 {blacklisted_visible_count} ilan kara listeniz nedeniyle gizli")
+    if meta_notes:
+        header_parts.append(f"<i>{' · '.join(meta_notes)}</i>")
 
-    filter_labels = {
-        FILTER_ALL: None,
-        FILTER_MATCH: "🟢 Sadece Eşleşenler",
-        FILTER_SAVED: "⭐ Kaydedilenler",
-        FILTER_APPLIED: "✅ Başvurduklarım",
-        FILTER_NEW: "🆕 Son 3 Gün",
-        FILTER_NOKPSS: "📊 KPSS'siz İlanlar",
-        FILTER_HIDDEN: "🙈 Gizlenen İlanlar",
-        FILTER_NEAR_MISS: "💡 Yakın İlanlar (… olsaydı başvurabilirdin)",
-    }
-    active_filter_label = filter_labels.get(filter_mode)
-    if active_filter_label:
-        header_parts.append(f"🔎 <b>Aktif Filtre:</b> {active_filter_label} ({total_items})")
     if search_query:
         header_parts.append(f"🔍 <b>Arama:</b> <code>{html.escape(search_query)}</code> ({total_items} sonuç)")
 
-    header_parts.append(
-        f"\nÖzet: <b>{len(matched)} Eşleşen</b>, <b>{len(unverified)} Doğrulanamayan</b>"
-        + (f", <b>{len(incompatible)} Uyumsuz</b>" if show_incompatible else f" (ve {len(incompatible)} gizli uyumsuz)")
-        + f" | <b>Sayfa {page}/{total_pages}</b>\n"
-    )
-    header_text = "\n".join(header_parts)
+    header_text = "\n".join(header_parts) + "\n"
 
     if total_items == 0:
         if search_query:
             body_text = f"\n<i>'{html.escape(search_query)}' aramasına uygun ilan bulunamadı.</i>\n"
+        elif filter_mode == FILTER_MATCH and visible_unverified:
+            body_text = (
+                f"\n<i>Profilinizle kesin eşleşen ilan yok. "
+                f"Aşağıdan 🟡 Doğrulanamayan ({len(visible_unverified)}) sekmesine bakabilirsiniz.</i>\n"
+            )
         elif filter_mode != FILTER_ALL:
-            body_text = "\n<i>Bu filtrede gösterilecek ilan bulunamadı.</i>\n"
+            body_text = "\n<i>Bu sekmede gösterilecek ilan bulunamadı.</i>\n"
         else:
             body_text = "\n<i>Profilinize uygun ilan bulunamadı.</i>\n"
         page_items = []
@@ -1226,20 +1550,23 @@ async def render_ilanlar_page(
         for sec_name, _, _, _ in display_items:
             sec_counts[sec_name] = sec_counts.get(sec_name, 0) + 1
 
+        # Only show section sub-headers when multiple sections appear on the same view (e.g. Tümü / Kayıtlılar)
+        multi_sec_mode = len(sec_counts) > 1 or filter_mode == FILTER_ALL
+
         body_cards = []
         current_section = None
         for i, (sec_name, job, pos, res) in enumerate(page_items, start=start_idx + 1):
-            if sec_name != current_section:
+            if multi_sec_mode and sec_name != current_section:
                 current_section = sec_name
                 cnt = sec_counts.get(sec_name, 0)
                 if sec_name == "Eşleşenler":
-                    body_cards.append(f"\n<b>🟢 Eşleşenler ({cnt})</b>\n")
+                    body_cards.append(f"\n<b>🟢 Eşleşenler ({cnt})</b>")
                 elif sec_name == "Doğrulanamayanlar":
-                    body_cards.append(f"\n<b>🟡 Doğrulanamayanlar ({cnt})</b>\n")
+                    body_cards.append(f"\n<b>🟡 Doğrulanamayanlar ({cnt})</b>")
                 elif sec_name == "Yakın İlanlar":
-                    body_cards.append(f"\n<b>💡 Yakın İlanlar — Şartı Sağlasaydınız Başvurabilirdiniz ({cnt})</b>\n")
+                    body_cards.append(f"\n<b>💡 Yakın İlanlar ({cnt})</b>")
                 elif sec_name == "Uyumsuzlar":
-                    body_cards.append(f"\n<b>🔴 Uyumsuz İlanlar ({cnt})</b>\n")
+                    body_cards.append(f"\n<b>🔴 Uyumsuzlar ({cnt})</b>")
 
             pos_key = position_action_key(job, pos)
             card = format_position_card(
@@ -1250,52 +1577,32 @@ async def render_ilanlar_page(
                 user_actions=_pos_actions(job, pos),
                 user_note=notes_map.get(pos_key),
                 is_preferred=matches_any_keyword(job, pos, prefer_kws),
+                compact=True,
+                now=now,
             )
-            body_cards.append(card)
+            body_cards.append(card.rstrip("\n"))
 
-        body_text = "\n".join(body_cards)
+        body_text = "\n" + "\n".join(body_cards) + "\n"
 
     full_message = header_text + body_text
 
-    # Build inline keyboard
+    # Build clean, minimal inline keyboard
     keyboard_rows: list[list[InlineKeyboardButton]] = []
     show_inc_int = 1 if show_incompatible else 0
 
-    # Row 1: "📋 Şartların tamamı" buttons for positions that have uncontrolled conditions
+    # Row 1: Single sleek row of Detail quick-tap buttons (🔍 1  🔍 2  🔍 3  🔍 4  🔍 5)
+    # Tapping opens full detail view with match breakdown, '📋 Şartların tamamı', Save/Applied/Hide, Notes, and .ics
     if page_items:
-        sart_buttons = []
-        for i, (_, _, pos, _) in enumerate(page_items, start=(page - 1) * PAGE_SIZE + 1):
-            raw_uncontrolled = pos.uncontrolled_conditions
-            if not raw_uncontrolled and pos.general_conditions:
-                try:
-                    gc = json.loads(pos.general_conditions)
-                    if isinstance(gc, dict):
-                        raw_uncontrolled = gc.get("uncontrolled_conditions")
-                except (json.JSONDecodeError, TypeError) as exc:
-                    logger.warning("pos.general_conditions ayrıştırılamadı: %s", type(exc).__name__)
-                    raw_uncontrolled = []
+        detail_buttons = [
+            InlineKeyboardButton(
+                f"🔍 {i}. Detay" if len(page_items) <= 2 else f"🔍 {i}",
+                callback_data=f"ilan_dt:{user_id}:{pos.id}:{page}:{show_inc_int}:{filter_mode}",
+            )
+            for i, (_, _, pos, _) in enumerate(page_items, start=(page - 1) * PAGE_SIZE + 1)
+        ]
+        keyboard_rows.append(detail_buttons)
 
-            if raw_uncontrolled:
-                btn_text = f"📋 {i}. kartın şartları" if len(page_items) > 1 else "📋 Şartların tamamı"
-                p_id_str = str(pos.id if pos.id is not None else pos.source_position_id)[:50]
-                btn_cb = f"sart:{p_id_str}"
-                sart_buttons.append(InlineKeyboardButton(btn_text, callback_data=btn_cb))
-
-        for idx in range(0, len(sart_buttons), 2):
-            keyboard_rows.append(sart_buttons[idx : idx + 2])
-
-        # Detail buttons (click to view details + Save / Applied / Hide actions)
-        detail_buttons = []
-        for i, (_, _, pos, _) in enumerate(page_items, start=(page - 1) * PAGE_SIZE + 1):
-            btn_text = f"🔍 {i}. Detay"
-            btn_cb = f"ilan_dt:{user_id}:{pos.id}:{page}:{show_inc_int}:{filter_mode}"
-            detail_buttons.append(InlineKeyboardButton(btn_text, callback_data=btn_cb))
-
-        # Split detail buttons into chunks of 3
-        for idx in range(0, len(detail_buttons), 3):
-            keyboard_rows.append(detail_buttons[idx : idx + 3])
-
-    # Quick Filter Bar
+    # Status & Quick Filter Tabs
     def _flbl(code: str, label: str) -> str:
         return f"✓ {label}" if filter_mode == code else label
 
@@ -1303,70 +1610,85 @@ async def render_ilanlar_page(
         base = f"ilan_pg:{user_id}:{pg}:{show_inc}"
         return base if fmode == FILTER_ALL else f"{base}:{fmode}"
 
-    filter_row_1 = [
-        InlineKeyboardButton(_flbl(FILTER_ALL, "Tümü"), callback_data=_pg_cb(1, 0, FILTER_ALL)),
-        InlineKeyboardButton(_flbl(FILTER_MATCH, "🟢 Eşleşen"), callback_data=_pg_cb(1, 0, FILTER_MATCH)),
+    # Row 2: Primary Status Tabs (🟢 Eşleşen | 🟡 Belirsiz | Tümü)
+    keyboard_rows.append([
+        InlineKeyboardButton(
+            _flbl(FILTER_MATCH, f"🟢 Eşleşen ({len(visible_matched)})"),
+            callback_data=_pg_cb(1, 0, FILTER_MATCH),
+        ),
+        InlineKeyboardButton(
+            _flbl(FILTER_UNVERIFIED, f"🟡 Belirsiz ({len(visible_unverified)})"),
+            callback_data=_pg_cb(1, 0, FILTER_UNVERIFIED),
+        ),
+        InlineKeyboardButton(
+            _flbl(FILTER_ALL, "Tümü"),
+            callback_data=_pg_cb(1, 0, FILTER_ALL),
+        ),
+    ])
+
+    # Row 3: Personal & Quick Filters
+    filter_row_3 = [
         InlineKeyboardButton(_flbl(FILTER_NEW, "🆕 3 Gün"), callback_data=_pg_cb(1, 0, FILTER_NEW)),
         InlineKeyboardButton(_flbl(FILTER_NOKPSS, "KPSS'siz"), callback_data=_pg_cb(1, 0, FILTER_NOKPSS)),
-    ]
-    keyboard_rows.append(filter_row_1)
-
-    filter_row_2 = [
         InlineKeyboardButton(
-            _flbl(FILTER_SAVED, f"⭐ Kayıtlı ({active_saved_cnt})"),
+            _flbl(FILTER_SAVED, f"⭐ ({active_saved_cnt})"),
             callback_data=_pg_cb(1, 0, FILTER_SAVED),
         ),
         InlineKeyboardButton(
-            _flbl(FILTER_APPLIED, f"✅ Başvuru ({active_applied_cnt})"),
+            _flbl(FILTER_APPLIED, f"✅ ({active_applied_cnt})"),
             callback_data=_pg_cb(1, 0, FILTER_APPLIED),
         ),
     ]
+    keyboard_rows.append(filter_row_3)
+
+    # Row 4 (Optional): Near-miss / Hidden / Incompatible toggle — only when non-empty
+    extra_row: list[InlineKeyboardButton] = []
     if active_near_cnt > 0 or filter_mode == FILTER_NEAR_MISS:
-        filter_row_2.append(
+        extra_row.append(
             InlineKeyboardButton(
                 _flbl(FILTER_NEAR_MISS, f"💡 Yakın ({active_near_cnt})"),
                 callback_data=_pg_cb(1, 0, FILTER_NEAR_MISS),
             )
         )
     if active_hidden_cnt > 0 or filter_mode == FILTER_HIDDEN:
-        filter_row_2.append(
+        extra_row.append(
             InlineKeyboardButton(
                 _flbl(FILTER_HIDDEN, f"🙈 Gizli ({active_hidden_cnt})"),
                 callback_data=_pg_cb(1, 0, FILTER_HIDDEN),
             )
         )
-    keyboard_rows.append(filter_row_2)
+    if len(incompatible) > 0 and filter_mode == FILTER_ALL:
+        if not show_incompatible:
+            extra_row.append(
+                InlineKeyboardButton(
+                    f"❌ Uyumsuz ({len(incompatible)})",
+                    callback_data=_pg_cb(1, 1, FILTER_ALL),
+                )
+            )
+        else:
+            extra_row.append(
+                InlineKeyboardButton(
+                    "🙈 Uyumsuzları gizle",
+                    callback_data=_pg_cb(1, 0, FILTER_ALL),
+                )
+            )
+    if extra_row:
+        keyboard_rows.append(extra_row)
 
     if search_query:
         keyboard_rows.append(
             [InlineKeyboardButton(f"✖️ Aramayı Temizle ({search_query[:20]})", callback_data=f"ilan_clrq:{user_id}")]
         )
 
-    # Pagination buttons
-    nav_row: list[InlineKeyboardButton] = []
-    if page > 1:
-        nav_row.append(InlineKeyboardButton("◀️ Önceki", callback_data=_pg_cb(page - 1, show_inc_int)))
-
-    nav_row.append(InlineKeyboardButton(f"Sayfa {page}/{total_pages}", callback_data=f"ilan_noop:{user_id}"))
-
-    if page < total_pages:
-        nav_row.append(InlineKeyboardButton("Sonraki ▶️", callback_data=_pg_cb(page + 1, show_inc_int)))
-
-    keyboard_rows.append(nav_row)
-
-    # Incompatible toggle button (in default 'all' filter mode)
-    if len(incompatible) > 0 and filter_mode == FILTER_ALL:
-        if not show_incompatible:
-            toggle_btn = InlineKeyboardButton(
-                f"❌ Uyumsuzları da göster ({len(incompatible)})",
-                callback_data=_pg_cb(1, 1, FILTER_ALL),
-            )
-        else:
-            toggle_btn = InlineKeyboardButton(
-                "🙈 Uyumsuzları gizle",
-                callback_data=_pg_cb(1, 0, FILTER_ALL),
-            )
-        keyboard_rows.append([toggle_btn])
+    # Pagination row (only shown when > 1 page)
+    if total_pages > 1:
+        nav_row: list[InlineKeyboardButton] = []
+        if page > 1:
+            nav_row.append(InlineKeyboardButton("◀️ Önceki", callback_data=_pg_cb(page - 1, show_inc_int)))
+        nav_row.append(InlineKeyboardButton(f"{page} / {total_pages}", callback_data=f"ilan_noop:{user_id}"))
+        if page < total_pages:
+            nav_row.append(InlineKeyboardButton("Sonraki ▶️", callback_data=_pg_cb(page + 1, show_inc_int)))
+        keyboard_rows.append(nav_row)
 
     reply_markup = InlineKeyboardMarkup(keyboard_rows)
 
@@ -1715,7 +2037,9 @@ async def ilanlar_callback_handler(update: Update, context: ContextTypes.DEFAULT
             await query.answer("Pozisyon bulunamadı veya silinmiş.")
             return
 
-        detail_text = format_position_detail(job, pos)
+        user_profile = service.get_user_profile(target_user_id)
+        match_res = service.matching_engine.match(user_profile, pos) if user_profile else None
+        detail_text = format_position_detail(job, pos, res=match_res)
         pos_key = position_action_key(job, pos)
         try:
             active_actions = PositionActionRepository(service.db_path).get_position_actions(target_user_id, pos_key)

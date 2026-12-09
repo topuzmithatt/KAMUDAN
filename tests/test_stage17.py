@@ -326,7 +326,7 @@ async def test_ilanlar_filters_search_and_actions(tmp_path: Path, monkeypatch) -
     ctx_search = _mk_ctx(args=["tarim"])
     await ilanlar_command(upd_search, ctx_search, service=svc)
     sent_search = upd_search.message.reply_text.call_args.args[0]
-    assert "TARIM VE ORMAN" in sent_search
+    assert "Tarım ve Orman" in sent_search or "TARIM VE ORMAN" in sent_search
     assert "PİLOT" not in sent_search
 
     # 2. FILTER_MATCH -> only matched, not uncertain pilot

@@ -150,8 +150,8 @@ async def test_expired_notice_removed_and_active_duzce_cards_displayed(duzce_and
     # 3. İTÜ positions must NOT appear (since İTÜ deadline 2026-10-27 has passed)
     assert "İstanbul Teknik Üniversitesi" not in reply_text
 
-    # 4. Summary line must preserve '(ve N gizli uyumsuz)'
-    assert "(ve " in reply_text and "gizli uyumsuz)" in reply_text
+    # 4. Incompatible items remain hidden from default matched view
+    assert "🔴" not in reply_text
 
 
 @pytest.mark.asyncio
