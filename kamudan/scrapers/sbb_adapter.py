@@ -368,6 +368,8 @@ def parse_sbb_date_range(
                 inferred_year = today.year
                 if today.month == 1 and m1_num == 12:
                     inferred_year = today.year - 1
+                elif today.month >= 11 and m1_num <= 2:
+                    inferred_year = today.year + 1
 
             y1 = y1_explicit or inferred_year
             if y2_explicit:
@@ -485,8 +487,32 @@ def find_duplicate_kariyer_kapisi_job(
             continue
         overlap = len(sbb_tokens & kk_tokens)
         denom = min(len(sbb_tokens), len(kk_tokens))
-        if denom > 0 and (overlap / denom) >= 0.5:
+        if denom > 0 and (overlap / denom) >= 0.45:
             return kk
+
+        # When institution has a single KK ad on the exact same deadline date and SBB uses a generic card title
+        # (e.g. "8 MEMUR ALACAK", "2 SÜREKLİ İŞÇİ ALACAK", "2 SÖZLEŞMELİ PERSONEL ALACAK"), treat as duplicate
+        if sbb_end and kk_end and sbb_end == kk_end:
+            same_inst_date_kk = [
+                other
+                for other in existing_kk_jobs
+                if other.source != SBB_SOURCE_NAME
+                and not (other.source_job_id or "").startswith("sbb:")
+                and _parse_iso_to_date(other.application_end) == sbb_end
+                and (
+                    normalize_institution_key(other.institution) == kk_inst
+                    or sbb_inst in normalize_institution_key(other.institution)
+                    or normalize_institution_key(other.institution) in sbb_inst
+                )
+            ]
+            generic_sbb = bool(
+                re.search(
+                    r"^\s*\d*\s*(?:\([^)]+\)\s*)?(?:adet\s+)?(?:sözleşmeli\s+|sürekli\s+)?(?:personel|memur|işçi|uzman\s+personel)\s+al",
+                    normalize_tr(sbb_job.title),
+                )
+            )
+            if len(same_inst_date_kk) == 1 and generic_sbb:
+                return kk
 
     return None
 

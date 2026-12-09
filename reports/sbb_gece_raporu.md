@@ -240,5 +240,18 @@ git merge --no-ff feat/sbb-kamuilan
 | 9. Lisans İnşaat Müh. (`2026:P3:82`) | 7 | 24 | 96 | Gündoğmuş Mühendis (`4669`), Başyayla Mühendis (`4669`), Gaziosmanpaşa, Dicle & Kuzey Anadolu KA |
 | 10. Lisans Tarih (KPSS'siz) | 0 | 58 | 69 | Sıfır yalancı pozitif |
 
+---
+
+## 11. Milestone 8 — Kariyer Kapısı Çapraz Tekilleştirme Denetimi ve Tam Regresyon
+
+- **Çapraz Tekilleştirme Denetimi (`data/kamudan.sqlite3` salt-okunur kopyası):**
+  - Mevcut Kariyer Kapısı ilanı: **53** | Benzersiz aktif SBB PDF: **58**
+  - Tespit edilen gerçek mükerrer: **30 / 30** (`0` yanlış mükerrer, `0` kaçan mükerrer — GİB'in aynı gün biten 5 farklı ilanı birebir ayrıldı; Zafer KA, Dicle KA, HSK ve Ankara KA genel başlıklı SBB ilanları tekil aynı-tarih kuralıyla yakalandı).
+  - Net yeni SBB aktif ilanı (Kariyer Kapısı'nda bulunmayan): **28 ilan** (17 belediye/il özel idaresi + GİB 40 Devlet Gelir Uzman Yrd., Kültür ve Turizm 6 Restoratör, TCDD, İSKİ, Kuzey Anadolu KA, Eti Maden, TÜBA, İçişleri, Doğa Koruma vb.).
+  - Ek tarih düzeltmesi: `parse_sbb_date_range()` Aralık ayında gelecek yılın Ocak tarihlerini (`"11 Ocak - 20 Ocak"`) `2027-01-20` olarak doğru devredecek şekilde güncellendi.
+- **Yeni Gerçek Küme Fixture'ları (`tests/fixtures/gercek_sbb/`):** `cluster_a_alanya.pdf` (158 KB, 9 pozisyon), `cluster_b_tarim.pdf` (240 KB, 7 branş), `cluster_c_bursa.pdf` (255 KB, 5 belediye pozisyonu).
+- **Tam `pytest` (M8 Kapısı):** **269 passed, 0 failed** (`Command exited with code 0`, `176.77s`).
+
+
 
 

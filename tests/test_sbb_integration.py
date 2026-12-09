@@ -535,3 +535,105 @@ def test_cli_sbb_analiz_and_archive_dry_run(tmp_path: Path, capsys) -> None:
     assert "2025-12: 15" in out_an
 
 
+# ---------------------------------------------------------------------------
+# 9. Milestone 6–8: Multi-Page Table Splitting (Clusters A, B, C) & Edge Cases
+# ---------------------------------------------------------------------------
+
+
+def test_cluster_a_b_c_multi_position_pdf_splitting(tmp_path: Path) -> None:
+    q_repo = _init_db_with_quals(tmp_path / "clusters.sqlite3")
+    adapter = SbbAdapter(qualification_repo=q_repo)
+    ref = datetime.date(2026, 12, 9)
+
+    # Cluster A: Alanya Alaaddin Keykubat Ünv. (multi-page p1-2 table -> 9 exact 4/B positions)
+    res_a = extract_pdf_text(FIXTURES_DIR / "cluster_a_alanya.pdf")
+    assert any(t.page_end > t.page_start for t in res_a.tables)
+    job_a, pos_a = adapter.adapt_listing(
+        {
+            "kod": "CLUSTERA01",
+            "href": "ilanDetay.aspx?kod=abc%2bdef%2f123",
+            "institution": "ALANYA ALAADDİN KEYKUBAT ÜNİVERSİTESİ",
+            "title": "23 SÖZLEŞMELİ PERSONEL ALACAK",
+            "date_range": "8 Aralık - 22 Aralık",
+        },
+        res_a,
+        ref_date=ref,
+    )
+    assert job_a.source_url == "https://kamuilan.sbb.gov.tr/ilanDetay.aspx?kod=abc%2bdef%2f123"
+    assert len(pos_a) == 9
+    assert all(not p.is_education_unresolved for p in pos_a)
+    assert any(p.education_level == "ortaogretim" and "2001" in p.qualification_codes for p in pos_a)
+    assert any(p.education_level == "lisans" and p.kpss_type == "P3" for p in pos_a)
+
+    # Cluster B: Tarım ve Orman Bakanlığı (7 Uzman Yrd. branches, incl. Bilgisayar Mühendisliği 4531)
+    res_b = extract_pdf_text(FIXTURES_DIR / "cluster_b_tarim.pdf")
+    _, pos_b = adapter.adapt_listing(
+        {
+            "kod": "CLUSTERB01",
+            "institution": "TARIM VE ORMAN BAKANLIĞI",
+            "title": "24 TARIM VE ORMAN UZMAN YARDIMCISI ALACAK",
+            "date_range": "15 Aralık - 31 Aralık",
+        },
+        res_b,
+        ref_date=ref,
+    )
+    assert len(pos_b) == 7
+    assert all(not p.is_education_unresolved for p in pos_b)
+    assert any("4531" in p.qualification_codes and p.kpss_min_score == 70.0 for p in pos_b)
+
+    # Cluster C: Bursa Büyükşehir Belediyesi (9-col standard municipality -> 5 exact Zabıta positions)
+    res_c = extract_pdf_text(FIXTURES_DIR / "cluster_c_bursa.pdf")
+    _, pos_c = adapter.adapt_listing(
+        {
+            "kod": "CLUSTERC01",
+            "institution": "BURSA BÜYÜKŞEHİR BELEDİYE BAŞKANLIĞI",
+            "title": "90 MEMUR ALACAK",
+            "date_range": "14 Aralık - 18 Aralık",
+        },
+        res_c,
+        ref_date=ref,
+    )
+    assert len(pos_c) == 5
+    assert all(not p.is_education_unresolved for p in pos_c)
+    assert any(p.education_level == "onlisans" and "3001" in p.qualification_codes and p.kpss_type == "P93" for p in pos_c)
+    assert any(p.education_level == "lisans" and "4421" in p.qualification_codes and p.kpss_min_score == 70.0 for p in pos_c)
+
+
+def test_january_rollover_manset_dedup_and_generic_kk_dedup() -> None:
+    # 1. Both months in January while ref_date is December -> next year (2027)
+    s1, e1, u1 = parse_sbb_date_range("11 Ocak - 20 Ocak", ref_date=datetime.date(2026, 12, 9))
+    assert u1 is False
+    assert s1 == "2027-01-11T00:00:00"
+    assert e1 == "2027-01-20T23:59:00"
+
+    # 2. #manset duplicate of #nav2 with different encrypted kod is deduplicated cleanly
+    html_dup = """
+    <div id="manset"><a href="ilanDetay.aspx?kod=AAA%2b111"><span class="black">ÖRNEK KURUM</span><span class="patrol">5 MEMUR ALACAK</span><span class="h5date">10 Aralık - 20 Aralık</span></a></div>
+    <div id="nav2"><a href="ilanDetay.aspx?kod=BBB%2b222"><span class="black">ÖRNEK KURUM</span><span class="patrol">5 MEMUR ALACAK</span><span class="h5date">10 Aralık - 20 Aralık</span></a></div>
+    """
+    items, stats = parse_sbb_index_html(html_dup)
+    assert len(items) == 1
+    assert stats["manset_duplicates_skipped"] == 1
+    assert "%2b" in items[0]["url"]
+
+    # 3. Generic SBB card ("8 MEMUR ALACAK") matches single same-date KK job ("HSK - VHKİ")
+    kk_hsk = Job(
+        source_job_id="kk:hsk01",
+        title="HAKİMLER VE SAVCILAR KURULU BAŞKANLIĞI - Veri Hazırlama ve Kontrol İşletmeni",
+        institution="HAKİMLER VE SAVCILAR KURULU BAŞKANLIĞI",
+        application_end="2026-12-18T17:00:00",
+        source_hash="h1",
+        raw_data="{}",
+    )
+    sbb_hsk = Job(
+        source_job_id="sbb:hsk99",
+        title="8 MEMUR ALACAK",
+        institution="HAKİMLER VE SAVCILAR KURULU",
+        application_end="2026-12-18T23:59:00",
+        source_hash="h2",
+        raw_data="{}",
+    )
+    assert find_duplicate_kariyer_kapisi_job(sbb_hsk, [kk_hsk]) is kk_hsk
+
+
+
