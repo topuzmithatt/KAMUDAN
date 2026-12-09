@@ -35,4 +35,5 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = [
     "ignore::telegram.warnings.PTBUserWarning",
+    "ignore:Using .httpx. with .starlette.testclient.",
 ]

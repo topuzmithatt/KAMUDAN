@@ -86,8 +86,8 @@ def create_app(
             },
         )
 
-    @application.get("/pdf/{job_id}.pdf", tags=["pdf"])
     @application.get("/pdf/{job_id}", tags=["pdf"], include_in_schema=False)
+    @application.get("/pdf/{job_id}.pdf", tags=["pdf"])
     def serve_sbb_pdf_bytes(request: Request, job_id: int) -> Response:
         """Serve inline PDF bytes for a stored SBB job (local cache first, Referer-backed fallback)."""
         active_db = get_db_path(request)
@@ -149,3 +149,4 @@ def create_app(
 
 
 app = create_app()
+
