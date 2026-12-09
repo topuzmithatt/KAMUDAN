@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}KAMUDAN — Kamu Personeli Alım İlanları{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
   <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/app.css">
   <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
@@ -12,7 +13,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="/">
-        <span class="brand-mark" aria-hidden="true">K</span>
+        <img class="brand-logo" src="/static/img/favicon.svg" alt="" width="26" height="26" aria-hidden="true">
         <span>KAMUDAN</span>
       </a>
 
@@ -164,3 +165,4 @@
   {% block scripts %}{% endblock %}
 </body>
 </html>
+
