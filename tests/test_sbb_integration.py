@@ -1085,7 +1085,7 @@ async def test_sbb_browser_safe_link_and_inchat_pdf_delivery(tmp_path: Path, mon
     set_bot_username("Kamudan_Bot")
     try:
         safe_url, safe_lbl = browser_safe_ilan_link(saved_job, saved_job.link or "", short_label=True)
-        assert safe_url == f"https://t.me/Kamudan_Bot?start=pdf_{saved_job.id}"
+        assert safe_url is None
         assert safe_lbl == "İlan"
 
         compact_card = format_position_card(
@@ -1096,27 +1096,16 @@ async def test_sbb_browser_safe_link_and_inchat_pdf_delivery(tmp_path: Path, mon
             compact=True,
         )
         assert "kamuilan.sbb.gov.tr" not in compact_card
+        assert "t.me/" not in compact_card
         assert "SBB Portal" not in compact_card
         assert "e-Devlet" not in compact_card
-        assert f'href="https://t.me/Kamudan_Bot?start=pdf_{saved_job.id}">İlan</a>' in compact_card
         assert 'href="https://kariyerkapisi.gov.tr/isealim">Başvuru</a>' in compact_card
 
         pdf_data, fname = fetch_sbb_pdf_bytes(saved_job, cache_root=cache_root)
         assert pdf_data == fake_pdf
         assert fname.endswith(".pdf")
 
-        upd_start = MagicMock()
-        upd_start.effective_user = MagicMock(id=9901, username="tester", first_name="Test", last_name="")
-        upd_start.message = MagicMock()
-        upd_start.message.reply_document = AsyncMock()
-        upd_start.message.reply_text = AsyncMock()
-        ctx_start = MagicMock()
-        ctx_start.args = [f"pdf_{saved_job.id}"]
-        await start_command(upd_start, ctx_start)
-        upd_start.message.reply_document.assert_awaited_once()
-        upd_start.message.reply_text.assert_not_awaited()
-        assert upd_start.message.reply_document.call_args.kwargs["document"].read() == fake_pdf
-
+        # Detail view callback button delivers PDF cleanly without any /start message
         upd = MagicMock()
         upd.effective_user = MagicMock(id=9901)
         upd.callback_query = MagicMock()
@@ -1129,6 +1118,7 @@ async def test_sbb_browser_safe_link_and_inchat_pdf_delivery(tmp_path: Path, mon
         ctx.user_data = {}
         await ilanlar_callback_handler(upd, ctx)
         upd.callback_query.message.reply_document.assert_awaited_once()
+        assert upd.callback_query.message.reply_document.call_args.kwargs["document"].read() == fake_pdf
     finally:
         set_bot_username(None)
 

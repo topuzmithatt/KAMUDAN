@@ -679,15 +679,12 @@ def browser_safe_ilan_link(
 ) -> tuple[str | None, str]:
     """Return a browser-safe (url, label) pair for Telegram HTML links.
 
-    - Kariyer Kapısı: points directly to the official IlanDetay web page ('İlan').
-    - SBB Kamu İlan: NEVER links to the SBB portal homepage or Referer-gated 404 URL;
-      instead returns a Telegram deep link (`https://t.me/<bot>?start=pdf_<job.id>`)
-      so clicking 'İlan' opens the official PDF directly inside Telegram.
+    - Kariyer Kapısı: points directly to the official IlanDetay web page ('İlan' / 'İlan Sayfası').
+    - SBB Kamu İlan: returns (None, 'İlan') — NEVER links to Referer-gated 404 URLs,
+      the SBB portal homepage, or /start deep-links; official SBB PDFs are delivered
+      cleanly via the callback button inside 🔍 Detay / notifications without any /start message.
     """
     if is_sbb_job(job):
-        uname = (bot_username or _BOT_USERNAME or "").strip().lstrip("@")
-        if uname and job.id is not None:
-            return f"https://t.me/{uname}?start=pdf_{job.id}", "İlan"
         return None, "İlan"
     return ilan_sayfasi_url, ("İlan" if short_label else "İlan Sayfası")
 
@@ -1748,8 +1745,7 @@ async def render_ilanlar_page(
     show_inc_int = 1 if show_incompatible else 0
 
     # Row 1: Single sleek row of Detail quick-tap buttons (🔍 1  🔍 2  🔍 3  🔍 4  🔍 5)
-    # Tapping opens full detail view with match breakdown, '📋 Şartların tamamı', Save/Applied/Hide, Notes, and .ics.
-    # For SBB jobs, clicking 'İlan' directly in the card opens the PDF via deep link (fallback 📄 button only if bot_username unknown).
+    # Tapping opens full detail view with '📄 Resmî PDF'i İndir' (for SBB), '📋 Şartların tamamı', Save/Applied/Hide, Notes, and .ics.
     if page_items:
         detail_buttons = [
             InlineKeyboardButton(
@@ -1759,22 +1755,6 @@ async def render_ilanlar_page(
             for i, (_, _, pos, _) in enumerate(page_items, start=(page - 1) * PAGE_SIZE + 1)
         ]
         keyboard_rows.append(detail_buttons)
-
-        active_bot_uname = getattr(getattr(context, "bot", None), "username", None) or get_bot_username()
-        if not active_bot_uname:
-            sbb_pdf_buttons: list[InlineKeyboardButton] = []
-            seen_sbb_job_ids: set[int] = set()
-            for i, (_, j_item, _, _) in enumerate(page_items, start=(page - 1) * PAGE_SIZE + 1):
-                if is_sbb_job(j_item) and j_item.id is not None and j_item.id not in seen_sbb_job_ids:
-                    seen_sbb_job_ids.add(j_item.id)
-                    sbb_pdf_buttons.append(
-                        InlineKeyboardButton(
-                            f"📄 {i}. PDF" if len(page_items) > 1 else "📄 Resmî PDF",
-                            callback_data=f"ilan_pdf:{user_id}:{j_item.id}",
-                        )
-                    )
-            for idx in range(0, len(sbb_pdf_buttons), 3):
-                keyboard_rows.append(sbb_pdf_buttons[idx : idx + 3])
 
     # Status & Quick Filter Tabs
     def _flbl(code: str, label: str) -> str:
