@@ -190,3 +190,22 @@ git merge --no-ff feat/sbb-kamuilan
   1. SBB `kod` parametresi `%2b` (`+`) ve `%2f` (`/`) içeren rastgele IV'lü şifreli tokendir. `parse_qs` sonrası ham `+` ile URL kurmak 90/98 bağlantıyı bozuyordu; birebir `href` / `quote(kod, safe='')` kullanılarak %100 PDF erişimi sağlandı.
   2. `#manset` ve `#nav2` aynı ilana farklı `kod` ürettiğinden `parse_sbb_index_html()` ve `sbb_fetcher.py` içinde semantik tekilleştirme (`kurum + başlık + tarih`) zorunludur (M6–M7'de uygulanacak).
 
+---
+
+## 9. Milestone 6 — `pdfplumber` Tablo Motoru ve 58 PDF Şablon Küme Analizi
+
+58 benzersiz aktif SBB PDF'inin tamamı `pdfplumber` ile çevrimdışı analiz edildi ve 5 şablon kümesine ayrıldı:
+
+| Küme | Tanım | PDF Sayısı | Tablolu PDF | Çok Satırlı (>=4 satır) | Örnek Başlık Yapısı |
+|---|---|---:|---:|---:|---|
+| **Küme A** | 4/B Üniversite / Kurum Çok Kadrolu | 26 | 26 | 22 | `UNVAN KODU \| UNVANI \| ÖĞRENİM \| KPSS \| ADET \| NİTELİKLER` |
+| **Küme B** | A Grubu (Uzman / Müfettiş / Denetçi Yrd.) | 10 | 6 | 6 | `SIRA NO \| EĞİTİM NİTELİĞİ \| ADET \| KPSS PUAN TÜRÜ` |
+| **Küme C** | Belediye / Memur / Zabıta / İtfaiye | 17 | 16 | 6 | 9 sütunlu standart: `Sıra No \| Unvan \| Sınıf \| Derece \| Adet \| Niteliği \| Cinsiyet \| KPSS Tür \| Taban` |
+| **Küme D** | Düz Metin / Tek Pozisyonlu | 4 | 0 | 0 | Tablosuz düz metin (Bakanlık / Kurum) |
+| **Küme E** | Taranmış / Görüntü Tabanlı | 1 | 0 | 0 | `ilan_042.pdf` (Bozköy Belediyesi — dürüst fallback) |
+| **Toplam** | **Tüm Benzersiz Aktif PDF'ler** | **58** | **48** | **34** | **89 tablo, 13 çok sayfalı birleştirme, 1054 ham satır** |
+
+- `kamudan/scrapers/pdf_extractor.py` güncellendi: `ExtractedPdfTable` veri modeli, tam genişlikli başlık/afiş satırı atlama, çok sayfaya taşan ardışık tabloları sütun şemasıyla birleştirme, sayfa kırılmasında bölünen açıklama satırlarını bir önceki satıra dikme ve dikey birleşik hücrelerde güvenli devralma (`carry-forward`) eklendi.
+- `pyproject.toml` ve `requirements.txt` dosyalarına `pdfplumber>=0.11.0` eklendi.
+
+
