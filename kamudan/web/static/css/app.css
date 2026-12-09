@@ -934,6 +934,7 @@ a:hover {
   font-weight: 500;
   line-height: 21px;
   height: 21px;
+  margin: 0;
   padding: 0 6px;
   text-align: left;
   overflow: hidden;
@@ -942,18 +943,6 @@ a:hover {
   cursor: pointer;
   border-radius: 0;
   transition: opacity 0.12s ease;
-}
-
-.cal-bar.starts-here {
-  margin-left: 3px;
-  border-top-left-radius: 3px;
-  border-bottom-left-radius: 3px;
-}
-
-.cal-bar.ends-here {
-  margin-right: 3px;
-  border-top-right-radius: 3px;
-  border-bottom-right-radius: 3px;
 }
 
 .cal-bar.is-dimmed,
@@ -1509,15 +1498,29 @@ details.accordion .accordion-body {
   }
 
   .cal-week {
-    min-height: 54px;
+    min-height: 58px;
+  }
+
+  .cal-week-fg {
+    padding: 3px 0 6px;
   }
 
   .cal-week-bars {
-    display: none;
+    display: grid;
+    grid-auto-rows: 7px;
+    gap: 3px 0;
+  }
+
+  .cal-bar {
+    height: 7px;
+    line-height: 7px;
+    padding: 0;
+    font-size: 0;
+    color: transparent;
   }
 
   .cal-day-splits {
-    display: flex;
+    display: none;
   }
 
   .cal-day-btn {
