@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block title %}Başvuru Takibi ve Takvim — KAMUDAN{% endblock %}
+
+{% block content %}
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Başvuru Takibi ve Son Başvuru Takvimi</h1>
+      <p class="page-subtitle">Kaydettiğiniz ve başvurduğunuz ilanları takip edin, kişisel not ekleyin ve tek tıkla takviminize (.ics) aktarın.</p>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;" id="bulk-ics-actions">
+      {% if current_user %}
+        <a href="/api/calendar.ics?scope=saved" class="btn btn-sm">Kaydedilenler (.ics)</a>
+        <a href="/api/calendar.ics?scope=applied" class="btn btn-sm">Başvurduklarım (.ics)</a>
+        <a href="/api/calendar.ics?scope=all_tracked" class="btn btn-primary btn-sm">Tümünü İndir (.ics)</a>
+      {% else %}
+        <a id="guest-bulk-ics-btn" href="#" class="btn btn-primary btn-sm" style="display:none;">Takip Edilenleri İndir (.ics)</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="notice-bar" style="margin-bottom:18px;">
+    <div class="notice-bar-text">
+      <strong>.ics Takvim Uyumluluğu:</strong> İndirdiğiniz takvim dosyası Google Takvim, Apple Takvim, Outlook ve Samsung Takvim ile doğrudan uyumludur (48 saat ve 3 saat öncesi hatırlatıcılı).
+    </div>
+  </div>
+
+  <div id="tracker-region">
+    {% if tracked_items %}
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>İlan / Pozisyon</th>
+              <th>Durum</th>
+              <th>Son Başvuru</th>
+              <th>Kişisel Not</th>
+              <th style="text-align:right;">İşlemler</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in tracked_items %}
+              <tr>
+                <td>
+                  <div style="font-weight:600;">
+                    <a href="/ilan/{{ item.job_id }}">{{ item.title }}</a>
+                  </div>
+                  <div style="font-size:12.5px;color:var(--text-secondary);">{{ item.institution }} · {{ item.city_compact }}</div>
+                </td>
+                <td>
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                    {% if item.is_saved %}<span class="badge badge-accent">Kaydedildi</span>{% endif %}
+                    {% if item.is_applied %}<span class="badge badge-matched">Başvuruldu</span>{% endif %}
+                  </div>
+                </td>
+                <td class="tabular" style="white-space:nowrap;">
+                  <span class="deadline-pill {% if item.is_urgent %}urgent{% endif %}">{{ item.deadline_short }}</span>
+                </td>
+                <td style="min-width:220px;">
+                  <div style="display:flex;gap:6px;">
+                    <input type="text" class="input js-trk-note" data-ak="{{ item.action_key }}" value="{{ item.note }}" placeholder="Not ekle...">
+                    <button type="button" class="btn btn-sm js-trk-note-save" data-ak="{{ item.action_key }}">Kaydet</button>
+                  </div>
+                </td>
+                <td style="text-align:right;white-space:nowrap;">
+                  <div style="display:inline-flex;gap:6px;">
+                    {% if item.ilan_url %}<a class="btn btn-subtle btn-sm" href="{{ item.ilan_url }}" target="_blank" rel="noopener">İlan</a>{% endif %}
+                    <a class="btn btn-subtle btn-sm" href="/api/calendar.ics?scope=job&job_id={{ item.job_id }}">.ics</a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state" id="tracker-empty-state">
+        <p style="margin:0 0 8px;font-weight:600;color:var(--text-primary);">Henüz kaydedilmiş veya başvurulmuş aktif ilanınız yok.</p>
+        <p style="margin:0 0 12px;font-size:13px;">İlan detayından "Kaydet" veya "Başvurdum" diyerek takip listenizi oluşturabilirsiniz.</p>
+        <a href="/" class="btn btn-primary btn-sm">İlanları İncele</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const isAuthed = document.body.dataset.authenticated === "true";
+
+  // Bind note save for authenticated table
+  document.querySelectorAll(".js-trk-note-save").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const ak = btn.dataset.ak;
+      const inp = document.querySelector('.js-trk-note[data-ak="' + CSS.escape(ak) + '"]');
+      fetch("/api/positions/" + encodeURIComponent(ak) + "/note", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: inp ? inp.value : "" }),
+      }).then(() => {
+        btn.textContent = "Kaydedildi";
+        setTimeout(() => (btn.textContent = "Kaydet"), 1200);
+      });
+    });
+  });
+
+  if (isAuthed || !window.Kamudan) return;
+
+  // Guest mode: render tracked positions from localStorage
+  const acts = window.Kamudan.getGuestActions();
+  const notes = window.Kamudan.getGuestNotes();
+  const allKeys = Array.from(new Set([...(acts.saved || []), ...(acts.applied || [])]));
+  if (!allKeys.length) return;
+
+  const bulkBtn = document.getElementById("guest-bulk-ics-btn");
+  if (bulkBtn) {
+    bulkBtn.href = "/api/calendar.ics?scope=saved&keys=" + encodeURIComponent(allKeys.join(","));
+    bulkBtn.style.display = "inline-flex";
+  }
+
+  fetch("/api/jobs?tab=all&page=1&page_size=100")
+    .then((r) => r.json())
+    .then((res) => {
+      const items = (res.items || []).filter((it) => allKeys.includes(it.action_key));
+      if (!items.length) return;
+
+      let rows = items
+        .map((it) => {
+          const isSaved = acts.saved.includes(it.action_key);
+          const isApplied = acts.applied.includes(it.action_key);
+          const noteVal = notes[it.action_key] || "";
+          return (
+            "<tr>" +
+            '<td><div style="font-weight:600;"><a href="/ilan/' + it.job_id + '">' + window.Kamudan.esc(it.title) + "</a></div>" +
+            '<div style="font-size:12.5px;color:var(--text-secondary);">' + window.Kamudan.esc(it.institution) + " · " + window.Kamudan.esc(it.city_compact) + "</div></td>" +
+            '<td><div style="display:flex;gap:4px;flex-wrap:wrap;">' +
+            (isSaved ? '<span class="badge badge-accent">Kaydedildi</span>' : "") +
+            (isApplied ? '<span class="badge badge-matched">Başvuruldu</span>' : "") +
+            "</div></td>" +
+            '<td class="tabular" style="white-space:nowrap;">' + window.Kamudan.esc(it.deadline_short) + "</td>" +
+            '<td style="min-width:220px;"><div style="display:flex;gap:6px;">' +
+            '<input type="text" class="input js-guest-trk-note" data-ak="' + window.Kamudan.esc(it.action_key) + '" value="' + window.Kamudan.esc(noteVal) + '" placeholder="Not ekle...">' +
+            '<button type="button" class="btn btn-sm js-guest-trk-save" data-ak="' + window.Kamudan.esc(it.action_key) + '">Kaydet</button>' +
+            "</div></td>" +
+            '<td style="text-align:right;white-space:nowrap;">' +
+            '<a class="btn btn-subtle btn-sm" href="/api/calendar.ics?scope=job&job_id=' + it.job_id + '">.ics</a></td>' +
+            "</tr>"
+          );
+        })
+        .join("");
+
+      document.getElementById("tracker-region").innerHTML =
+        '<div class="data-table-wrap"><table class="data-table"><thead><tr><th>İlan / Pozisyon</th><th>Durum</th><th>Son Başvuru</th><th>Kişisel Not</th><th style="text-align:right;">İşlemler</th></tr></thead><tbody>' +
+        rows +
+        "</tbody></table></div>";
+
+      document.querySelectorAll(".js-guest-trk-save").forEach((btn) => {
+        btn.addEventListener("click", function () {
+          const ak = btn.dataset.ak;
+          const inp = document.querySelector('.js-guest-trk-note[data-ak="' + CSS.escape(ak) + '"]');
+          window.Kamudan.setGuestNote(ak, inp ? inp.value : "");
+          btn.textContent = "Kaydedildi";
+          setTimeout(() => (btn.textContent = "Kaydet"), 1200);
+        });
+      });
+    });
+});
+</script>
+{% endblock %}

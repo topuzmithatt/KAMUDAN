@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block title %}{% if query %}{{ query }} — {% endif %}Kurum Geçmişi | KAMUDAN{% endblock %}
+
+{% block content %}
+<div class="page-narrow">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Kurum Alım Takvimi ve Geçmişi</h1>
+      <p class="page-subtitle">Bir kamu kurumunun şu anki aktif ilanlarını ve geçmiş yıllarda hangi aylarda alım yaptığını inceleyin.</p>
+    </div>
+    <a href="/analiz" class="btn btn-subtle btn-sm">Genel Analiz</a>
+  </div>
+
+  <form method="get" action="/kurum" class="panel" style="margin-bottom:18px;">
+    <label class="field-label" for="kurum-search-input">Kurum Adı veya Kısaltma</label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <input
+        id="kurum-search-input"
+        name="q"
+        type="search"
+        class="input"
+        style="flex:1;min-width:220px;"
+        value="{{ query }}"
+        placeholder="Örn: TCDD, SGK, GİB, DSİ, Hazine, Sağlık, Tarım..."
+      >
+      <button type="submit" class="btn btn-primary">Sorgula</button>
+    </div>
+
+    <div style="margin-top:12px;">
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">Hızlı Kısaltmalar (26 kurum kısaltması desteklenir):</div>
+      <div class="chip-list">
+        {% for abbr in quick_abbreviations %}
+          <a class="badge" href="/kurum/{{ abbr | lower }}">{{ abbr }}</a>
+        {% endfor %}
+      </div>
+    </div>
+  </form>
+
+  {% if query %}
+    {% if history and history.found %}
+      <div class="panel" style="margin-bottom:16px;">
+        <h2 style="margin:0 0 6px;font-size:17px;">{{ history.canonical_names[0] if history.canonical_names else query }}</h2>
+        {% if history.canonical_names | length > 1 %}
+          <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">
+            Eşleşen diğer başlıklar: {{ history.canonical_names[1:] | join(' · ') }}
+          </div>
+        {% endif %}
+
+        <div class="stats-grid" style="margin-top:12px;margin-bottom:0;">
+          <div class="stat-card">
+            <div class="stat-label">Toplam Kayıt</div>
+            <div class="stat-value">{{ history.total_jobs }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Aktif İlan</div>
+            <div class="stat-value">{{ history.active_count }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Geçmiş Arşiv</div>
+            <div class="stat-value">{{ history.archive_count }}</div>
+          </div>
+          {% if history.kpss_score_stats and history.kpss_score_stats.count %}
+            <div class="stat-card">
+              <div class="stat-label">KPSS Medyan Taban</div>
+              <div class="stat-value">{{ history.kpss_score_stats.median }}</div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-bottom:16px;">
+        <section class="panel">
+          <h3 class="panel-title">Genellikle İlan Açtığı Aylar</h3>
+          {% if history.peak_months %}
+            <div class="chip-list">
+              {% for m, c in history.peak_months %}
+                <span class="badge badge-accent tabular">{{ m }} ({{ c }} ilan)</span>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p style="margin:0;color:var(--text-muted);font-size:13px;">Aylık yoğunluk verisi yok.</p>
+          {% endif %}
+
+          {% if history.by_category %}
+            <h3 class="panel-title" style="margin-top:16px;">Alım Türleri</h3>
+            <div class="chip-list">
+              {% for cat, cnt in history.by_category.items() %}
+                <span class="badge tabular">{{ cat }}: {{ cnt }}</span>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </section>
+
+        <section class="panel">
+          <h3 class="panel-title">Yıllara Göre Dağılım</h3>
+          {% if year_bars %}
+            <div class="bar-chart">
+              {% for yr, cnt, pct in year_bars %}
+                <div class="bar-row">
+                  <span class="tabular">{{ yr }}</span>
+                  <div class="bar-track"><div class="bar-fill" style="width: {{ pct }}%;"></div></div>
+                  <span class="tabular" style="text-align:right;font-weight:600;">{{ cnt }}</span>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p style="margin:0;color:var(--text-muted);font-size:13px;">Yıllık dağılım verisi yok.</p>
+          {% endif %}
+        </section>
+      </div>
+
+      <section class="panel" style="margin-bottom:16px;">
+        <h3 class="panel-title">Şu An Aktif İlanlar ({{ history.active_count }})</h3>
+        {% if history.active_jobs %}
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>İlan Başlığı</th>
+                <th>Son Başvuru</th>
+                <th style="text-align:right;">Pozisyon</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for aj in history.active_jobs %}
+                <tr>
+                  <td>{{ aj.title }}</td>
+                  <td class="tabular">{{ aj.deadline }}</td>
+                  <td class="tabular" style="text-align:right;">{{ aj.positions_count }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p style="margin:0;color:var(--text-muted);font-size:13px;">Bu kurumun şu an aktif ilanı bulunmuyor.</p>
+        {% endif %}
+      </section>
+
+      <section class="panel">
+        <h3 class="panel-title">Son Geçmiş Arşiv Kayıtları</h3>
+        {% if history.recent_archive %}
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tarih</th>
+                <th>İlan Başlığı</th>
+                <th>Tür</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for ar in history.recent_archive %}
+                <tr>
+                  <td class="tabular" style="white-space:nowrap;">{{ ar.date }}</td>
+                  <td>{{ ar.title }}</td>
+                  <td><span class="badge">{{ ar.category }}</span></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p style="margin:0;color:var(--text-muted);font-size:13px;">Geçmiş arşiv kaydı bulunmuyor.</p>
+        {% endif %}
+      </section>
+    {% else %}
+      <div class="empty-state">
+        <p style="margin:0 0 6px;font-weight:600;color:var(--text-primary);">"{{ query }}" ile eşleşen kurum kaydı bulunamadı.</p>
+        <p style="margin:0;font-size:13px;">Daha kısa bir anahtar kelime veya yukarıdaki kısaltmalardan birini deneyebilirsiniz.</p>
+      </div>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

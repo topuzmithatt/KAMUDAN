@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block title %}Özet Bülteni — KAMUDAN{% endblock %}
+
+{% block content %}
+<div class="page-narrow">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">İlan Özet Bülteni</h1>
+      <p class="page-subtitle">Son 48 saat içinde kapanacak acil ilanlar, son 3 günde eklenen yeni alımlar ve yakın kaçan fırsatlar.</p>
+    </div>
+    <a href="/" class="btn btn-subtle btn-sm">Tüm İlanlar</a>
+  </div>
+
+  <div class="stats-grid" id="ozet-stats">
+    <div class="stat-card">
+      <div class="stat-label">Son 48 Saat (Acil)</div>
+      <div class="stat-value" id="stat-urgent">{{ urgent_items | length }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Son 3 Günde Yeni</div>
+      <div class="stat-value" id="stat-recent">{{ recent_items | length }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Yakın Kaçan Fırsat</div>
+      <div class="stat-value" id="stat-nearmiss">{{ near_miss_items | length }}</div>
+    </div>
+  </div>
+
+  <div id="ozet-sections">
+    <!-- 1. Son 48 Saat Acil -->
+    <section style="margin-bottom:22px;">
+      <h2 class="panel-title">Son 48 Saat İçinde Kapanacak İlanlar</h2>
+      {% if urgent_items %}
+        <div class="job-list">
+          {% for item in urgent_items %}
+            <article class="job-row" onclick="if(!event.target.closest('a,button')){window.Kamudan.openDrawer({{ item.job_id }});}">
+              <div class="job-row-main">
+                <div class="job-row-top">
+                  <span class="badge badge-unmatched">Acil</span>
+                  {% if item.status == 'matched' %}<span class="badge badge-matched">Eşleşen</span>{% endif %}
+                  <span class="badge">{{ item.source_label }}</span>
+                </div>
+                <h3 class="job-row-title">{{ item.title }}</h3>
+                <div class="job-row-inst">{{ item.institution }}</div>
+                <div class="job-row-meta tabular">
+                  <span>{{ item.city_compact }}</span>
+                  {% if item.quota is not none %}<span>Kontenjan: {{ item.quota }}</span>{% endif %}
+                </div>
+              </div>
+              <div class="job-row-side">
+                <div class="deadline-pill urgent">{{ item.deadline_short }}</div>
+                <div class="job-row-links">
+                  {% if item.ilan_url %}<a href="{{ item.ilan_url }}" target="_blank" rel="noopener">İlan</a>{% endif %}
+                  {% if item.apply_url %}<span style="color:var(--border-strong);">·</span><a href="{{ item.apply_url }}" target="_blank" rel="noopener">Başvuru</a>{% endif %}
+                </div>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="panel" style="color:var(--text-muted);font-size:13px;">Son 48 saat içinde kapanacak ilan bulunmuyor.</div>
+      {% endif %}
+    </section>
+
+    <!-- 2. Yeni Eklenenler -->
+    <section style="margin-bottom:22px;">
+      <h2 class="panel-title">Yeni Eklenenler (Son 3 Gün)</h2>
+      {% if recent_items %}
+        <div class="job-list">
+          {% for item in recent_items[:15] %}
+            <article class="job-row" onclick="if(!event.target.closest('a,button')){window.Kamudan.openDrawer({{ item.job_id }});}">
+              <div class="job-row-main">
+                <div class="job-row-top">
+                  {% if item.status == 'matched' %}<span class="badge badge-matched">Eşleşen</span>{% elif item.status == 'uncertain' %}<span class="badge badge-uncertain">Doğrulanamayan</span>{% endif %}
+                  <span class="badge">{{ item.source_label }}</span>
+                </div>
+                <h3 class="job-row-title">{{ item.title }}</h3>
+                <div class="job-row-inst">{{ item.institution }}</div>
+                <div class="job-row-meta tabular">
+                  <span>{{ item.city_compact }}</span>
+                  <span>{{ item.education_label }}</span>
+                </div>
+              </div>
+              <div class="job-row-side">
+                <div class="deadline-pill">{{ item.deadline_short }}</div>
+                <div class="job-row-links">
+                  {% if item.ilan_url %}<a href="{{ item.ilan_url }}" target="_blank" rel="noopener">İlan</a>{% endif %}
+                  {% if item.apply_url %}<span style="color:var(--border-strong);">·</span><a href="{{ item.apply_url }}" target="_blank" rel="noopener">Başvuru</a>{% endif %}
+                </div>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="panel" style="color:var(--text-muted);font-size:13px;">Son 3 günde yeni eklenen uygun ilan bulunmuyor.</div>
+      {% endif %}
+    </section>
+
+    <!-- 3. Yakın Kaçan Fırsatlar -->
+    <section>
+      <h2 class="panel-title">Yakın Kaçan Fırsatlar</h2>
+      {% if near_miss_items %}
+        <div class="job-list">
+          {% for item in near_miss_items[:12] %}
+            <article class="job-row" onclick="if(!event.target.closest('a,button')){window.Kamudan.openDrawer({{ item.job_id }});}">
+              <div class="job-row-main">
+                <div class="job-row-top">
+                  <span class="badge badge-uncertain">Yakın Fırsat</span>
+                  <span class="badge">{{ item.source_label }}</span>
+                </div>
+                <h3 class="job-row-title">{{ item.title }}</h3>
+                <div class="job-row-inst">{{ item.institution }}</div>
+                <div class="job-row-warn">{{ item.near_miss_reasons | join(' · ') }}</div>
+              </div>
+              <div class="job-row-side">
+                <div class="deadline-pill">{{ item.deadline_short }}</div>
+                <a class="btn btn-subtle btn-sm" href="/ilan/{{ item.job_id }}">Detay</a>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="panel" style="color:var(--text-muted);font-size:13px;">
+          {% if profile %}
+            Profilinize yakın kaçan ilan tespit edilmedi.
+          {% else %}
+            Yakın kaçan fırsatları görmek için <a href="/profil">profilinizi oluşturun</a>.
+          {% endif %}
+        </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="disclaimer-box">
+    Özet bülteni yalnızca aktif ve süresi dolmamış ilanlardan derlenir. Başvurmadan önce resmî ilan metnini mutlaka inceleyin.
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const isAuthed = document.body.dataset.authenticated === "true";
+  const guestProf = !isAuthed && window.Kamudan ? window.Kamudan.getGuestProfile() : null;
+  if (!guestProf) return;
+
+  Promise.all([
+    fetch("/api/jobs/evaluate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ profile: guestProf, tab: "matched", page: 1, page_size: 50 }),
+    }).then((r) => r.json()),
+    fetch("/api/jobs/evaluate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ profile: guestProf, tab: "near_miss", page: 1, page_size: 20 }),
+    }).then((r) => r.json()),
+  ]).then(function ([matchedRes, nearRes]) {
+    const urgent = (matchedRes.items || []).filter((x) => x.is_urgent);
+    const recent = (matchedRes.items || []).filter((x) => x.is_recent);
+    const near = nearRes.items || [];
+
+    document.getElementById("stat-urgent").textContent = String(urgent.length);
+    document.getElementById("stat-recent").textContent = String(recent.length);
+    document.getElementById("stat-nearmiss").textContent = String(near.length);
+
+    function listHtml(items, emptyText, isNear) {
+      if (!items.length) return '<div class="panel" style="color:var(--text-muted);font-size:13px;">' + emptyText + "</div>";
+      return (
+        '<div class="job-list">' +
+        items
+          .slice(0, 15)
+          .map((it) =>
+            '<article class="job-row" onclick="if(!event.target.closest(\'a,button\')){window.Kamudan.openDrawer(' +
+            it.job_id +
+            ');}"><div class="job-row-main"><div class="job-row-top">' +
+            (isNear ? '<span class="badge badge-uncertain">Yakın Fırsat</span>' : '<span class="badge badge-matched">Eşleşen</span>') +
+            ' <span class="badge">' + window.Kamudan.esc(it.source_label) + "</span></div>" +
+            '<h3 class="job-row-title">' + window.Kamudan.esc(it.title) + "</h3>" +
+            '<div class="job-row-inst">' + window.Kamudan.esc(it.institution) + "</div>" +
+            (isNear && it.near_miss_reasons && it.near_miss_reasons.length
+              ? '<div class="job-row-warn">' + window.Kamudan.esc(it.near_miss_reasons.join(" · ")) + "</div>"
+              : '<div class="job-row-meta tabular"><span>' + window.Kamudan.esc(it.city_compact) + "</span></div>") +
+            '</div><div class="job-row-side"><div class="deadline-pill' + (it.is_urgent ? " urgent" : "") + '">' +
+            window.Kamudan.esc(it.deadline_short) +
+            '</div><div class="job-row-links">' +
+            (it.ilan_url ? '<a href="' + window.Kamudan.esc(it.ilan_url) + '" target="_blank" rel="noopener">İlan</a>' : "") +
+            (it.apply_url ? ' <span style="color:var(--border-strong);">·</span> <a href="' + window.Kamudan.esc(it.apply_url) + '" target="_blank" rel="noopener">Başvuru</a>' : "") +
+            "</div></div></article>"
+          )
+          .join("") +
+        "</div>"
+      );
+    }
+
+    document.getElementById("ozet-sections").innerHTML =
+      '<section style="margin-bottom:22px;"><h2 class="panel-title">Son 48 Saat İçinde Kapanacak Eşleşen İlanlar</h2>' +
+      listHtml(urgent, "Son 48 saat içinde kapanacak eşleşen ilan yok.", false) +
+      "</section>" +
+      '<section style="margin-bottom:22px;"><h2 class="panel-title">Yeni Eklenen Eşleşen İlanlar (Son 3 Gün)</h2>' +
+      listHtml(recent, "Son 3 günde yeni eklenen eşleşen ilan yok.", false) +
+      "</section>" +
+      '<section><h2 class="panel-title">Yakın Kaçan Fırsatlar</h2>' +
+      listHtml(near, "Misafir profilinize yakın kaçan ilan tespit edilmedi.", true) +
+      "</section>";
+  });
+});
+</script>
+{% endblock %}
