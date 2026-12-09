@@ -230,7 +230,7 @@ async def test_durum_extras_keywords_and_ilanlar_near_miss_blacklist(tmp_path: P
     monkeypatch.setattr("kamudan.config.KAMUDAN_DB", Path(db_file))
 
     with get_db_connection(db_file, read_only=True) as conn:
-        assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 8
+        assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] >= 8
 
     user_repo = UserRepository(db_file)
     user_repo.get_or_create_user(8002, "u8002", "Ali", "Test")

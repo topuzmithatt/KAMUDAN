@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import datetime
+import json
 from pathlib import Path
 import sqlite3
+from typing import Any
 
 from kamudan.database import get_db_connection
 from kamudan.models import (
@@ -115,7 +117,10 @@ class UserRepository:
             cursor.execute("PRAGMA table_info(user_profiles)")
             prof_cols = {c["name"] for c in cursor.fetchall()}
             has_extra = "birth_year" in prof_cols
+            has_extra_json = "extra_profile_json" in prof_cols
             extra_sel = ", birth_year, has_yds, yds_score, driver_licenses" if has_extra else ""
+            if has_extra_json:
+                extra_sel += ", extra_profile_json"
             cursor.execute(
                 f"""
                 SELECT user_id, education_level, high_school_type, kpss_year, kpss_score, allow_general, created_at, updated_at{extra_sel}
@@ -212,6 +217,15 @@ class UserRepository:
             else:
                 driver_licenses = [x.strip().upper() for x in str(raw_dl).split(",") if x.strip()]
 
+            extra_blob: dict[str, Any] = {}
+            if has_extra_json and prof_row["extra_profile_json"]:
+                try:
+                    parsed = json.loads(prof_row["extra_profile_json"])
+                    if isinstance(parsed, dict):
+                        extra_blob = parsed
+                except (json.JSONDecodeError, TypeError):
+                    extra_blob = {}
+
             return Profile(
                 user_id=prof_row["user_id"],
                 education_level=prof_row["education_level"],
@@ -229,6 +243,15 @@ class UserRepository:
                 has_yds=has_yds,
                 yds_score=yds_score,
                 driver_licenses=driver_licenses,
+                gender=extra_blob.get("gender"),
+                experience_years=extra_blob.get("experience_years"),
+                accepts_shift=extra_blob.get("accepts_shift"),
+                accepts_travel=extra_blob.get("accepts_travel"),
+                military_status=extra_blob.get("military_status"),
+                is_formal_student=extra_blob.get("is_formal_student"),
+                height_cm=extra_blob.get("height_cm"),
+                weight_kg=extra_blob.get("weight_kg"),
+                certificates=extra_blob.get("certificates"),
             )
 
     def list_registered_users_summary(self) -> list[dict[str, Any]]:
@@ -274,9 +297,62 @@ class UserRepository:
             else:
                 dl_db = ",".join(sorted({x.strip().upper() for x in profile.driver_licenses if x.strip()}))
 
+            extra_payload = {
+                "gender": profile.gender,
+                "experience_years": profile.experience_years,
+                "accepts_shift": profile.accepts_shift,
+                "accepts_travel": profile.accepts_travel,
+                "military_status": profile.military_status,
+                "is_formal_student": profile.is_formal_student,
+                "height_cm": profile.height_cm,
+                "weight_kg": profile.weight_kg,
+                "certificates": profile.certificates,
+            }
+            extra_json_str = (
+                json.dumps(extra_payload, ensure_ascii=False)
+                if any(v is not None for v in extra_payload.values())
+                else None
+            )
+
             cursor.execute("PRAGMA table_info(user_profiles)")
             prof_cols = {c["name"] for c in cursor.fetchall()}
-            if "birth_year" in prof_cols:
+            if "extra_profile_json" in prof_cols:
+                cursor.execute(
+                    """
+                    INSERT INTO user_profiles (
+                        user_id, education_level, high_school_type, kpss_year, kpss_score, allow_general,
+                        created_at, updated_at, birth_year, has_yds, yds_score, driver_licenses, extra_profile_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(user_id) DO UPDATE SET
+                        education_level = excluded.education_level,
+                        high_school_type = excluded.high_school_type,
+                        kpss_year = excluded.kpss_year,
+                        kpss_score = excluded.kpss_score,
+                        allow_general = excluded.allow_general,
+                        updated_at = excluded.updated_at,
+                        birth_year = excluded.birth_year,
+                        has_yds = excluded.has_yds,
+                        yds_score = excluded.yds_score,
+                        driver_licenses = excluded.driver_licenses,
+                        extra_profile_json = excluded.extra_profile_json
+                    """,
+                    (
+                        profile.user_id,
+                        profile.education_level,
+                        profile.high_school_type,
+                        eff_kpss_year,
+                        eff_kpss_score,
+                        1 if profile.allow_general else 0,
+                        profile.created_at or now,
+                        now,
+                        profile.birth_year,
+                        has_yds_db,
+                        profile.yds_score,
+                        dl_db,
+                        extra_json_str,
+                    ),
+                )
+            elif "birth_year" in prof_cols:
                 cursor.execute(
                     """
                     INSERT INTO user_profiles (

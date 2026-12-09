@@ -26,11 +26,13 @@ from kamudan.config import (
 from kamudan.handlers.help_handler import cancel_command
 from kamudan.handlers.start_handler import format_profile_summary
 from kamudan.keyboards.profile_keyboards import (
+    KPSS_TYPE_GUIDE_TEXT,
     get_allow_general_keyboard,
     get_confirm_keyboard,
     get_education_level_keyboard,
     get_high_school_type_keyboard,
     get_kpss_more_keyboard,
+    get_kpss_type_keyboard,
     get_main_menu_keyboard,
     get_selection_keyboard,
     get_skip_keyboard,
@@ -584,32 +586,44 @@ async def kpss_year_input(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         return STATE_KPSS_YEAR
 
     draft["pending_kpss_year"] = year
+    edu_lvl = draft.get("education_level")
 
     await update.message.reply_text(
         f"✅ KPSS Yılı: *{year}*\n\n"
-        "🏷️ *KPSS Puan Türü*\n"
-        "Lütfen puan türünüzü girin (Örn: *P3, P93, P94, P1, P10*):\n"
-        "*(Tür formatı: 'P' ve ardından rakam)*",
+        f"{KPSS_TYPE_GUIDE_TEXT}",
+        reply_markup=get_kpss_type_keyboard(education_level=edu_lvl, show_cancel=False),
         parse_mode="Markdown",
     )
     return STATE_KPSS_TYPE
 
 
 async def kpss_type_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Validate and store KPSS score type."""
-    raw = (update.message.text or "").strip().upper()
+    """Validate and store KPSS score type (via one-tap button or text)."""
+    draft = context.user_data.setdefault("profile_draft", {})
+    edu_lvl = draft.get("education_level")
+
+    if update.callback_query:
+        query = update.callback_query
+        await query.answer()
+        raw = (query.data or "").replace("kpss_type_pick:", "").strip().upper()
+        send_fn = query.edit_message_text
+    else:
+        raw = (update.message.text or "").strip().upper()
+        send_fn = update.message.reply_text
+
     if not validate_kpss_type(raw):
-        await update.message.reply_text(
-            "⚠️ Geçersiz KPSS puan türü! Lütfen 'P' ve ardından rakam şeklinde girin (Örn: *P3*, *P93*, *P94*):",
+        await send_fn(
+            "⚠️ Geçersiz KPSS puan türü! Lütfen 'P' ve ardından rakam şeklinde girin veya aşağıdan seçin:\n\n"
+            f"{KPSS_TYPE_GUIDE_TEXT}",
+            reply_markup=get_kpss_type_keyboard(education_level=edu_lvl, show_cancel=False),
             parse_mode="Markdown",
         )
         return STATE_KPSS_TYPE
 
-    draft = context.user_data.setdefault("profile_draft", {})
     draft["pending_kpss_type"] = raw
-    year = draft.get("pending_kpss_year", 2024)
+    year = draft.get("pending_kpss_year", get_max_kpss_year())
 
-    await update.message.reply_text(
+    await send_fn(
         f"✅ Puan Türü: *{raw}*\n\n"
         f"📊 *KPSS Puanı (Adım 3/5)*\n"
         f"Lütfen *{year} {raw}* puanınızı yazın (Örn: *82.5* veya *76,40*).\n"
@@ -827,7 +841,10 @@ def get_profile_conversation_handler() -> ConversationHandler:
                 CallbackQueryHandler(kpss_year_input, pattern=r"^skip:kpss$"),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, kpss_year_input),
             ],
-            STATE_KPSS_TYPE: [MessageHandler(filters.TEXT & ~filters.COMMAND, kpss_type_input)],
+            STATE_KPSS_TYPE: [
+                CallbackQueryHandler(kpss_type_input, pattern=r"^kpss_type_pick:"),
+                MessageHandler(filters.TEXT & ~filters.COMMAND, kpss_type_input),
+            ],
             STATE_KPSS_SCORE: [
                 CallbackQueryHandler(kpss_score_input, pattern=r"^skip:score$"),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, kpss_score_input),

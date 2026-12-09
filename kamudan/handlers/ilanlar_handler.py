@@ -314,6 +314,12 @@ def _format_matched_fields(res: MatchResult, pos: JobPosition | None = None) -> 
         "age": "Yaş Şartı",
         "yds": "YDS / YÖKDİL",
         "driver_license": "Sürücü Belgesi (Ehliyet)",
+        "gender": "Cinsiyet Şartı",
+        "experience": "Mesleki Deneyim",
+        "military": "Askerlik Şartı",
+        "formal_student": "Örgün Öğrenci Şartı",
+        "height_weight": "Boy / Kilo Şartı",
+        "certificates": "Özel Belge / Sertifika",
     }
     items = []
     for f in res.matched_fields:
@@ -491,6 +497,22 @@ def _format_unverified_conflicted_fields(res: MatchResult) -> str:
             unv_conf.append("Uyumsuz: YDS / YÖKDİL Şartı")
         elif f == "driver_license":
             unv_conf.append("Uyumsuz: Sürücü Belgesi (Ehliyet) Şartı")
+        elif f == "gender":
+            unv_conf.append("Uyumsuz: Cinsiyet Şartı")
+        elif f == "experience":
+            unv_conf.append("Uyumsuz: Mesleki Deneyim Yetersiz")
+        elif f == "shift":
+            unv_conf.append("Uyumsuz: Vardiyalı / Nöbetli Çalışma")
+        elif f == "travel":
+            unv_conf.append("Uyumsuz: Seyahat / Arazi Çalışması")
+        elif f == "military":
+            unv_conf.append("Uyumsuz: Askerlik Şartı")
+        elif f == "formal_student":
+            unv_conf.append("Uyumsuz: Örgün Öğrenci Olmama Şartı")
+        elif f == "height_weight":
+            unv_conf.append("Uyumsuz: Boy / Kilo Şartı")
+        elif f == "certificates":
+            unv_conf.append("Uyumsuz: Özel Belge / Sertifika Eksik")
         else:
             unv_conf.append(f"Uyumsuz: {f}")
 

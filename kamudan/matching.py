@@ -177,6 +177,108 @@ def extract_driver_license_requirement(title: str, text: str) -> tuple[bool, set
     return False, set()
 
 
+_CERTIFICATE_LABELS: dict[str, str] = {
+    "ozel_guvenlik_silahli": "Silahlı Özel Güvenlik Kimlik Kartı (5188)",
+    "ozel_guvenlik_silahsiz": "Özel Güvenlik Kimlik Kartı (5188)",
+    "meb_bilgisayar": "MEB Onaylı Bilgisayar / Daktilo Sertifikası",
+    "src": "SRC / Psikoteknik Belgesi",
+    "avukatlik_ruhsati": "Avukatlık Ruhsatnamesi",
+}
+
+
+def extract_gender_requirement(title: str, text: str) -> str | None:
+    """Detect single-gender requirement ('erkek' or 'kadin') from title or condition text."""
+    t = title or ""
+    has_m_title = bool(re.search(r"(?:\(\s*erkek\s*\)|-\s*erkek\b|\berkek\s+aday)", t, re.IGNORECASE))
+    has_f_title = bool(re.search(r"(?:\(\s*(?:kadın|bayan)\s*\)|-\s*(?:kadın|bayan)\b|\b(?:kadın|bayan)\s+aday)", t, re.IGNORECASE))
+    if has_m_title and not has_f_title:
+        return "erkek"
+    if has_f_title and not has_m_title:
+        return "kadin"
+
+    txt = text or ""
+    has_m_txt = bool(re.search(r"(?:cinsiyeti\s+erkek\s+olmak|erkek\s+adaylar\s+başvurabilir|yalnızca\s+erkek)", txt, re.IGNORECASE))
+    has_f_txt = bool(re.search(r"(?:cinsiyeti\s+(?:kadın|bayan)\s+olmak|(?:kadın|bayan)\s+adaylar\s+başvurabilir|yalnızca\s+(?:kadın|bayan))", txt, re.IGNORECASE))
+    if has_m_txt and not has_f_txt:
+        return "erkek"
+    if has_f_txt and not has_m_txt:
+        return "kadin"
+    return None
+
+
+def extract_min_experience_years(text: str) -> int | None:
+    """Extract minimum required work experience in years (e.g. 'en az 5 (beş) yıl tecrübe')."""
+    if not text:
+        return None
+    matches = re.findall(
+        r"en\s+az\s+(\d{1,2})\s*(?:\([^)]+\)\s*)?yıl\s*(?:mesleki\s*|alanında\s*|süre\s*ile\s*)?(?:tecrübe|deneyim|çalışmış|hizmet)",
+        text,
+        re.IGNORECASE,
+    )
+    vals = [int(x) for x in matches if 1 <= int(x) <= 20]
+    return max(vals) if vals else None
+
+
+def extract_shift_requirement(text: str) -> bool:
+    """Detect shift / night / 7-24 duty requirement."""
+    if not text:
+        return False
+    return bool(re.search(r"\b(?:vardiyalı|vardiya\s+sistem|nöbet\s+usulü|gece\s+çalış|7/24)\b", text, re.IGNORECASE))
+
+
+def extract_travel_requirement(text: str) -> bool:
+    """Detect travel / field / site duty requirement."""
+    if not text:
+        return False
+    return bool(re.search(r"\b(?:seyahate?\s+ve\s+arazi\w*|seyahat\s+etmeye\s+engel|arazide\s+çalışma\w*|şantiye\w*)", text, re.IGNORECASE))
+
+
+def extract_military_requirement(text: str) -> bool:
+    """Detect military service clearance requirement."""
+    if not text:
+        return False
+    return bool(re.search(r"askerlik(?:le|\s+ile)\s+ilişiği\s+bulunmamak|askerliğini\s+yapmış", text, re.IGNORECASE))
+
+
+def extract_no_formal_student_requirement(text: str) -> bool:
+    """Detect prohibition on currently enrolled formal university students."""
+    if not text:
+        return False
+    return bool(re.search(r"örgün\s+öğretim\w*\s+devam\s+eden\s+öğrenci\s+olmamak|örgün\s+öğretim\s+öğrencisi\s+olarak\s+kaydı\s+bulunmamak", text, re.IGNORECASE))
+
+
+def extract_height_weight_requirement(text: str) -> tuple[int | None, bool]:
+    """Detect minimum height (cm) and KGG height-weight ratio rule (-13 / +15)."""
+    if not text:
+        return None, False
+    min_h: int | None = None
+    m_h = re.search(r"(?:boyunun|boy\s+uzunluğu|en\s+az)\s*(\d{3})\s*cm", text, re.IGNORECASE)
+    if m_h:
+        val = int(m_h.group(1))
+        if 150 <= val <= 200:
+            min_h = val
+    has_ratio = bool(re.search(r"son\s+2\s+rakamı\s+ile\s+kilosu\s+arasında", text, re.IGNORECASE))
+    return min_h, has_ratio
+
+
+def extract_certificate_requirements(text: str) -> set[str]:
+    """Detect specialized legal/professional certificates required in real DB postings."""
+    if not text:
+        return set()
+    req: set[str] = set()
+    if re.search(r"silahlı\s+özel\s+güvenlik", text, re.IGNORECASE):
+        req.add("ozel_guvenlik_silahli")
+    elif re.search(r"özel\s+güvenlik\s+görevlisi\s+kimlik|5188\s+sayılı\s+özel\s+güvenlik", text, re.IGNORECASE):
+        req.add("ozel_guvenlik_silahsiz")
+    if re.search(r"\b(?:SRC|psikoteknik)\b", text, re.IGNORECASE):
+        req.add("src")
+    if re.search(r"avukatlık\s+ruhsat", text, re.IGNORECASE):
+        req.add("avukatlik_ruhsati")
+    if re.search(r"MEB\s+onaylı\s+bilgisayar|bilgisayar\s+işletmen\w*\s+sertifika|daktilo\s+sertifika", text, re.IGNORECASE):
+        req.add("meb_bilgisayar")
+    return req
+
+
 def _collect_position_clause_text(position: JobPosition, gen_conds: dict[str, Any]) -> str:
     """Collect cleaned text fields from a position for deterministic clause inspection."""
     parts: list[str] = []
@@ -878,12 +980,25 @@ class MatchingEngine:
         evidence_notes: list[str],
         near_miss_candidates: list[str],
     ) -> None:
-        """Evaluate optional profile fields (Age, YDS/YÖKDİL, Driver's License) when user provided them."""
-        if (
-            getattr(profile, "birth_year", None) is None
-            and getattr(profile, "has_yds", None) is None
-            and getattr(profile, "driver_licenses", None) is None
-        ):
+        """Evaluate optional profile fields (Age, YDS, License, Gender, Experience, Shift, Travel, Military, Student, Height/Weight, Certificates)."""
+        has_any_extra = any(
+            getattr(profile, f, None) is not None
+            for f in (
+                "birth_year",
+                "has_yds",
+                "driver_licenses",
+                "gender",
+                "experience_years",
+                "accepts_shift",
+                "accepts_travel",
+                "military_status",
+                "is_formal_student",
+                "height_cm",
+                "weight_kg",
+                "certificates",
+            )
+        )
+        if not has_any_extra:
             return
 
         clause_text = _collect_position_clause_text(position, gen_conds)
@@ -955,6 +1070,118 @@ class MatchingEngine:
                         near_miss_candidates.append("Sürücü belgeniz (ehliyet) olsaydı başvurabilirdiniz")
                 else:
                     matched_fields.append("driver_license")
+
+        # 4. Gender requirement
+        if getattr(profile, "gender", None) is not None:
+            req_gender = extract_gender_requirement(full_title, full_text)
+            if req_gender is not None:
+                if profile.gender != req_gender:
+                    conflicted_fields.append("gender")
+                    g_lbl = "Erkek" if req_gender == "erkek" else "Kadın"
+                    evidence_notes.append(f"İlan yalnızca {g_lbl} adaylara açıktır.")
+                    near_miss_candidates.append(f"İlan yalnızca {g_lbl} aday şartı arıyor")
+                else:
+                    matched_fields.append("gender")
+
+        # 5. Minimum work experience (years)
+        if getattr(profile, "experience_years", None) is not None:
+            req_exp = extract_min_experience_years(full_text)
+            if req_exp is not None:
+                if int(profile.experience_years) < req_exp:
+                    conflicted_fields.append("experience")
+                    evidence_notes.append(f"İlan en az {req_exp} yıl deneyim istiyor (profil: {profile.experience_years} yıl).")
+                    near_miss_candidates.append(
+                        f"En az {req_exp} yıl mesleki deneyiminiz olsaydı başvurabilirdiniz (mevcut: {profile.experience_years} yıl)"
+                    )
+                else:
+                    matched_fields.append("experience")
+
+        # 6. Shift / night work preference
+        if getattr(profile, "accepts_shift", None) is False:
+            if extract_shift_requirement(full_text):
+                conflicted_fields.append("shift")
+                evidence_notes.append("İlanda vardiyalı / nöbetli çalışma şartı bulunuyor.")
+                near_miss_candidates.append("Vardiyalı / nöbetli çalışmayı kabul etseydiniz başvurabilirdiniz")
+
+        # 7. Travel / field work preference
+        if getattr(profile, "accepts_travel", None) is False:
+            if extract_travel_requirement(full_text):
+                conflicted_fields.append("travel")
+                evidence_notes.append("İlanda seyahat / arazi çalışması şartı bulunuyor.")
+                near_miss_candidates.append("Seyahat / arazi çalışmasını kabul etseydiniz başvurabilirdiniz")
+
+        # 8. Military status (only blocks when explicitly 'yapilmadi' and not female)
+        if getattr(profile, "military_status", None) is not None and getattr(profile, "gender", None) != "kadin":
+            if extract_military_requirement(full_text):
+                if profile.military_status == "yapilmadi":
+                    conflicted_fields.append("military")
+                    evidence_notes.append("İlan askerlik ile ilişiği bulunmama şartı arıyor.")
+                    near_miss_candidates.append("Askerlik ile ilişiğiniz olmasaydı (yapılmış/muaf/tecilli) başvurabilirdiniz")
+                else:
+                    matched_fields.append("military")
+
+        # 9. Formal student prohibition
+        if getattr(profile, "is_formal_student", None) is not None:
+            if extract_no_formal_student_requirement(full_text):
+                if profile.is_formal_student is True:
+                    conflicted_fields.append("formal_student")
+                    evidence_notes.append("İlanda örgün öğretim öğrencisi olmama şartı bulunuyor.")
+                    near_miss_candidates.append("Örgün öğretim öğrencisi olmasaydınız başvurabilirdiniz")
+                else:
+                    matched_fields.append("formal_student")
+
+        # 10. Height & Weight (KGG / Koruma ve Güvenlik)
+        if getattr(profile, "height_cm", None) is not None or getattr(profile, "weight_kg", None) is not None:
+            min_h, has_ratio = extract_height_weight_requirement(full_text)
+            hw_failed = False
+            if min_h is not None and getattr(profile, "height_cm", None) is not None:
+                if int(profile.height_cm) < min_h:
+                    hw_failed = True
+                    conflicted_fields.append("height_weight")
+                    evidence_notes.append(f"İlan en az {min_h} cm boy şartı arıyor (profil: {profile.height_cm} cm).")
+                    near_miss_candidates.append(f"En az {min_h} cm boy şartını sağlasaydınız başvurabilirdiniz")
+            if (
+                not hw_failed
+                and has_ratio
+                and getattr(profile, "height_cm", None) is not None
+                and getattr(profile, "weight_kg", None) is not None
+            ):
+                base_w = int(profile.height_cm) - 100
+                w = int(profile.weight_kg)
+                if not (base_w - 13 <= w <= base_w + 15):
+                    hw_failed = True
+                    conflicted_fields.append("height_weight")
+                    evidence_notes.append(
+                        f"Boy-kilo oranı uygun değil (izin verilen aralık: {base_w - 13}–{base_w + 15} kg, profil: {w} kg)."
+                    )
+                    near_miss_candidates.append(
+                        f"Boy-kilo şartını ({base_w - 13}–{base_w + 15} kg) sağlasaydınız başvurabilirdiniz"
+                    )
+            if not hw_failed and (min_h is not None or has_ratio):
+                matched_fields.append("height_weight")
+
+        # 11. Specialized Certificates (Özel Güvenlik 5188, MEB Bilgisayar, SRC, Avukatlık)
+        if getattr(profile, "certificates", None) is not None:
+            req_certs = extract_certificate_requirements(full_text)
+            if req_certs:
+                user_certs = set(profile.certificates)
+                if "ozel_guvenlik_silahli" in user_certs:
+                    user_certs.add("ozel_guvenlik_silahsiz")
+                # Computer/IT graduates satisfy MEB computer certificate alternative clause
+                prog_str = " ".join(p.program_name.lower() for p in (profile.programs or []))
+                if any(k in prog_str for k in ("bilgisayar", "bilişim", "bilisim", "yazılım", "yazilim")):
+                    user_certs.add("meb_bilgisayar")
+
+                missing_certs = sorted(req_certs - user_certs)
+                if missing_certs:
+                    conflicted_fields.append("certificates")
+                    missing_labels = [_CERTIFICATE_LABELS.get(c, c) for c in missing_certs]
+                    evidence_notes.append(f"Eksik belge/sertifika: {', '.join(missing_labels)}.")
+                    near_miss_candidates.append(
+                        f"{' ve '.join(missing_labels)} belgeniz olsaydı başvurabilirdiniz"
+                    )
+                else:
+                    matched_fields.append("certificates")
 
     def _build_near_miss_reasons(
         self,
@@ -1049,6 +1276,22 @@ class MatchingEngine:
                 reasons.append("YDS/YÖKDİL şartı karşılanmıyor")
             if "driver_license" in conflicted_fields:
                 reasons.append("Sürücü belgesi (ehliyet) şartı karşılanmıyor")
+            if "gender" in conflicted_fields:
+                reasons.append("Cinsiyet şartı karşılanmıyor")
+            if "experience" in conflicted_fields:
+                reasons.append("Mesleki deneyim süresi yetersiz")
+            if "shift" in conflicted_fields:
+                reasons.append("Vardiyalı / nöbetli çalışma tercihi uyuşmuyor")
+            if "travel" in conflicted_fields:
+                reasons.append("Seyahat / arazi çalışması tercihi uyuşmuyor")
+            if "military" in conflicted_fields:
+                reasons.append("Askerlik şartı karşılanmıyor")
+            if "formal_student" in conflicted_fields:
+                reasons.append("Örgün öğrenci olmama şartı karşılanmıyor")
+            if "height_weight" in conflicted_fields:
+                reasons.append("Boy / kilo şartı karşılanmıyor")
+            if "certificates" in conflicted_fields:
+                reasons.append("Gerekli özel belge / sertifika eksik")
             reason_str = ", ".join(reasons) if reasons else ", ".join(conflicted_fields)
             parts.append(f"Profiliniz bu pozisyonun şartlarıyla uyuşmamaktadır ({reason_str}).")
         elif status == MatchingStatus.BELIRSIZ:

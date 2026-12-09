@@ -63,10 +63,6 @@ class User:
     last_name: str | None = None
     created_at: str | None = None
     updated_at: str | None = None
-    birth_year: int | None = None
-    has_yds: bool | None = None  # None=belirtilmedi, False=YDS yok, True=var
-    yds_score: float | None = None
-    driver_licenses: list[str] | None = None  # None=belirtilmedi, []=ehliyet yok, ["B", ...]=sınıflar
     is_active: bool = True
 
 
@@ -133,6 +129,15 @@ class Profile:
     has_yds: bool | None = None  # None=belirtilmedi, False=YDS yok, True=var
     yds_score: float | None = None
     driver_licenses: list[str] | None = None  # None=belirtilmedi, []=ehliyet yok, ["B", ...]=sınıflar
+    gender: str | None = None  # None=belirtilmedi, 'erkek', 'kadin'
+    experience_years: int | None = None  # None=belirtilmedi, 0, 1, 2, ...
+    accepts_shift: bool | None = None  # None=belirtilmedi, True=kabul, False=istemiyor
+    accepts_travel: bool | None = None  # None=belirtilmedi, True=kabul, False=istemiyor
+    military_status: str | None = None  # None=belirtilmedi, 'yapildi_muaf', 'tecilli', 'yapilmadi'
+    is_formal_student: bool | None = None  # None=belirtilmedi, True=örgün öğrenci, False=değil
+    height_cm: int | None = None  # None=belirtilmedi, e.g. 175
+    weight_kg: int | None = None  # None=belirtilmedi, e.g. 72
+    certificates: list[str] | None = None  # None=belirtilmedi, []=yok, ['meb_bilgisayar', 'ozel_guvenlik_silahli', ...]
 
     def __post_init__(self) -> None:
         if not self.kpss_records and self.kpss_year is not None:
@@ -230,10 +235,6 @@ class Job:
     id: int | None = None
     created_at: str | None = None
     updated_at: str | None = None
-    birth_year: int | None = None
-    has_yds: bool | None = None  # None=belirtilmedi, False=YDS yok, True=var
-    yds_score: float | None = None
-    driver_licenses: list[str] | None = None  # None=belirtilmedi, []=ehliyet yok, ["B", ...]=sınıflar
     positions: list[JobPosition] = field(default_factory=list)
     ilan_no: str | None = None
     ilan_turu: str | None = None

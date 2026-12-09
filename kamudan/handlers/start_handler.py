@@ -74,6 +74,36 @@ def format_profile_summary(profile) -> str:
             lines.append("• *Sürücü Belgesi (Ehliyet):* Yok")
         else:
             lines.append(f"• *Sürücü Belgesi (Ehliyet):* {', '.join(profile.driver_licenses)}")
+    if getattr(profile, "gender", None):
+        lines.append(f"• *Cinsiyet:* {'Erkek' if profile.gender == 'erkek' else 'Kadın'}")
+    if getattr(profile, "experience_years", None) is not None:
+        lines.append(f"• *Mesleki Deneyim:* {profile.experience_years} yıl")
+    if getattr(profile, "accepts_shift", None) is not None:
+        lines.append(f"• *Vardiyalı / Nöbetli Çalışma:* {'Kabul' if profile.accepts_shift else 'İstemiyor'}")
+    if getattr(profile, "accepts_travel", None) is not None:
+        lines.append(f"• *Seyahat / Arazi Çalışması:* {'Kabul' if profile.accepts_travel else 'İstemiyor'}")
+    if getattr(profile, "military_status", None):
+        mil_map = {"yapildi_muaf": "Yapıldı / Muaf", "tecilli": "Tecilli", "yapilmadi": "Yapılmadı"}
+        lines.append(f"• *Askerlik:* {mil_map.get(profile.military_status, profile.military_status)}")
+    if getattr(profile, "is_formal_student", None) is not None:
+        lines.append(f"• *Örgün Öğrenci:* {'Evet' if profile.is_formal_student else 'Hayır'}")
+    if getattr(profile, "height_cm", None) or getattr(profile, "weight_kg", None):
+        h_s = f"{profile.height_cm} cm" if profile.height_cm else "-"
+        w_s = f"{profile.weight_kg} kg" if profile.weight_kg else "-"
+        lines.append(f"• *Boy / Kilo:* {h_s} / {w_s}")
+    if getattr(profile, "certificates", None) is not None:
+        cert_map = {
+            "ozel_guvenlik_silahli": "Silahlı Özel Güvenlik",
+            "ozel_guvenlik_silahsiz": "Silahsız Özel Güvenlik",
+            "meb_bilgisayar": "MEB Bilgisayar/Daktilo",
+            "src": "SRC/Psikoteknik",
+            "avukatlik_ruhsati": "Avukatlık Ruhsatı",
+        }
+        if len(profile.certificates) == 0:
+            lines.append("• *Özel Belgeler:* Yok")
+        else:
+            c_lbls = [cert_map.get(c, c) for c in profile.certificates]
+            lines.append(f"• *Özel Belgeler:* {', '.join(c_lbls)}")
 
     return "\n".join(lines)
 

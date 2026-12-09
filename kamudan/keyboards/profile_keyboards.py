@@ -158,3 +158,66 @@ def get_cancel_keyboard(cancel_data: str = "cancel:edit") -> InlineKeyboardMarku
     return InlineKeyboardMarkup(
         [[InlineKeyboardButton(text="❌ Vazgeç", callback_data=cancel_data)]]
     )
+
+
+KPSS_TYPE_GUIDE_TEXT = (
+    "ℹ️ *KPSS Puan Türü Rehberi:*\n"
+    "• *Ortaöğretim (Lise):* *P94*\n"
+    "• *Ön lisans:* *P93*\n"
+    "• *Lisans (Genel / B Grubu):* *P3*\n"
+    "• _Lisans A Grubu / Öğretmenlik:_ P1, P2, P4, P10, P48, P121 vb.\n\n"
+    "Aşağıdan doğrudan seçebilir veya farklı bir kodu yazabilirsiniz:"
+)
+
+
+def get_kpss_type_keyboard(
+    education_level: str | None = None,
+    keep_type: str | None = None,
+    show_cancel: bool = False,
+) -> InlineKeyboardMarkup:
+    """Return one-tap KPSS P-code buttons ordered by the user's education level."""
+    rows: list[list[InlineKeyboardButton]] = []
+    if education_level == "ortaogretim":
+        rows.append([InlineKeyboardButton("⭐ P94 (Ortaöğretim / Lise — Önerilen)", callback_data="kpss_type_pick:P94")])
+        rows.append(
+            [
+                InlineKeyboardButton("P93 (Ön lisans)", callback_data="kpss_type_pick:P93"),
+                InlineKeyboardButton("P3 (Lisans)", callback_data="kpss_type_pick:P3"),
+            ]
+        )
+    elif education_level == "onlisans":
+        rows.append([InlineKeyboardButton("⭐ P93 (Ön lisans — Önerilen)", callback_data="kpss_type_pick:P93")])
+        rows.append(
+            [
+                InlineKeyboardButton("P94 (Ortaöğretim)", callback_data="kpss_type_pick:P94"),
+                InlineKeyboardButton("P3 (Lisans)", callback_data="kpss_type_pick:P3"),
+            ]
+        )
+    elif education_level in ("lisans", "yuksek_lisans", "doktora"):
+        rows.append([InlineKeyboardButton("⭐ P3 (Lisans B Grubu — Önerilen)", callback_data="kpss_type_pick:P3")])
+        rows.append(
+            [
+                InlineKeyboardButton("P1 (A Grubu)", callback_data="kpss_type_pick:P1"),
+                InlineKeyboardButton("P10 (Öğretmenlik)", callback_data="kpss_type_pick:P10"),
+            ]
+        )
+        rows.append(
+            [
+                InlineKeyboardButton("P93 (Ön lisans)", callback_data="kpss_type_pick:P93"),
+                InlineKeyboardButton("P94 (Ortaöğretim)", callback_data="kpss_type_pick:P94"),
+            ]
+        )
+    else:
+        rows.append(
+            [
+                InlineKeyboardButton("P94 (Lise)", callback_data="kpss_type_pick:P94"),
+                InlineKeyboardButton("P93 (Ön lisans)", callback_data="kpss_type_pick:P93"),
+                InlineKeyboardButton("P3 (Lisans)", callback_data="kpss_type_pick:P3"),
+            ]
+        )
+
+    if keep_type:
+        rows.append([InlineKeyboardButton(f"⏭️ Mevcut Türü Koru ({keep_type})", callback_data="keep:kpss_type")])
+    if show_cancel:
+        rows.append([InlineKeyboardButton("❌ Vazgeç", callback_data="cancel:edit")])
+    return InlineKeyboardMarkup(rows)

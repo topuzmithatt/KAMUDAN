@@ -27,6 +27,7 @@ from kamudan.config import (
 from kamudan.handlers.help_handler import cancel_command
 from kamudan.handlers.start_handler import format_profile_summary
 from kamudan.keyboards.profile_keyboards import (
+    KPSS_TYPE_GUIDE_TEXT,
     get_cancel_keyboard,
     get_clear_or_cancel_keyboard,
     get_confirm_keyboard,
@@ -34,6 +35,7 @@ from kamudan.keyboards.profile_keyboards import (
     get_durum_kpss_menu_keyboard,
     get_education_level_keyboard,
     get_high_school_type_keyboard,
+    get_kpss_type_keyboard,
     get_selection_keyboard,
     get_skip_keyboard,
 )
@@ -79,9 +81,13 @@ logger = logging.getLogger(__name__)
     STATE_EDIT_YDS_SCORE,
     STATE_EDIT_LICENSE_MENU,
     STATE_EDIT_LICENSE_CUSTOM,
+    STATE_EDIT_EXTRA_CHOICE,
+    STATE_EDIT_EXPERIENCE_CUSTOM,
+    STATE_EDIT_HEIGHT_WEIGHT,
+    STATE_EDIT_CERTS_MENU,
     STATE_EDIT_KEYWORDS_MENU,
     STATE_EDIT_KEYWORDS_INPUT,
-) = range(28)
+) = range(32)
 
 
 async def durum_entry(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -834,9 +840,9 @@ async def edit_kpss_field_choice(update: Update, context: ContextTypes.DEFAULT_T
         type_str = curr_rec.kpss_type or "Belirtilmemiş"
         await query.edit_message_text(
             f"🏷️ *KPSS Puan Türü Güncelleme*\n\n"
-            f"Mevcut Puan Türü: *{type_str}*\n"
-            "Lütfen yeni puan türünüzü yazın (Örn: *P3, P93, P94, P1, P10*):",
-            reply_markup=get_cancel_keyboard(),
+            f"• Mevcut Puan Türü: *{type_str}*\n\n"
+            f"{KPSS_TYPE_GUIDE_TEXT}",
+            reply_markup=get_kpss_type_keyboard(education_level=profile.education_level, show_cancel=True),
             parse_mode="Markdown",
         )
         return STATE_EDIT_KPSS_TYPE
@@ -879,17 +885,14 @@ async def edit_kpss_year_input(update: Update, context: ContextTypes.DEFAULT_TYP
             if profile and idx < len(profile.kpss_records):
                 curr_rec = profile.kpss_records[idx]
                 draft["kpss_input_year"] = curr_rec.kpss_year
-                kb_rows = []
-                if curr_rec.kpss_type:
-                    kb_rows.append(
-                        [InlineKeyboardButton(f"⏭️ Mevcut Türü Koru ({curr_rec.kpss_type})", callback_data="keep:kpss_type")]
-                    )
-                kb_rows.append([InlineKeyboardButton("❌ Vazgeç", callback_data="cancel:edit")])
                 await query.edit_message_text(
                     f"✅ Sınav Yılı korundu: *{curr_rec.kpss_year}*\n\n"
-                    "🏷️ *KPSS Puan Türü*\n"
-                    "Lütfen puan türünüzü girin (Örn: *P3, P93, P94, P1, P10*):",
-                    reply_markup=InlineKeyboardMarkup(kb_rows),
+                    f"{KPSS_TYPE_GUIDE_TEXT}",
+                    reply_markup=get_kpss_type_keyboard(
+                        education_level=profile.education_level,
+                        keep_type=curr_rec.kpss_type,
+                        show_cancel=True,
+                    ),
                     parse_mode="Markdown",
                 )
                 return STATE_EDIT_KPSS_TYPE
@@ -925,28 +928,30 @@ async def edit_kpss_year_input(update: Update, context: ContextTypes.DEFAULT_TYP
 
     draft["kpss_input_year"] = year
 
-    kb_rows = []
+    keep_t = None
     if draft.get("kpss_op") == "edit":
         idx = draft.get("editing_kpss_idx", 0)
         if profile and idx < len(profile.kpss_records) and profile.kpss_records[idx].kpss_type:
-            cur_t = profile.kpss_records[idx].kpss_type
-            kb_rows.append([InlineKeyboardButton(f"⏭️ Mevcut Türü Koru ({cur_t})", callback_data="keep:kpss_type")])
-    kb_rows.append([InlineKeyboardButton("❌ Vazgeç", callback_data="cancel:edit")])
+            keep_t = profile.kpss_records[idx].kpss_type
 
     await update.message.reply_text(
         f"✅ Sınav Yılı: *{year}*\n\n"
-        "🏷️ *KPSS Puan Türü*\n"
-        "Lütfen puan türünüzü girin (Örn: *P3, P93, P94, P1, P10*):",
-        reply_markup=InlineKeyboardMarkup(kb_rows),
+        f"{KPSS_TYPE_GUIDE_TEXT}",
+        reply_markup=get_kpss_type_keyboard(
+            education_level=profile.education_level if profile else None,
+            keep_type=keep_t,
+            show_cancel=True,
+        ),
         parse_mode="Markdown",
     )
     return STATE_EDIT_KPSS_TYPE
 
 
 async def edit_kpss_type_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Handle KPSS score type text input in edit mode."""
+    """Handle KPSS score type input (via one-tap button or text) in edit mode."""
     profile: Profile = context.user_data.get("current_profile")
     draft = context.user_data.setdefault("edit_draft", {})
+    raw: str | None = None
 
     if update.callback_query:
         query = update.callback_query
@@ -978,13 +983,23 @@ async def edit_kpss_type_input(update: Update, context: ContextTypes.DEFAULT_TYP
                     parse_mode="Markdown",
                 )
                 return STATE_EDIT_KPSS_SCORE
-        return await cancel_edit(update, context)
+        if data.startswith("kpss_type_pick:"):
+            raw = data.replace("kpss_type_pick:", "").strip().upper()
+            send_fn = query.edit_message_text
+        else:
+            return await cancel_edit(update, context)
+    else:
+        raw = (update.message.text or "").strip().upper()
+        send_fn = update.message.reply_text
 
-    raw = (update.message.text or "").strip().upper()
     if not validate_kpss_type(raw):
-        await update.message.reply_text(
-            "⚠️ Geçersiz KPSS puan türü! Lütfen 'P' ve ardından rakam şeklinde girin (Örn: *P3, P93, P94*):",
-            reply_markup=get_cancel_keyboard(),
+        await send_fn(
+            "⚠️ Geçersiz KPSS puan türü! Lütfen 'P' ve ardından rakam şeklinde girin veya aşağıdan seçin:\n\n"
+            f"{KPSS_TYPE_GUIDE_TEXT}",
+            reply_markup=get_kpss_type_keyboard(
+                education_level=profile.education_level if profile else None,
+                show_cancel=True,
+            ),
             parse_mode="Markdown",
         )
         return STATE_EDIT_KPSS_TYPE
@@ -1009,7 +1024,7 @@ async def edit_kpss_type_input(update: Update, context: ContextTypes.DEFAULT_TYP
     kb_rows.append([InlineKeyboardButton("⏭️ Puansız Kaydet / Atla", callback_data="skip:score")])
     kb_rows.append([InlineKeyboardButton("❌ Vazgeç", callback_data="cancel:edit")])
 
-    await update.message.reply_text(
+    await send_fn(
         f"✅ Puan Türü: *{raw}*\n\n"
         f"📊 *KPSS Puanı*\n"
         f"Lütfen *{year} {raw}* puanınızı yazın (Örn: *82.5* veya düğmeye tıklayarak atlayın):",
@@ -1249,8 +1264,17 @@ async def edit_cities_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 # ---------------- Optional Extra Profile Fields (Age / YDS / Driver License) ----------------
 
+_CERT_MENU_OPTIONS: list[tuple[str, str]] = [
+    ("ozel_guvenlik_silahli", "🛡️ Silahlı Özel Güvenlik (5188)"),
+    ("ozel_guvenlik_silahsiz", "🛡️ Silahsız Özel Güvenlik (5188)"),
+    ("meb_bilgisayar", "💻 MEB Bilgisayar / Daktilo"),
+    ("src", "🚛 SRC / Psikoteknik"),
+    ("avukatlik_ruhsati", "⚖️ Avukatlık Ruhsatnamesi"),
+]
+
+
 async def show_extras_menu(query_or_msg, profile: Profile) -> int:
-    """Display optional Age, YDS/YÖKDİL, and Driver's License settings menu."""
+    """Display all 11 DB-backed optional extra profile attributes menu."""
     if profile.birth_year is not None:
         age = datetime.date.today().year - int(profile.birth_year)
         age_str = f"{profile.birth_year} ({age} yaş)"
@@ -1260,32 +1284,74 @@ async def show_extras_menu(query_or_msg, profile: Profile) -> int:
     if profile.has_yds is None:
         yds_str = "Belirtilmedi"
     elif profile.has_yds is False:
-        yds_str = "Yok (YDS isteyen ilanlar elenir)"
+        yds_str = "Yok"
     elif profile.yds_score is not None:
         yds_str = f"{profile.yds_score:.1f}"
     else:
-        yds_str = "Var (Puan belirtilmedi)"
+        yds_str = "Var"
 
     if profile.driver_licenses is None:
         dl_str = "Belirtilmedi"
     elif len(profile.driver_licenses) == 0:
-        dl_str = "Yok (Ehliyet/Şoför ilanları elenir)"
+        dl_str = "Yok"
     else:
         dl_str = ", ".join(profile.driver_licenses)
+
+    gender_str = "Belirtilmedi" if not profile.gender else ("Erkek" if profile.gender == "erkek" else "Kadın")
+    exp_str = "Belirtilmedi" if profile.experience_years is None else f"{profile.experience_years} yıl"
+    shift_str = "Belirtilmedi" if profile.accepts_shift is None else ("Kabul" if profile.accepts_shift else "İstemiyor")
+    travel_str = "Belirtilmedi" if profile.accepts_travel is None else ("Kabul" if profile.accepts_travel else "İstemiyor")
+    mil_map = {"yapildi_muaf": "Yapıldı / Muaf", "tecilli": "Tecilli", "yapilmadi": "Yapılmadı"}
+    mil_str = mil_map.get(profile.military_status or "", "Belirtilmedi")
+    stu_str = "Belirtilmedi" if profile.is_formal_student is None else ("Evet" if profile.is_formal_student else "Hayır")
+    hw_str = (
+        f"{profile.height_cm or '-'} cm / {profile.weight_kg or '-'} kg"
+        if (profile.height_cm or profile.weight_kg)
+        else "Belirtilmedi"
+    )
+    if profile.certificates is None:
+        cert_str = "Belirtilmedi"
+    elif len(profile.certificates) == 0:
+        cert_str = "Yok"
+    else:
+        cert_str = f"{len(profile.certificates)} belge"
 
     msg = (
         "🪪 *İsteğe Bağlı Ek Profil Bilgileri*\n\n"
         f"• *Doğum Yılı / Yaş:* {age_str}\n"
         f"• *YDS / YÖKDİL:* {yds_str}\n"
-        f"• *Sürücü Belgesi (Ehliyet):* {dl_str}\n\n"
-        "Bu alanları doldurduğunuzda yaş, YDS veya ehliyet şartını sağlamadığınız ilanlar otomatik elenir "
-        "ve *💡 Yakın (… olsaydı başvurabilirdin)* bölümünde gösterilir."
+        f"• *Ehliyet:* {dl_str}\n"
+        f"• *Cinsiyet:* {gender_str}\n"
+        f"• *Mesleki Deneyim:* {exp_str}\n"
+        f"• *Vardiya / Nöbet:* {shift_str}  |  *Seyahat / Arazi:* {travel_str}\n"
+        f"• *Askerlik:* {mil_str}  |  *Örgün Öğrenci:* {stu_str}\n"
+        f"• *Boy / Kilo:* {hw_str}\n"
+        f"• *Özel Belgeler / Sertifikalar:* {cert_str}\n\n"
+        "Doldurduğunuz alanlara uymayan ilanlar otomatik elenir ve *💡 Yakın (… olsaydı başvurabilirdin)* filtresine ayrılır:"
     )
     keyboard = InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("🎂 Doğum Yılı / Yaş Ayarla", callback_data="extra:age")],
-            [InlineKeyboardButton("🌐 YDS / YÖKDİL Ayarla", callback_data="extra:yds")],
-            [InlineKeyboardButton("🚗 Sürücü Belgesi (Ehliyet) Ayarla", callback_data="extra:license")],
+            [
+                InlineKeyboardButton("🎂 Yaş / Doğum Yılı", callback_data="extra:age"),
+                InlineKeyboardButton("🌐 YDS / YÖKDİL", callback_data="extra:yds"),
+            ],
+            [
+                InlineKeyboardButton("🚗 Ehliyet", callback_data="extra:license"),
+                InlineKeyboardButton("👤 Cinsiyet", callback_data="extra:gender"),
+            ],
+            [
+                InlineKeyboardButton("💼 Deneyim (Yıl)", callback_data="extra:experience"),
+                InlineKeyboardButton("📜 Özel Belgeler", callback_data="extra:certs"),
+            ],
+            [
+                InlineKeyboardButton("🌙 Vardiya / Nöbet", callback_data="extra:shift"),
+                InlineKeyboardButton("✈️ Seyahat / Arazi", callback_data="extra:travel"),
+            ],
+            [
+                InlineKeyboardButton("🎖️ Askerlik", callback_data="extra:military"),
+                InlineKeyboardButton("🎓 Örgün Öğrenci", callback_data="extra:student"),
+            ],
+            [InlineKeyboardButton("📏 Boy & Kilo (Güvenlik İlanları)", callback_data="extra:hw")],
             [InlineKeyboardButton("⬅️ Geri", callback_data="cancel:edit")],
         ]
     )
@@ -1357,6 +1423,313 @@ async def edit_extras_menu_choice(update: Update, context: ContextTypes.DEFAULT_
             parse_mode="Markdown",
         )
         return STATE_EDIT_LICENSE_MENU
+
+    if data == "extra:gender":
+        kb = InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton("👨 Erkek", callback_data="exval:gender:erkek"),
+                    InlineKeyboardButton("👩 Kadın", callback_data="exval:gender:kadin"),
+                ],
+                [InlineKeyboardButton("🗑️ Belirtmek İstemiyorum", callback_data="exval:gender:clear")],
+                [InlineKeyboardButton("⬅️ Vazgeç", callback_data="cancel:edit")],
+            ]
+        )
+        await query.edit_message_text(
+            "👤 *Cinsiyet Bilgisi*\n\nBazı Koruma/Güvenlik ve Destek Personeli ilanları yalnızca belirli cinsiyete açık olmaktadır:",
+            reply_markup=kb,
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_EXTRA_CHOICE
+
+    if data == "extra:experience":
+        kb = InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton("0 Yıl (Yeni)", callback_data="exval:exp:0"),
+                    InlineKeyboardButton("1 Yıl", callback_data="exval:exp:1"),
+                    InlineKeyboardButton("2 Yıl", callback_data="exval:exp:2"),
+                ],
+                [
+                    InlineKeyboardButton("3 Yıl", callback_data="exval:exp:3"),
+                    InlineKeyboardButton("5 Yıl", callback_data="exval:exp:5"),
+                    InlineKeyboardButton("✏️ Elle Yaz", callback_data="exval:exp:custom"),
+                ],
+                [InlineKeyboardButton("🗑️ Belirtmek İstemiyorum", callback_data="exval:exp:clear")],
+                [InlineKeyboardButton("⬅️ Vazgeç", callback_data="cancel:edit")],
+            ]
+        )
+        await query.edit_message_text(
+            "💼 *Mesleki Deneyim Süresi*\n\nAlanınızda toplam kaç yıllık resmi (SGK) deneyiminiz var?",
+            reply_markup=kb,
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_EXTRA_CHOICE
+
+    if data == "extra:shift":
+        kb = InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton("✅ Vardiyalı / Nöbetli Çalışabilirim", callback_data="exval:shift:yes")],
+                [InlineKeyboardButton("❌ Vardiya / Nöbet İstemiyorum", callback_data="exval:shift:no")],
+                [InlineKeyboardButton("🗑️ Belirtmek İstemiyorum", callback_data="exval:shift:clear")],
+                [InlineKeyboardButton("⬅️ Vazgeç", callback_data="cancel:edit")],
+            ]
+        )
+        await query.edit_message_text(
+            "🌙 *Vardiyalı / Nöbetli Çalışma Tercihi*\n\n"
+            "*İstemiyorum* seçerseniz vardiyalı/nöbetli ilanlar otomatik elenir:",
+            reply_markup=kb,
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_EXTRA_CHOICE
+
+    if data == "extra:travel":
+        kb = InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton("✅ Seyahat / Arazi Çalışabilirim", callback_data="exval:travel:yes")],
+                [InlineKeyboardButton("❌ Seyahat / Arazi İstemiyorum", callback_data="exval:travel:no")],
+                [InlineKeyboardButton("🗑️ Belirtmek İstemiyorum", callback_data="exval:travel:clear")],
+                [InlineKeyboardButton("⬅️ Vazgeç", callback_data="cancel:edit")],
+            ]
+        )
+        await query.edit_message_text(
+            "✈️ *Seyahat / Arazi Çalışması Tercihi*\n\n"
+            "*İstemiyorum* seçerseniz seyahat veya arazi görevi isteyen ilanlar elenir:",
+            reply_markup=kb,
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_EXTRA_CHOICE
+
+    if data == "extra:military":
+        kb = InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton("✅ Yapıldı / Muaf", callback_data="exval:military:yapildi_muaf")],
+                [InlineKeyboardButton("⏳ Tecilli", callback_data="exval:military:tecilli")],
+                [InlineKeyboardButton("❌ Yapılmadı (İlişiği Var)", callback_data="exval:military:yapilmadi")],
+                [InlineKeyboardButton("🗑️ Belirtmek İstemiyorum", callback_data="exval:military:clear")],
+                [InlineKeyboardButton("⬅️ Vazgeç", callback_data="cancel:edit")],
+            ]
+        )
+        await query.edit_message_text(
+            "🎖️ *Askerlik Durumu*\n\n*Yapıldı/Muaf* veya *Tecilli* iseniz 'askerlik ile ilişiği bulunmamak' şartını sağlarsınız:",
+            reply_markup=kb,
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_EXTRA_CHOICE
+
+    if data == "extra:student":
+        kb = InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton("🎓 Evet, Örgün Öğrenciyim", callback_data="exval:student:yes")],
+                [InlineKeyboardButton("❌ Hayır, Örgün Öğrenci Değilim", callback_data="exval:student:no")],
+                [InlineKeyboardButton("🗑️ Belirtmek İstemiyorum", callback_data="exval:student:clear")],
+                [InlineKeyboardButton("⬅️ Vazgeç", callback_data="cancel:edit")],
+            ]
+        )
+        await query.edit_message_text(
+            "🎓 *Örgün Öğrenci Durumu*\n\n"
+            "Bazı üniversite ve kurum ilanları 'örgün öğretime devam eden öğrenci olmamak' şartı aramaktadır:",
+            reply_markup=kb,
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_EXTRA_CHOICE
+
+    if data == "extra:hw":
+        curr = (
+            f"{profile.height_cm or '-'} cm / {profile.weight_kg or '-'} kg"
+            if (profile.height_cm or profile.weight_kg)
+            else "Belirtilmedi"
+        )
+        await query.edit_message_text(
+            f"📏 *Boy & Kilo Bilgisi*\n\n"
+            f"• Mevcut: *{curr}*\n\n"
+            "Koruma ve Güvenlik ilanları için boy (cm) ve kilonuzu (kg) aralarında boşluk bırakarak yazın (Örn: *175 72*):",
+            reply_markup=get_clear_or_cancel_keyboard("extra_hw:clear"),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_HEIGHT_WEIGHT
+
+    if data == "extra:certs":
+        draft = context.user_data.setdefault("edit_draft", {})
+        draft["pending_certs"] = set(profile.certificates) if profile.certificates is not None else set()
+        return await _render_certs_menu(query, draft["pending_certs"])
+
+    return await cancel_edit(update, context)
+
+
+async def _render_certs_menu(query, selected: set[str]) -> int:
+    rows = []
+    for key, label in _CERT_MENU_OPTIONS:
+        prefix = "✅ " if key in selected else "⬜ "
+        rows.append([InlineKeyboardButton(f"{prefix}{label}", callback_data=f"cert_tog:{key}")])
+    rows.append([InlineKeyboardButton("💾 Seçilenleri Kaydet", callback_data="cert_act:save")])
+    rows.append([InlineKeyboardButton("❌ Hiçbir Özel Belgem Yok", callback_data="cert_act:none")])
+    rows.append([InlineKeyboardButton("🗑️ Belirtmek İstemiyorum", callback_data="cert_act:clear")])
+    rows.append([InlineKeyboardButton("⬅️ Vazgeç", callback_data="cancel:edit")])
+    await query.edit_message_text(
+        "📜 *Özel Belge & Sertifikalar*\n\n"
+        "Sahip olduğunuz belgeleri işaretleyip *💾 Seçilenleri Kaydet* düğmesine basın.\n"
+        "*Hiçbir Özel Belgem Yok* seçerseniz Özel Güvenlik, Avukatlık Ruhsatı, SRC vb. isteyen ilanlar otomatik elenir:",
+        reply_markup=InlineKeyboardMarkup(rows),
+        parse_mode="Markdown",
+    )
+    return STATE_EDIT_CERTS_MENU
+
+
+async def edit_extra_choice_action(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle one-tap extra choice callbacks (gender, experience, shift, travel, military, student)."""
+    query = update.callback_query
+    await query.answer()
+    data = query.data or ""
+    profile: Profile = context.user_data.get("current_profile")
+    if not profile or data == "cancel:edit":
+        return await cancel_edit(update, context)
+
+    parts = data.split(":")
+    if len(parts) != 3 or parts[0] != "exval":
+        return await cancel_edit(update, context)
+
+    _, kind, val = parts
+    if kind == "gender":
+        profile.gender = None if val == "clear" else val
+        UserRepository().save_profile(profile)
+        lbl = "kaldırıldı" if val == "clear" else ("Erkek" if val == "erkek" else "Kadın") + " olarak kaydedildi"
+        return await finalize_edit(update, context, f"Cinsiyet bilginiz {lbl}.")
+
+    if kind == "exp":
+        if val == "custom":
+            await query.edit_message_text(
+                "💼 Lütfen mesleki deneyim sürenizi yıl olarak tam sayı yazın (Örn: *4*):",
+                reply_markup=get_cancel_keyboard(),
+                parse_mode="Markdown",
+            )
+            return STATE_EDIT_EXPERIENCE_CUSTOM
+        profile.experience_years = None if val == "clear" else int(val)
+        UserRepository().save_profile(profile)
+        lbl = "kaldırıldı" if val == "clear" else f"{val} yıl olarak kaydedildi"
+        return await finalize_edit(update, context, f"Mesleki deneyim süreniz {lbl}.")
+
+    if kind == "shift":
+        profile.accepts_shift = None if val == "clear" else (val == "yes")
+        UserRepository().save_profile(profile)
+        lbl = "kaldırıldı" if val == "clear" else ("Kabul" if val == "yes" else "İstemiyor") + " olarak kaydedildi"
+        return await finalize_edit(update, context, f"Vardiyalı / nöbetli çalışma tercihiniz {lbl}.")
+
+    if kind == "travel":
+        profile.accepts_travel = None if val == "clear" else (val == "yes")
+        UserRepository().save_profile(profile)
+        lbl = "kaldırıldı" if val == "clear" else ("Kabul" if val == "yes" else "İstemiyor") + " olarak kaydedildi"
+        return await finalize_edit(update, context, f"Seyahat / arazi çalışması tercihiniz {lbl}.")
+
+    if kind == "military":
+        profile.military_status = None if val == "clear" else val
+        UserRepository().save_profile(profile)
+        mil_map = {"yapildi_muaf": "Yapıldı / Muaf", "tecilli": "Tecilli", "yapilmadi": "Yapılmadı"}
+        lbl = "kaldırıldı" if val == "clear" else f"{mil_map.get(val, val)} olarak kaydedildi"
+        return await finalize_edit(update, context, f"Askerlik durumunuz {lbl}.")
+
+    if kind == "student":
+        profile.is_formal_student = None if val == "clear" else (val == "yes")
+        UserRepository().save_profile(profile)
+        lbl = "kaldırıldı" if val == "clear" else ("Evet" if val == "yes" else "Hayır") + " olarak kaydedildi"
+        return await finalize_edit(update, context, f"Örgün öğrenci durumunuz {lbl}.")
+
+    return await cancel_edit(update, context)
+
+
+async def edit_experience_custom_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle numeric experience years text input."""
+    if update.callback_query:
+        return await cancel_edit(update, context)
+    profile: Profile = context.user_data.get("current_profile")
+    raw = (update.message.text or "").strip()
+    try:
+        yrs = int(raw)
+        if not (0 <= yrs <= 45):
+            raise ValueError
+    except ValueError:
+        await update.message.reply_text(
+            "⚠️ Lütfen 0 ile 45 arasında tam sayı bir deneyim yılı yazın (Örn: *3*):",
+            reply_markup=get_cancel_keyboard(),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_EXPERIENCE_CUSTOM
+    profile.experience_years = yrs
+    UserRepository().save_profile(profile)
+    return await finalize_edit(update, context, f"Mesleki deneyim süreniz {yrs} yıl olarak kaydedildi.")
+
+
+async def edit_height_weight_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle height (cm) and weight (kg) input like '175 72' or '175/72'."""
+    profile: Profile = context.user_data.get("current_profile")
+    if update.callback_query:
+        query = update.callback_query
+        await query.answer()
+        if query.data == "extra_hw:clear" and profile:
+            profile.height_cm = None
+            profile.weight_kg = None
+            UserRepository().save_profile(profile)
+            return await finalize_edit(update, context, "Boy ve kilo bilginiz kaldırıldı.")
+        return await cancel_edit(update, context)
+
+    nums = re.findall(r"\d+", (update.message.text or ""))
+    if len(nums) < 2:
+        await update.message.reply_text(
+            "⚠️ Lütfen boy (cm) ve kilonuzu (kg) iki sayı olarak yazın (Örn: *175 72*):",
+            reply_markup=get_clear_or_cancel_keyboard("extra_hw:clear"),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_HEIGHT_WEIGHT
+
+    h, w = int(nums[0]), int(nums[1])
+    if not (130 <= h <= 230 and 35 <= w <= 200):
+        await update.message.reply_text(
+            "⚠️ Geçerli bir boy (130-230 cm) ve kilo (35-200 kg) girin (Örn: *175 72*):",
+            reply_markup=get_clear_or_cancel_keyboard("extra_hw:clear"),
+            parse_mode="Markdown",
+        )
+        return STATE_EDIT_HEIGHT_WEIGHT
+
+    profile.height_cm = h
+    profile.weight_kg = w
+    UserRepository().save_profile(profile)
+    return await finalize_edit(update, context, f"Boy ve kilo bilginiz ({h} cm / {w} kg) olarak kaydedildi.")
+
+
+async def edit_certs_menu_action(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Handle multi-toggle certificate checklist callbacks."""
+    query = update.callback_query
+    await query.answer()
+    data = query.data or ""
+    profile: Profile = context.user_data.get("current_profile")
+    draft = context.user_data.setdefault("edit_draft", {})
+    if not profile or data == "cancel:edit":
+        return await cancel_edit(update, context)
+
+    selected: set[str] = draft.setdefault("pending_certs", set())
+    if data.startswith("cert_tog:"):
+        key = data.replace("cert_tog:", "")
+        if key in selected:
+            selected.remove(key)
+        else:
+            selected.add(key)
+        return await _render_certs_menu(query, selected)
+
+    if data == "cert_act:save":
+        profile.certificates = sorted(selected)
+        UserRepository().save_profile(profile)
+        lbl = f"{len(selected)} belge" if selected else "Yok"
+        return await finalize_edit(update, context, f"Özel belge/sertifika bilginiz ({lbl}) kaydedildi.")
+
+    if data == "cert_act:none":
+        profile.certificates = []
+        UserRepository().save_profile(profile)
+        return await finalize_edit(update, context, "Özel belge/sertifika durumunuz 'Yok' olarak kaydedildi.")
+
+    if data == "cert_act:clear":
+        profile.certificates = None
+        UserRepository().save_profile(profile)
+        return await finalize_edit(update, context, "Özel belge/sertifika bilginiz kaldırıldı.")
 
     return await cancel_edit(update, context)
 
@@ -1724,7 +2097,7 @@ def get_durum_conversation_handler() -> ConversationHandler:
             ],
             STATE_EDIT_KPSS_TYPE: [
                 MessageHandler(filters.TEXT & ~filters.COMMAND, edit_kpss_type_input),
-                CallbackQueryHandler(edit_kpss_type_input, pattern=r"^(keep:kpss_type|cancel:edit)$"),
+                CallbackQueryHandler(edit_kpss_type_input, pattern=r"^(kpss_type_pick:|keep:kpss_type|cancel:edit)"),
             ],
             STATE_EDIT_KPSS_SCORE: [
                 CallbackQueryHandler(edit_kpss_score_input, pattern=r"^(clear:kpss_score|skip:score|keep:kpss_score|cancel:edit)$"),
@@ -1761,6 +2134,20 @@ def get_durum_conversation_handler() -> ConversationHandler:
             STATE_EDIT_LICENSE_CUSTOM: [
                 MessageHandler(filters.TEXT & ~filters.COMMAND, edit_license_custom_input),
                 CallbackQueryHandler(cancel_edit, pattern=r"^cancel:edit$"),
+            ],
+            STATE_EDIT_EXTRA_CHOICE: [
+                CallbackQueryHandler(edit_extra_choice_action, pattern=r"^(exval:|cancel:edit)"),
+            ],
+            STATE_EDIT_EXPERIENCE_CUSTOM: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, edit_experience_custom_input),
+                CallbackQueryHandler(cancel_edit, pattern=r"^cancel:edit$"),
+            ],
+            STATE_EDIT_HEIGHT_WEIGHT: [
+                CallbackQueryHandler(edit_height_weight_input, pattern=r"^(extra_hw:clear|cancel:edit)$"),
+                MessageHandler(filters.TEXT & ~filters.COMMAND, edit_height_weight_input),
+            ],
+            STATE_EDIT_CERTS_MENU: [
+                CallbackQueryHandler(edit_certs_menu_action, pattern=r"^(cert_tog:|cert_act:|cancel:edit)"),
             ],
             STATE_EDIT_KEYWORDS_MENU: [
                 CallbackQueryHandler(edit_keywords_menu_action, pattern=r"^(kw:|cancel:edit)"),

@@ -498,3 +498,19 @@ def init_db(db_path: Path | str | None = None) -> None:
                 """
             )
             logger.info("Migration v8 applied successfully.")
+
+        # Migration v9: Extended optional profile attributes JSON (gender, experience, shift, travel, military, student, height/weight, certificates)
+        cur.execute("SELECT version FROM schema_migrations WHERE version = 9")
+        if not cur.fetchone():
+            logger.info("Applying migration v9 (extended extra_profile_json on user_profiles)...")
+            cur.execute("PRAGMA table_info(user_profiles)")
+            prof_cols = {col["name"] for col in cur.fetchall()}
+            if prof_cols and "extra_profile_json" not in prof_cols:
+                conn.execute("ALTER TABLE user_profiles ADD COLUMN extra_profile_json TEXT;")
+            conn.execute(
+                """
+                INSERT INTO schema_migrations (version, applied_at, name)
+                VALUES (9, datetime('now'), 'v9_extended_extra_profile_json');
+                """
+            )
+            logger.info("Migration v9 applied successfully.")
