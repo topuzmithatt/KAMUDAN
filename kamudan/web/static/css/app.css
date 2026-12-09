@@ -678,6 +678,19 @@ a:hover {
   border-bottom: none;
 }
 
+.trk-cell-note {
+  min-width: 220px;
+}
+
+.trk-cell-deadline {
+  white-space: nowrap;
+}
+
+.trk-cell-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
@@ -1029,6 +1042,61 @@ details.accordion .accordion-body {
     -webkit-overflow-scrolling: touch;
   }
 
+  .tracker-table,
+  .tracker-table tbody,
+  .tracker-table tr,
+  .tracker-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .tracker-table thead {
+    display: none;
+  }
+
+  .tracker-table tr {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border-default);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .tracker-table tr:last-child {
+    border-bottom: none;
+  }
+
+  .tracker-table td {
+    padding: 0;
+    border-bottom: none;
+    min-width: 0;
+    white-space: normal;
+    text-align: left;
+  }
+
+  .tracker-table .trk-cell-deadline::before {
+    content: attr(data-label) " ";
+    font-weight: 500;
+    color: var(--text-muted);
+    font-size: 12.5px;
+  }
+
+  .tracker-table .trk-cell-note .note-input-row {
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .tracker-table .trk-cell-note .note-input-row .input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .tracker-table .trk-cell-actions {
+    padding-top: 6px;
+    border-top: 1px solid var(--border-default);
+  }
+
   .form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1058,6 +1126,10 @@ details.accordion .accordion-body {
 
   .note-input-row {
     flex-direction: column;
+  }
+
+  .tracker-table .trk-cell-note .note-input-row {
+    flex-direction: row;
   }
 
   .nav-actions {
