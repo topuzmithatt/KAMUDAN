@@ -98,6 +98,36 @@ _CITY_ALIASES: dict[str, str] = {
     "trakya": "EDİRNE",
     "cumhuriyet": "SİVAS",
     "harran": "ŞANLIURFA",
+    "eyyübiye": "ŞANLIURFA",
+    "eyyubiye": "ŞANLIURFA",
+    "zeytinburnu": "İSTANBUL",
+    "gaziosmanpaşa": "İSTANBUL",
+    "gaziosmanpasa": "İSTANBUL",
+    "akhisar": "MANİSA",
+    "karatay": "KONYA",
+    "safranbolu": "KARABÜK",
+    "gerede": "BOLU",
+    "mudurnu": "BOLU",
+    "mucur": "KIRŞEHİR",
+    "ula": "MUĞLA",
+    "akseki": "ANTALYA",
+    "gündoğmuş": "ANTALYA",
+    "gundogmus": "ANTALYA",
+    "alanya": "ANTALYA",
+    "eleşkirt": "AĞRI",
+    "eleskirt": "AĞRI",
+    "başyayla": "KARAMAN",
+    "basyayla": "KARAMAN",
+    "tanoba": "TOKAT",
+    "bozköy": "NİĞDE",
+    "bozkoy": "NİĞDE",
+    "bergama": "İZMİR",
+    "bandırma": "BALIKESİR",
+    "bandirma": "BALIKESİR",
+    "cide": "KASTAMONU",
+    "kuzey anadolu kalkınma": "KASTAMONU",
+    "zafer kalkınma": "KÜTAHYA",
+    "dicle kalkınma": "MARDİN",
 }
 
 _TURKISH_PROVINCES = [
@@ -518,14 +548,21 @@ def find_duplicate_kariyer_kapisi_job(
 
 
 def _infer_city_from_institution(institution: str, pdf_text: str) -> str | None:
-    """Infer province name from institution name or explicit alias when PDF omits explicit city."""
+    """Infer province name from institution name, district aliases, or PDF header/address."""
     inst_norm = normalize_tr(institution)
     for alias, prov in _CITY_ALIASES.items():
-        if normalize_tr(alias) in inst_norm:
+        if re.search(rf"(?<![a-zçğıöşü]){re.escape(normalize_tr(alias))}(?![a-zçğıöşü])", inst_norm):
             return prov
     for prov in _TURKISH_PROVINCES:
         if normalize_tr(prov) in inst_norm:
             return prov
+    if pdf_text:
+        head = normalize_tr(pdf_text[:3000])
+        # Match explicit Turkish address/header forms like "Şanlıurfa İli", "Eyyübiye/Şanlıurfa", "Merkez / Bolu"
+        for prov in _TURKISH_PROVINCES:
+            p_norm = normalize_tr(prov)
+            if re.search(rf"(?:/\s*{re.escape(p_norm)}|\b{re.escape(p_norm)}\s+(?:ili|ilinde|valiliği|büyükşehir)\b)", head):
+                return prov
     if re.search(r"\bmerkez\s+teşkilat\w*\b", pdf_text, re.IGNORECASE):
         return "ANKARA"
     return None
@@ -1234,6 +1271,15 @@ class SbbAdapter:
                     if yv not in row_kpss_years:
                         row_kpss_years.append(yv)
 
+                row_gender_norm = normalize_tr(row_gender)
+                explicit_gender_tag = ""
+                if row_gender_norm in ("kadın", "bayan"):
+                    explicit_gender_tag = "Kadın"
+                elif row_gender_norm in ("erkek", "bay"):
+                    explicit_gender_tag = "Erkek"
+                if explicit_gender_tag and explicit_gender_tag.lower() not in pos_title.lower():
+                    pos_title = f"{pos_title} ({explicit_gender_tag})"
+
                 # Build clean row-scoped text for PositionTextParser
                 text_parts: list[str] = [pos_title]
                 if row_edu_col:
@@ -1244,8 +1290,8 @@ class SbbAdapter:
                     text_parts.append(f"KPSS Puan Türü: {row_kpss_type_str}")
                 if row_kpss_score is not None:
                     text_parts.append(f"KPSS Taban Puanı: En az {row_kpss_score:g} puan")
-                if row_gender and normalize_tr(row_gender) not in ("k/e", "e/k", "kadın/erkek", "erkek/kadın", "kadın - erkek", "fark etmez", "-"):
-                    text_parts.append(f"Cinsiyet: {row_gender}")
+                if explicit_gender_tag:
+                    text_parts.append(f"Cinsiyet: {explicit_gender_tag}")
                 if row_yds and re.search(r"\d{2}|[A-E]\s*düzey", row_yds, re.IGNORECASE):
                     text_parts.append(f"YDS en az {row_yds}")
                 if doc_age_limit and not re.search(r"\byaş\b", clean_nitelik, re.IGNORECASE):
@@ -1403,7 +1449,7 @@ class SbbAdapter:
                     JobPosition(
                         source_position_id=f"{source_job_id}:p{pos_idx}",
                         title=pos_title,
-                        advertisement_title=job_title,
+                        advertisement_title=pos_title,
                         city=parsed.city or row_city,
                         quota=row_quota,
                         education_level=eff_edu_level,

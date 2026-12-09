@@ -597,6 +597,10 @@ def test_cluster_a_b_c_multi_position_pdf_splitting(tmp_path: Path) -> None:
     assert all(not p.is_education_unresolved for p in pos_c)
     assert any(p.education_level == "onlisans" and "3001" in p.qualification_codes and p.kpss_type == "P93" for p in pos_c)
     assert any(p.education_level == "lisans" and "4421" in p.qualification_codes and p.kpss_min_score == 70.0 for p in pos_c)
+    # Multi-position card titles must show specific position + gender instead of generic parent title
+    assert all("90 MEMUR ALACAK" not in (p.advertisement_title or "") for p in pos_c)
+    assert any("Zabıta Memuru (Erkek)" in (p.advertisement_title or "") for p in pos_c)
+    assert any("Zabıta Memuru (Kadın)" in (p.advertisement_title or "") for p in pos_c)
 
 
 def test_january_rollover_manset_dedup_and_generic_kk_dedup() -> None:
