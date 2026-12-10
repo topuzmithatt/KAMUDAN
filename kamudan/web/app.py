@@ -72,6 +72,10 @@ def create_app(
     def health_probe() -> JSONResponse:
         return JSONResponse({"status": "ok"})
 
+    @application.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+    def root_head_probe() -> Response:
+        return Response(status_code=200)
+
     @application.get("/favicon.ico", include_in_schema=False)
     def favicon_svg() -> Response:
         fav_path = STATIC_DIR / "img" / "favicon.svg"
