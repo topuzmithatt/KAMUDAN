@@ -72,7 +72,7 @@ def create_app(
     def health_probe() -> JSONResponse:
         return JSONResponse({"status": "ok"})
 
-    @application.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+    @application.api_route("/", methods=["HEAD"], include_in_schema=False)
     def root_head_probe() -> Response:
         return Response(status_code=200)
 
@@ -181,4 +181,3 @@ def create_app(
 
 
 app = create_app()
-
