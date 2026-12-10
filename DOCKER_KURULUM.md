@@ -144,8 +144,9 @@ docker compose up -d --force-recreate
 ## 7. Yedekleme ve Sorun Giderme
 
 - **Otomatik Yedek Rotasyonu:** Her üretim yazımında `data/kamudan.sqlite3.yedek-<tarih>` oluşturulur ve yalnızca son `DB_BACKUP_KEEP_COUNT` (varsayılan `5`) yedek tutulur.
-- **Telegram `Conflict` uyarısı alırsan:** Başka bir yerde (ör. bilgisayarında veya eski bir sunucuda) aynı token ile çalışan ikinci bir bot kopyası açıktır; onu kapatıp `docker compose restart` yap.
+- **Telegram `Conflict` uyarısı alırsan:** Başka bir yerde (ör. bilgisayarında veya eski bir sunucuda) aynı token ile çalışan ikinci bir bot kopyası açıktır; onu kapatıp `docker compose restart` yap. Kısa çakışmalarda bot kendini kapatmaz; diğer kopya düşünce polling yeniden bağlanır. Sürekli Conflict görürsen yine de ikinci süreci kapat.
 - **PDF açılmıyor / zaman aşımı veriyorsa:**
   1. `docker compose ps` ile `healthy` olduğunu doğrula.
   2. `curl http://127.0.0.1:8765/health` yanıtını kontrol et.
   3. `.env` içindeki `SBB_PDF_BASE_URL` adresinin telefon tarayıcısından erişilebilir olduğundan emin ol (değiştirdikten sonra Telegram'da yeniden `/ilanlar` çalıştır).
+

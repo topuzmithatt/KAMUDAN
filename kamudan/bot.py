@@ -71,17 +71,33 @@ def reset_consecutive_conflicts() -> None:
     _consecutive_conflicts = 0
 
 
+# Brief deploy/restart overlaps make BOTH copies see Conflict. Stopping after only a few
+# consecutive Conflicts used to shut every copy down and leave the bot dead until manual restart.
+_CONFLICT_YIELD_AFTER = 30
+_CONFLICT_BACKOFF_CAP_SECONDS = 30.0
+
+
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Log the error and inform user politely without exposing tracebacks."""
     global _consecutive_conflicts
 
     if isinstance(context.error, Conflict):
         _consecutive_conflicts += 1
-        logger.warning("Başka bir bot kopyası çalışıyor, bu kopya kapatılıyor")
-        if _consecutive_conflicts >= 3:
-            logger.warning("3 ardışık çakışma (Conflict) algılandı, bot polling durduruluyor.")
-            if context.application:
-                context.application.stop_running()
+        backoff = min(_CONFLICT_BACKOFF_CAP_SECONDS, float(2 ** min(_consecutive_conflicts, 4)))
+        logger.warning(
+            "Başka bir bot kopyası getUpdates kullanıyor (çakışma #%s). %.0fs geri çekiliniyor; "
+            "diğer kopya kapanırsa bu süreç yeniden bağlanır.",
+            _consecutive_conflicts,
+            backoff,
+        )
+        await asyncio.sleep(backoff)
+        # Only yield after a long sustained fight so a short overlap cannot kill every copy.
+        if _consecutive_conflicts >= _CONFLICT_YIELD_AFTER and context.application:
+            logger.warning(
+                "%s ardışık Conflict — bu kopya kapanıyor. Aynı token ile yalnızca bir süreç çalıştırın.",
+                _CONFLICT_YIELD_AFTER,
+            )
+            context.application.stop_running()
         return
 
     _consecutive_conflicts = 0
@@ -237,9 +253,17 @@ def build_application(
         from kamudan.handlers.ilanlar_handler import set_bot_username, set_pdf_base_url
         from kamudan.services.pdf_server import SbbPdfServer
 
+        # Stale webhooks silently block polling; clear before getUpdates starts.
+        try:
+            await application.bot.delete_webhook(drop_pending_updates=False)
+            logger.info("Telegram webhook temizlendi; polling hazır.")
+        except Exception as exc:
+            logger.warning("Webhook temizlenemedi: %s", type(exc).__name__)
+
         try:
             me = await application.bot.get_me()
             set_bot_username(getattr(me, "username", None))
+            logger.info("Telegram bot bağlantısı doğrulandı: @%s", getattr(me, "username", "?"))
         except Exception as exc:
             logger.warning("Bot kullanıcı adı alınamadı: %s", exc)
 
@@ -333,7 +357,11 @@ def main() -> None:
 
     app = build_application()
     logger.info("Telegram polling başlatılıyor...")
-    app.run_polling()
+    app.run_polling(
+        allowed_updates=Update.ALL_TYPES,
+        bootstrap_retries=-1,
+        drop_pending_updates=False,
+    )
 
 
 if __name__ == "__main__":

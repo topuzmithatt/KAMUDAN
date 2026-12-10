@@ -1,10 +1,12 @@
 """Tests for bot error handling, Conflict detection, and graceful shutdown."""
 
 from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
 from telegram.error import Conflict, NetworkError
 
 from kamudan.bot import (
+    _CONFLICT_YIELD_AFTER,
     error_handler,
     get_consecutive_conflicts,
     reset_consecutive_conflicts,
@@ -19,8 +21,8 @@ def clean_conflict_state():
 
 
 @pytest.mark.asyncio
-async def test_conflict_warning_no_traceback_and_stop_after_3():
-    """Verify Conflict logs single-line warning, avoids tracebacks, and shuts down after 3 consecutive occurrences."""
+async def test_conflict_backs_off_and_only_stops_after_sustained_fight():
+    """Brief Conflict overlaps must not kill every copy; stop only after sustained fight."""
     mock_app = MagicMock()
     mock_app.stop_running = MagicMock()
 
@@ -28,29 +30,27 @@ async def test_conflict_warning_no_traceback_and_stop_after_3():
     mock_context.application = mock_app
     mock_context.error = Conflict("Conflict: terminated by other getUpdates request")
 
-    with patch("kamudan.bot.logger") as mock_logger:
-        # Conflict 1
-        await error_handler(None, mock_context)
-        assert get_consecutive_conflicts() == 1
-        mock_logger.warning.assert_called_with("Başka bir bot kopyası çalışıyor, bu kopya kapatılıyor")
-        mock_logger.error.assert_not_called()
-        mock_app.stop_running.assert_not_called()
+    with (
+        patch("kamudan.bot.logger") as mock_logger,
+        patch("kamudan.bot.asyncio.sleep", new_callable=AsyncMock) as mock_sleep,
+    ):
+        for i in range(1, 4):
+            await error_handler(None, mock_context)
+            assert get_consecutive_conflicts() == i
+            mock_logger.error.assert_not_called()
+            mock_app.stop_running.assert_not_called()
 
-        # Conflict 2
-        mock_logger.reset_mock()
-        await error_handler(None, mock_context)
-        assert get_consecutive_conflicts() == 2
-        mock_logger.warning.assert_called_with("Başka bir bot kopyası çalışıyor, bu kopya kapatılıyor")
-        mock_logger.error.assert_not_called()
-        mock_app.stop_running.assert_not_called()
+        assert mock_sleep.await_count == 3
+        assert "getUpdates" in mock_logger.warning.call_args.args[0]
 
-        # Conflict 3
         mock_logger.reset_mock()
-        await error_handler(None, mock_context)
-        assert get_consecutive_conflicts() == 3
-        assert mock_logger.warning.call_count >= 1
-        mock_logger.error.assert_not_called()
+        mock_sleep.reset_mock()
+        for _ in range(3, _CONFLICT_YIELD_AFTER):
+            await error_handler(None, mock_context)
+
+        assert get_consecutive_conflicts() == _CONFLICT_YIELD_AFTER
         mock_app.stop_running.assert_called_once()
+        mock_logger.error.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -59,12 +59,11 @@ async def test_non_conflict_error_resets_counter_and_logs_traceback():
     mock_context = MagicMock()
     mock_context.application = MagicMock()
 
-    # 1 Conflict
     mock_context.error = Conflict("Conflict")
-    await error_handler(None, mock_context)
+    with patch("kamudan.bot.asyncio.sleep", new_callable=AsyncMock):
+        await error_handler(None, mock_context)
     assert get_consecutive_conflicts() == 1
 
-    # Non-conflict error
     mock_context.error = NetworkError("Connection timed out")
     with patch("kamudan.bot.logger") as mock_logger:
         await error_handler(None, mock_context)
