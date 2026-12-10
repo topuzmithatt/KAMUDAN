@@ -136,8 +136,9 @@ class PgCursorWrapper:
 class PgConnectionWrapper:
     """Wraps a psycopg.Connection to behave like sqlite3.Connection for KAMUDAN."""
 
-    def __init__(self, pg_conn: Any) -> None:
+    def __init__(self, pg_conn: Any, *, pooled: bool = False) -> None:
         self._conn = pg_conn
+        self._pooled = pooled
 
     def cursor(self) -> PgCursorWrapper:
         return PgCursorWrapper(self._conn.cursor())
@@ -170,7 +171,8 @@ class PgConnectionWrapper:
         self._conn.rollback()
 
     def close(self) -> None:
-        self._conn.close()
+        if not self._pooled:
+            self._conn.close()
 
     def __enter__(self) -> "PgConnectionWrapper":
         return self

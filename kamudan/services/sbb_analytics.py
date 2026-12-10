@@ -4,14 +4,34 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 import json
+import os
 from pathlib import Path
 import statistics
+import time
 from typing import Any
 
 from kamudan.config import KAMUDAN_DB
 from kamudan.models import FieldStatus, Job
 from kamudan.repositories.job_repository import JobRepository
 from kamudan.repositories.qualification_repository import normalize_tr
+
+_PG_ALL_JOBS_CACHE: dict[str, tuple[float, list[Job]]] = {}
+
+
+def _uses_remote_pg(target: Path) -> bool:
+    return bool(os.getenv("DATABASE_URL", "").strip() and target == Path(KAMUDAN_DB).resolve())
+
+
+def _load_all_jobs_for_analytics(target: Path) -> list[Job]:
+    db_url = os.getenv("DATABASE_URL", "").strip()
+    if db_url and target == Path(KAMUDAN_DB).resolve():
+        cached = _PG_ALL_JOBS_CACHE.get(db_url)
+        if cached and (time.monotonic() - cached[0]) < 300.0:
+            return cached[1]
+        jobs = JobRepository(str(target)).list_all_jobs(include_quarantined=False)
+        _PG_ALL_JOBS_CACHE[db_url] = (time.monotonic(), jobs)
+        return jobs
+    return JobRepository(str(target)).list_all_jobs(include_quarantined=False)
 
 TR_MONTH_NAMES: dict[int, str] = {
     1: "Ocak",
@@ -158,11 +178,10 @@ def analyze_sbb_database(
 ) -> dict[str, Any]:
     """Compute read-only historical, seasonal, and KPSS trend analytics across SBB jobs in db_path."""
     target = Path(db_path).resolve() if db_path else Path(KAMUDAN_DB).resolve()
-    if not target.exists():
+    if not _uses_remote_pg(target) and not target.exists():
         raise FileNotFoundError(f"Veritabanı bulunamadı: {target}")
 
-    repo = JobRepository(str(target))
-    all_jobs = repo.list_all_jobs(include_quarantined=False)
+    all_jobs = _load_all_jobs_for_analytics(target)
     sbb_jobs = [j for j in all_jobs if j.source == "sbb_kamuilan" or (j.source_job_id or "").startswith("sbb:")]
     kk_jobs_count = len(all_jobs) - len(sbb_jobs)
 
@@ -300,7 +319,7 @@ def get_institution_history(
     Kariyer Kapısı and SBB (active + archive) records.
     """
     target = Path(db_path).resolve() if db_path else Path(KAMUDAN_DB).resolve()
-    if not target.exists():
+    if not _uses_remote_pg(target) and not target.exists():
         raise FileNotFoundError(f"Veritabanı bulunamadı: {target}")
 
     query = (kurum_adi or "").strip()
@@ -308,8 +327,7 @@ def get_institution_history(
     if not norm_q:
         return {"query": query, "found": False, "total_jobs": 0}
 
-    repo = JobRepository(str(target))
-    all_jobs = repo.list_all_jobs(include_quarantined=False)
+    all_jobs = _load_all_jobs_for_analytics(target)
 
     matched: list[Job] = []
     for j in all_jobs:

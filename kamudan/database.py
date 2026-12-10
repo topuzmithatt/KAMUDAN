@@ -156,6 +156,43 @@ CREATE INDEX IF NOT EXISTS idx_job_pos_qual_code ON job_position_qualifications(
 """
 
 
+import threading
+
+_PG_THREAD_LOCAL = threading.local()
+
+
+def get_pooled_pg_connection(db_url: str):
+    """Return a warm thread-local psycopg connection (reconnecting if closed/broken or URL changed)."""
+    import psycopg
+    from psycopg.rows import dict_row
+
+    conn = getattr(_PG_THREAD_LOCAL, "conn", None)
+    cached_url = getattr(_PG_THREAD_LOCAL, "url", None)
+    if conn is not None and cached_url == db_url and not conn.closed and not conn.broken:
+        return conn
+    if conn is not None:
+        try:
+            conn.close()
+        except Exception:
+            pass
+    conn = psycopg.connect(db_url, row_factory=dict_row, prepare_threshold=None)
+    _PG_THREAD_LOCAL.conn = conn
+    _PG_THREAD_LOCAL.url = db_url
+    return conn
+
+
+def discard_pooled_pg_connection() -> None:
+    """Close and discard the current thread's cached PostgreSQL connection."""
+    conn = getattr(_PG_THREAD_LOCAL, "conn", None)
+    _PG_THREAD_LOCAL.conn = None
+    _PG_THREAD_LOCAL.url = None
+    if conn is not None:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
 @contextmanager
 def get_db_connection(
     db_path: Path | str | None = None,
@@ -166,17 +203,24 @@ def get_db_connection(
     db_url = os.getenv("DATABASE_URL", "").strip()
     if db_url and (db_path is None or resolve_db_path(str(db_path)) == KAMUDAN_DB):
         import psycopg
-        from psycopg.rows import dict_row
         from kamudan.db_compat import PgConnectionWrapper
 
-        pg_conn = psycopg.connect(db_url, row_factory=dict_row, prepare_threshold=None)
-        wrapper = PgConnectionWrapper(pg_conn)
+        pg_conn = get_pooled_pg_connection(db_url)
+        wrapper = PgConnectionWrapper(pg_conn, pooled=True)
         try:
             yield wrapper
             if not read_only:
                 wrapper.commit()
+            else:
+                wrapper.rollback()
+        except (psycopg.OperationalError, psycopg.InterfaceError):
+            discard_pooled_pg_connection()
+            raise
         except Exception:
-            wrapper.rollback()
+            try:
+                wrapper.rollback()
+            except Exception:
+                discard_pooled_pg_connection()
             raise
         finally:
             wrapper.close()

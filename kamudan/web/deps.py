@@ -68,17 +68,25 @@ def open_web_db(
     db_url = os.getenv("DATABASE_URL", "").strip()
     if db_url and resolved == KAMUDAN_DB:
         import psycopg
-        from psycopg.rows import dict_row
+        from kamudan.database import discard_pooled_pg_connection, get_pooled_pg_connection
         from kamudan.db_compat import PgConnectionWrapper
 
-        pg_conn = psycopg.connect(db_url, row_factory=dict_row, prepare_threshold=None)
-        wrapper = PgConnectionWrapper(pg_conn)
+        pg_conn = get_pooled_pg_connection(db_url)
+        wrapper = PgConnectionWrapper(pg_conn, pooled=True)
         try:
             yield wrapper
             if not read_only:
                 wrapper.commit()
+            else:
+                wrapper.rollback()
+        except (psycopg.OperationalError, psycopg.InterfaceError):
+            discard_pooled_pg_connection()
+            raise
         except Exception:
-            wrapper.rollback()
+            try:
+                wrapper.rollback()
+            except Exception:
+                discard_pooled_pg_connection()
             raise
         finally:
             wrapper.close()
